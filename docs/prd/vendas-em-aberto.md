@@ -279,7 +279,7 @@ ficam propostos para revisão em TDD/DEC-041, sem alegar aprovação operacional
 
 | ID | Entradas e pré-condições | Comportamento e resultado | Alternativas/aceite |
 | --- | --- | --- | --- |
-| RF-031 | Host local, caminho absoluto de banco em pai existente e segredo válido fornecidos externamente | Validar configuração antes de I/O; compor aplicação/infraestrutura e preparar explicitamente o banco antes de aceitar requisições. Banco novo fica vazio, sem seed. | Repetir preserva revisão/dados; destino relativo, pai ausente, segredo ausente ou schema incompatível impedem inicialização. CA-061. |
+| RF-031 | Host local, caminho absoluto de banco em pai existente e segredo válido fornecidos externamente | Validar configuração antes de I/O; compor aplicação/infraestrutura e preparar explicitamente o banco antes de aceitar requisições. Banco novo fica vazio, sem seed. O bind explícito em loopback e `Backend__Porta` prevalece sobre URLs genéricas herdadas do ambiente/CLI. | Repetir preserva revisão/dados; destino relativo, pai ausente, segredo ausente ou schema incompatível impedem inicialização. Endpoints específicos `Kestrel:Endpoints` continuam recusados; nenhuma configuração pode expor listener fora de loopback. CA-061. |
 | RF-032 | Requisição comercial em loopback com credencial técnica | Exigir segredo por execução em header, sem contas/cookies/redirecionamento; manter health textual sem credencial e CORS desabilitado. | Sem credencial válida, recusar antes de executar caso de uso; segredo nunca em URL, corpo de erro ou logs. CA-062. |
 | RF-033 | Commands da fase 004 com referência, revisão observada e IDs existentes quando necessários | Expor cadastro, edição de cliente, status, baixa e correção individuais, com o mesmo domínio, atomicidade e no-op; devolver somente representação confirmada e revisão. | Sem exclusão, retry automático, edição contratual ou baixa em lote. Recusa sem efeitos e conflito exigem nova decisão do consumidor. CA-063/066. |
 | RF-034 | Consultas autenticadas, referência explícita e seletores pertinentes | Expor detalhe, quatro coleções completas, resumo, período e mês, com revisão do snapshot. Datas civis, centavos seguros, revisão textual e IDs opacos preservados no transporte. | Vazio é sucesso; detalhe ausente é inexistência; binding inválido é validação. Não serializar resultados internos. CA-064/067. |
@@ -323,6 +323,10 @@ telas. O aviso demonstrativo e a independência Angular permanecem.
   quando iniciar host novo, então preparar banco vazio antes de servir; reiniciar
   conserva registros/revisão. Configuração inválida falha antes de I/O; banco alheio,
   futuro ou inválido não é sobrescrito. Pai ausente não é criado implicitamente.
+  Variáveis/argumentos genéricos de URL (`ASPNETCORE_URLS`, `*_HTTP_PORTS`, `--urls`)
+  não impedem a inicialização nem alteram o listener: ele permanece somente em
+  `127.0.0.1` na porta `Backend__Porta`. Configuração específica
+  `Kestrel:Endpoints` conflitante continua recusada antes de abrir listener.
 - **CA-062 (RF-032):** dada API em loopback, quando acessar operação sem segredo ou
   com segredo incorreto, então obter 401 sem executar handler nem alterar revisão;
   segredo válido libera. Health continua 200 `text/plain` `Healthy`, sem cookies;
@@ -391,6 +395,19 @@ frontend não foi conectado à API, não houve mudança de schema, Tauri, seed o
 operacionais, e não se afirma homologação/aceite da ótica. A Change foi arquivada em
 `openspec/changes/archive/2026-11-27-fase-005-contrato-e-api-local/`. A conclusão
 técnica não equivale a merge ou autorização para uso real.
+
+### Correção do binding com variáveis genéricas de hosting — 29/11/2026
+
+O processo deve tolerar configurações genéricas de URL/porta herdadas do terminal,
+container ou ferramenta de desenvolvimento, pois o Kestrel usa um endpoint explícito
+em `127.0.0.1` com a porta de `Backend__Porta`, que prevalece sobre `--urls`, `urls`,
+`ASPNETCORE_URLS` e `*_HTTP_PORTS`. Essas configurações não podem abrir interfaces
+adicionais. Somente a seção específica `Kestrel:Endpoints`, capaz de adicionar
+listeners próprios, permanece bloqueante. CA-061 passa a exigir prova em processo
+Kestrel real de que variáveis/argumentos genéricos não causam exceção nem mudam o
+socket loopback; os cenários anteriores de preparação/persistência continuam válidos.
+Rastreabilidade preservada: PRD/RF-031/CA-061 → TDD/DEC-041 → Change OpenSpec de
+correção de configuração do host.
 
 ### 13. Riscos e mitigação
 

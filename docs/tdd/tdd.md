@@ -500,6 +500,17 @@ novo fica vazio; preparação repetida conserva dados. Pai ausente não é criad
 Descarte e cancellation token do host devem ser observados; sem endpoint técnico
 de preparar/reset nem migration disparada por uma requisição comercial.
 
+**Revisão de startup (29/11/2026):** fixar `Listen(IPAddress.Loopback,
+Backend__Porta)` é a autoridade do bind. Configuração genérica de hosting (`--urls`,
+`urls`, `http_ports`, `https_ports`, `ASPNETCORE_URLS`, `DOTNET_URLS` e variáveis
+`*_HTTP_PORTS`/`*_HTTPS_PORTS`) pode ser herdada e SHALL ser ignorada, não causar
+exceção nem alterar endereço/porta do listener. Isso é seguro porque endpoints
+explícitos `Listen` prevalecem sobre `UseUrls`/URLs genéricas no Kestrel. Configuração
+específica `Kestrel:Endpoints` continua rejeitada, inclusive via args, ambiente ou
+appsettings, pois pode declarar endpoints próprios. Verificação deve provar em
+processo real que URL genérica apontando para `0.0.0.0` não cria listener externo e
+que a porta selecionada continua sendo exclusivamente `Backend__Porta`.
+
 ### 8. Contrato externo v1
 
 JSON UTF-8, camelCase; sucesso `application/json`; falhas `application/problem+json`.
@@ -665,6 +676,9 @@ Reutilizar SQLite real e provider novo para reabertura; dois clientes para conco
 
 Atualizar health/falhas/rotas existentes para a fixture preparada; conservar provas de
 loopback, sem CORS/cookies/rotas de template e mensagens seguras nos dois ambientes.
+Testar em unitários que configurações genéricas de URL/porta são toleradas e que
+`Kestrel:Endpoints` ainda é recusada; em smoke real, combinar URL genérica externa com
+`Backend__Porta` e inspecionar que somente `127.0.0.1:<porta>` está em listen.
 Testar autenticação antes de binding com body malformado sem segredo; JSON em todos
 os DTOs, revisões acima de 2^53 e long.MaxValue, IDs reservados e null; erro de
 preparação impede listener. Doubles de confirmação/cancelamento não são prova de
@@ -742,6 +756,18 @@ baseline 10 deve ser usado. Sem alegação de build, auditoria ou teste executad
 PRD/FON-045/046 → RF-031–036/CA-061–068 → DEC-041 → proposal/specs/design/tasks
 de `fase-005-contrato-e-api-local`. Revisão de 26/11/2026 preserva o histórico,
 registra PR #40 integrado e propõe esta evolução, sem alterar código/configuração.
+
+### Correção de configuração genérica de hosting — 29/11/2026
+
+Incidente observado ao executar a API pelo terminal: a guarda de
+`ValidarAusenciaDeSobrescritaDeEndpoints` lança antes do bind quando detecta qualquer
+variável de URL/porta ASP.NET, inclusive configurações genéricas que o endpoint
+explícito `Listen(IPAddress.Loopback, porta)` sobrepõe. A implementação será alinhada
+à semântica documentada do Kestrel: tolerar/ignorar URLs genéricas e manter rejeição
+de endpoints Kestrel nomeados. O smoke comprovará `/health`, porta escolhida e socket
+exclusivamente loopback mesmo com `ASPNETCORE_URLS=http://0.0.0.0:<outra-porta>`.
+Isso não relaxa a fronteira de rede, não altera API/schema e não autoriza publicação
+fora da máquina local.
 
 ## DEC-040 — Casos de uso internos da fase 004 (26/11/2026)
 
