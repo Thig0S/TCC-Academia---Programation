@@ -1,6 +1,46 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-044 — Banco padrão em LocalApplicationData (29/11/2026)
+
+### Contexto e decisão
+
+O host falha ao resolver o banco quando `Backend:CaminhoBanco` está ausente/vazio.
+Após o incidente, o usuário escolheu um banco local persistente, por usuário e fora do
+repositório. Esta decisão substitui a exigência de caminho obrigatório descrita em
+DEC-041/DEC-043 somente para o caso ausente/vazio; não altera as demais restrições.
+
+Quando não houver valor configurado, resolver o destino como
+`Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+"VendasEmAberto", "vendas.sqlite")`. Validar porta, endpoint e segredo antes de criar
+pasta/arquivo ou abrir o armazenamento; depois, criar somente a pasta `VendasEmAberto`
+desse destino padrão. O inicializador
+SQLite existente cria arquivo/schema vazio no primeiro uso. Banco existente passa pela
+inspeção/migração atual: nunca substituir banco incompatível, apagar dados ou inserir
+seed. Se o caminho estiver explicitamente configurado, exigir caminho absoluto e pai já
+existente; não criar seu diretório. A configuração de segredo continua obrigatória e
+com a validação atual; não deriva de appsettings/argumentos. Bind loopback, porta e
+recusa de endpoints incompatíveis permanecem iguais.
+
+O iniciador `Run-LocalApi.ps1` deve permitir execução sem `-DatabasePath` quando também
+não houver `Backend__CaminhoBanco`, deixando o host selecionar o destino padrão; quando
+for fornecido um caminho, mantém validação anterior. A geração efêmera de segredo para
+desenvolvimento continua sem log ou persistência.
+
+### Verificação e rastreabilidade
+
+Cobrir resolução ausente/vazia para o destino padrão sem efeitos colaterais durante a
+resolução, criação exclusiva da pasta padrão após as validações, caminho explícito com
+pai ausente sem criação e recusa de segredo ausente. Validar arquivo/schema vazio no
+primeiro startup, preservação de reinicialização e recusa sem sobrescrita de arquivo
+incompatível. Smoke real pela API sem `Backend__CaminhoBanco` deve responder `/health`
+em loopback e comprovar a criação em LocalApplicationData. Rastreabilidade: PRD/RF-031/
+CA-061 → DEC-044 → Change OpenSpec `banco-padrao-local-appdata`.
+
 ## DEC-043 — Iniciador explícito da API local (29/11/2026)
+
+> **Estado:** parcialmente supersedida por DEC-044 quanto à obrigatoriedade do caminho e
+> à ausência do banco no iniciador. Os critérios para caminho explicitamente informado,
+> segredo efêmero e loopback continuam válidos.
 
 ### Contexto e rastreabilidade
 
@@ -532,8 +572,10 @@ No apply, confirmar grafo/lockfiles, compatibilidade e auditoria sem atualizaç�
 
 Manter `Backend:Porta`/`Backend__Porta`, default 5070, intervalo 1024–65535 e
 listener `IPAddress.Loopback`. Sem porta zero, LAN, TLS ou descoberta dinâmica.
-Acrescentar `Backend:CaminhoBanco` (ambiente `Backend__CaminhoBanco`): obrigatório,
-absoluto, pai existente, sem default/caminho relativo, sem diretório automático.
+`Backend:CaminhoBanco` (`Backend__CaminhoBanco`) é opcional somente quando ausente ou
+vazio: nesse caso usar `LocalApplicationData/VendasEmAberto/vendas.sqlite` e criar
+somente a pasta da aplicação. Valor explicitamente fornecido continua exigindo caminho
+absoluto e diretório pai existente; não normalizar caminho relativo nem criar seu pai.
 
 Credencial: variável de ambiente **`Backend__SegredoLocal`**, lida diretamente do
 ambiente do processo, sem fallback a argumento/appsettings. Conteúdo canônico Base64
@@ -542,11 +584,13 @@ de fallback. Validar formato/tamanho sem afirmar que é possível provar sua ent
 Futuro Tauri será responsável por gerar segredo novo; nesta fase testes/iniciador
 fornecem um novo por execução. Não persistir, imprimir ou devolver a credencial.
 
-Ordem: validar endpoints/porta, caminho e segredo → registrar Aplicacao/Infraestrutura
-→ construir provider/host → aguardar `PrepararAsync` explicitamente **antes de Run**.
-Não aceitar tráfego enquanto prepara. Banco incompatível/indisponível falha a partida
-com diagnóstico público genérico e código seguro, sem caminho/SQL/exceção. Arquivo
-novo fica vazio; preparação repetida conserva dados. Pai ausente não é criado.
+Ordem: validar endpoints/porta/segredo e caminho explícito → somente para fallback,
+criar a pasta `VendasEmAberto` sob LocalApplicationData → registrar
+Aplicacao/Infraestrutura → construir provider/host → aguardar `PrepararAsync`
+explicitamente **antes de Run**. Não aceitar tráfego enquanto prepara. Banco
+incompatível/indisponível falha a partida com diagnóstico público genérico e código
+seguro, sem caminho/SQL/exceção. Arquivo novo fica vazio; preparação repetida conserva
+dados. Pai de caminho explícito não é criado.
 Descarte e cancellation token do host devem ser observados; sem endpoint técnico
 de preparar/reset nem migration disparada por uma requisição comercial.
 
