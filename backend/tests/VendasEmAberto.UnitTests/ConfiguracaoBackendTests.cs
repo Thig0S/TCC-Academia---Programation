@@ -117,24 +117,46 @@ public sealed class ConfiguracaoBackendTests
     }
 
     [TestMethod]
-    [DataRow("--urls=http://0.0.0.0:5000")]
+    [DataRow("--Kestrel:Endpoints=http://0.0.0.0:5000")]
     [DataRow("--Kestrel:Endpoints:Http:Url=http://0.0.0.0:5000")]
-    public void ValidarAusenciaDeSobrescrita_RejeitaArgumentoDeEndpoint(string argumento)
+    public void ValidarAusenciaDeSobrescrita_RejeitaArgumentoDeEndpointKestrel(string argumento)
     {
         var erro = Assert.ThrowsExactly<InvalidOperationException>(() => Validar(argumento: [argumento]));
 
         StringAssert.Contains(erro.Message, ConfiguracaoBackend.ChavePorta);
+        StringAssert.Contains(erro.Message, "Kestrel:Endpoints");
+        Assert.IsFalse(erro.Message.Contains("0.0.0.0", StringComparison.Ordinal));
     }
 
     [TestMethod]
-    [DataRow("ASPNETCORE_URLS")]
-    [DataRow("DOTNET_URLS")]
-    [DataRow("ASPNETCORE_HTTP_PORTS")]
-    [DataRow("ASPNETCORE_HTTPS_PORTS")]
-    [DataRow("Kestrel__Endpoints__Http__Url")]
-    public void ValidarAusenciaDeSobrescrita_RejeitaVariavelDeEndpoint(string nome)
+    [DataRow("--urls=http://0.0.0.0:5000")]
+    [DataRow("--http_ports=5000")]
+    [DataRow("--https_ports=5001")]
+    public void ValidarAusenciaDeSobrescrita_IgnoraArgumentoCrossServer(string argumento)
     {
-        var variavel = new KeyValuePair<string, string?>(nome, "http://0.0.0.0:5000");
+        Validar(argumento: [argumento]);
+    }
+
+    [TestMethod]
+    [DataRow("ASPNETCORE_URLS", "http://0.0.0.0:5000")]
+    [DataRow("DOTNET_URLS", "http://0.0.0.0:5000")]
+    [DataRow("ASPNETCORE_HTTP_PORTS", "5000")]
+    [DataRow("ASPNETCORE_HTTPS_PORTS", "5001")]
+    [DataRow("DOTNET_HTTP_PORTS", "5000")]
+    [DataRow("DOTNET_HTTPS_PORTS", "5001")]
+    public void ValidarAusenciaDeSobrescrita_IgnoraVariavelCrossServer(string nome, string valor)
+    {
+        var variavel = new KeyValuePair<string, string?>(nome, valor);
+
+        Validar(ambiente: [variavel]);
+    }
+
+    [TestMethod]
+    [DataRow("Kestrel__Endpoints", "configurado")]
+    [DataRow("Kestrel__Endpoints__Http__Url", "http://0.0.0.0:5000")]
+    public void ValidarAusenciaDeSobrescrita_RejeitaVariavelDeEndpointKestrel(string nome, string valor)
+    {
+        var variavel = new KeyValuePair<string, string?>(nome, valor);
 
         Assert.ThrowsExactly<InvalidOperationException>(() => Validar(ambiente: [variavel]));
     }
@@ -151,6 +173,21 @@ public sealed class ConfiguracaoBackendTests
 
         Assert.ThrowsExactly<InvalidOperationException>(() =>
             ConfiguracaoBackend.ValidarAusenciaDeSobrescritaDeEndpoints(configuracao, [], []));
+    }
+
+    [TestMethod]
+    public void ValidarAusenciaDeSobrescrita_IgnoraConfiguracaoCrossServer()
+    {
+        var configuracao = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["urls"] = "http://0.0.0.0:5000",
+                ["http_ports"] = "5000",
+                ["https_ports"] = "5001"
+            })
+            .Build();
+
+        ConfiguracaoBackend.ValidarAusenciaDeSobrescritaDeEndpoints(configuracao, [], []);
     }
 
     private static void Validar(

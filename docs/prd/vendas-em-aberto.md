@@ -406,8 +406,14 @@ adicionais. Somente a seção específica `Kestrel:Endpoints`, capaz de adiciona
 listeners próprios, permanece bloqueante. CA-061 passa a exigir prova em processo
 Kestrel real de que variáveis/argumentos genéricos não causam exceção nem mudam o
 socket loopback; os cenários anteriores de preparação/persistência continuam válidos.
-Rastreabilidade preservada: PRD/RF-031/CA-061 → TDD/DEC-041 → Change OpenSpec de
-correção de configuração do host.
+Resultado técnico em 29/11/2026: a guarda de startup foi corrigida; 396/396 testes do
+backend, build Release, formatação e smoke da DLL passaram. O smoke usou somente
+SQLite/segredo sintéticos, comprovou `/health` e listener exclusivo em loopback com URL
+genérica `0.0.0.0`, e confirmou recusa de `Kestrel:Endpoints`. `openspec validate` passou
+na Change e nas 13 specs; três avisos de descrições longas em `api-local-vendas` são
+anteriores e permanecem. Detalhes em `backend/README.md` e tasks arquivadas. Rastreabilidade
+preservada: PRD/RF-031/CA-061 → TDD/DEC-041 → `corrigir-configuracao-endpoint-host`.
+O PR #42 segue aberto; implementação técnica não é homologação operacional.
 
 ### 13. Riscos e mitigação
 

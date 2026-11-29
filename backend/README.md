@@ -1701,16 +1701,28 @@ O host disponibiliza somente `GET /health`; teste de integração confirma HTTP 
 `Backend:Porta` (variável de ambiente `Backend__Porta`) seleciona uma porta inteira
 entre 1024 e 65535; por exemplo, `Backend__Porta=5080`. Ausência da configuração
 usa 5070; valor vazio, não numérico ou fora dos limites encerra a inicialização
-com mensagem que identifica a chave suportada. Não configurar `--urls`,
-`ASPNETCORE_URLS`, `DOTNET_URLS`, `ASPNETCORE_HTTP_PORTS`,
-`ASPNETCORE_HTTPS_PORTS`, `DOTNET_HTTP_PORTS`, `DOTNET_HTTPS_PORTS` ou
-`Kestrel:Endpoints` concorrentes. A validação ocorre antes de construir/iniciar o
-host e orienta a usar `Backend:Porta`; argumentos de linha de comando equivalentes
-também são rejeitados. O host só começa a escutar depois de preparar o banco; `/health`
+com mensagem que identifica a chave suportada. `--urls`, as chaves genéricas `urls`,
+`http_ports`, `https_ports` e variáveis `ASPNETCORE_*`/`DOTNET_*` correspondentes são
+ignoradas pelo bind: o endpoint explícito Kestrel prevalece e o listener permanece
+somente em `127.0.0.1:<Backend__Porta>`. Use `Backend__Porta` para selecionar a porta.
+Não configurar `Kestrel:Endpoints`; endpoints nomeados dessa seção continuam recusados
+antes de I/O, pois podem adicionar listeners. O host só começa a escutar depois de preparar o banco; `/health`
 indica que o processo está ativo após essa preparação, mas não garante disponibilidade
 de cada operação comercial. O host ainda não expõe operações comerciais; o grupo
 versionado preparado para elas usa Bearer local. Não há integração Angular,
 importação da planilha ou Tauri.
+
+### Regressão de URLs genéricas herdadas — 29/11/2026
+
+Smoke executado em `backend/` com a DLL Release em processo próprio. O filho recebeu
+`ASPNETCORE_URLS=http://0.0.0.0:<porta-genérica>`, `Backend__Porta=<porta-loopback>`,
+caminho SQLite temporário e segredo aleatório sintético. `GET /health` respondeu 200
+`Healthy` em loopback; `Get-NetTCPConnection` mostrou exclusivamente
+`127.0.0.1:<porta-loopback>` para o PID, e a porta genérica não respondeu/não ficou
+em listen. Em outra execução, `Kestrel__Endpoints__Http__Url` foi recusada com
+diagnóstico `Kestrel:Endpoints` antes de abrir listener. Os processos próprios foram
+encerrados, portas liberadas, variáveis restauradas e somente o diretório temporário
+criado pelo smoke foi removido. Não houve acesso a dados reais.
 
 ## Falhas técnicas e segurança das respostas
 
