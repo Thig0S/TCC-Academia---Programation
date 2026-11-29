@@ -33,7 +33,9 @@ histórico e proteção local. Incluir backup/restauração verificáveis e ajus
   inspeção de schema, leitor/gravador com SQL explícito e revisão transacional.
   `InicializadorSqlite` aplica migrations conhecidas antes de servir; migração de base
   existente exige salvaguarda anterior ao início da versão nova.
-- Não existe CLI de importação, proveniência de lote, backup/restauração nem parser XLSX.
+- O console e o modelo vazio v1, leitor estrutural read-only e preflight de segurança
+  do pacote XLSX estão implementados. Validação semântica, prévia/carga, proveniência,
+  backup/restauração ainda não existem.
 
 ### 4. Síntese da entrevista
 
@@ -61,8 +63,8 @@ CLI Importador --> leitor XLSX (Infraestrutura) --> DTOs/validador (Aplicacao)
                             API local --> Angular / FonteVendasHttp
 ```
 
-Novo projeto `backend/src/VendasEmAberto.Importador/`, console net10.0, composition
-root para Aplicacao/Infraestrutura; não depende do host HTTP. Fatias internas em
+Projeto `backend/src/VendasEmAberto.Importador/`, console net10.0, composition root
+para Aplicacao/Infraestrutura; não depende do host HTTP. Fatias internas em
 `Aplicacao/Funcionalidades/Importacao/`; portas de leitura/backup/persistência na Aplicacao,
 implementações XLSX/SQLite na Infraestrutura. Domínio permanece sem OpenXML/EF/arquivos.
 Não criar um serviço genérico de ETL ou uma segunda implementação de regras financeiras.
@@ -70,10 +72,10 @@ Não criar um serviço genérico de ETL ou uma segunda implementação de regras
 ### 6. Linguagem, framework e ferramentas
 
 Manter SDK .NET 10.0.404/latestPatch, EF Core/SQLite 10.0.15, MSTest 4.5.3 e baseline
-Angular 22.2.6/TypeScript 6.0.3/Tailwind 4.3.5/Node 24/npm 11.19.0. Nova dependência
-proposta: `DocumentFormat.OpenXml` 3.5.1 somente na Infraestrutura. Metadados NuGet
-consultados em 29/11 informam licença MIT, asset net10.0 e Framework 3.5.1.
-Não houve restore/auditoria/compilação dessa combinação; verificá-los em IMP-01.
+Angular 22.2.6/TypeScript 6.0.3/Tailwind 4.3.5/Node 24/npm 11.19.0. `DocumentFormat.OpenXml`
+3.5.1 é dependência somente da Infraestrutura. Restore locked, build Release e auditoria
+transitiva sem vulnerabilidades reportadas, além da licença MIT/asset net10.0, estão
+registrados na tarefa 1.1.
 Sem Excel instalado, COM, ClosedXML, EPPlus ou parser artesanal geral de ZIP/XML.
 
 ### 7. Contrato do XLSX padronizado v1
@@ -104,11 +106,16 @@ dois status), com metadados repetidos; `dataReferencia` registra a revisão da s
 visual e `Origens` explicita cada linha física conferida. Esse mapa manual não prova
 completude contra o original, que não é lido pelo importador.
 
-O leitor estrutural atual usa OpenXML em modo read-only, aceita texto shared/inline,
-inteiros numéricos e datas ISO textuais, valida as seis abas/cabeçalhos e a versão por
-linha de `Lote`, e representa vazios opcionais como null. Não expõe valores nem caminhos
-nos diagnósticos e não altera o XLSX. Limites de pacote/ZIP/XML pertencem à tarefa 1.4;
-vínculos, cobertura e totais à 1.5; a CLI ainda não expõe validação/prévia.
+O leitor usa OpenXML em modo read-only, aceita texto shared/inline, inteiros numéricos
+e datas ISO textuais, valida as seis abas/cabeçalhos e a versão por linha de `Lote`, e
+representa vazios opcionais como null. O preflight percorre o ZIP sem extrair arquivos,
+mede bytes descomprimidos reais e valida todas as partes XML com DTD proibido e resolver
+nulo; recusa fórmulas, macros, relacionamentos externos, criptografia, mesclagens e
+pacotes inválidos. Limites efetivos: 20 MiB comprimidos, 200 MiB descomprimidos no total,
+100 mil linhas com conteúdo e 32 mil caracteres por célula. Erros padrão são somente
+códigos/coordenadas, sem valores de células ou caminhos; não há truncamento nem gravação
+da fonte. Vínculos/cobertura/totais pertencem à tarefa 1.5; a CLI ainda não expõe
+validar/prévia.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
@@ -242,11 +249,11 @@ Testes unitários de domínio/validador/canonicalização; integração SQLite r
 migrations/lote/concorrência/falhas/backup/restauração; fixtures XLSX sintéticas geradas
 em temporários; E2E browser→API→SQLite com legado sintético e pagamentos novos.
 Testar nativos preexistentes e cliente estrito; nenhuma contagem histórica substitui
-execução dos testes alterados. Arquivos inválidos, fórmulas, links externos/macros,
+execução dos testes alterados. Arquivos inválidos, fórmulas, links externos/macros, DTD,
 pacotes criptografados e ZIP/XML acima dos limites são recusados sem executar conteúdo.
-Limites técnicos iniciais propostos: 20 MiB comprimidos, 200 MiB descomprimidos totais,
-100 mil linhas de dados e 32 mil caracteres por célula; erro explícito, nunca truncamento.
-São proteções do parser, não metas comerciais ou medições. Destinos de arquivos não
+Limites implementados: 20 MiB comprimidos, 200 MiB descomprimidos totais, 100 mil linhas
+com conteúdo e 32 mil caracteres por célula; erro explícito, nunca truncamento. São
+proteções do parser, não metas comerciais ou medições. Destinos de arquivos não
 podem sobrescrever fonte. Relatórios com conteúdo pessoal só por saída privada explícita
 fora do repositório; saída padrão usa códigos/coordenadas e totais agregados.
 
@@ -254,7 +261,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
-| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.3 concluídas; 1.4–1.6 pendentes |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.4 concluídas; 1.5–1.6 pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Planejada, não implementada |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |

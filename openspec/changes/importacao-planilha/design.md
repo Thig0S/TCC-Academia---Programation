@@ -37,15 +37,19 @@ confere blocos/reinício PC e cobertura das quatro abas. Importador não prova q
 manual contém todos os registros originais: exigir conferência humana documentada.
 Reaparição entre abas requer decisão canônica explícita, sem deduplicação por nome.
 
-Proposta de biblioteca: DocumentFormat.OpenXml 3.5.1/MIT na Infraestrutura, com asset
-net10.0 confirmado por metadados; restore/auditoria transitiva pendentes do apply.
-Alternativas: COM exigiria Office; parsing de texto/cores inventaria regras; biblioteca
-de mais alto nível aumentaria dependência sem necessidade. Gerar modelo somente vazio
-ou sintético; fontes reais ficam ignoradas, nunca fixtures derivadas de clientes reais.
+Biblioteca implementada: DocumentFormat.OpenXml 3.5.1/MIT somente na Infraestrutura,
+com asset net10.0; restore locked/build Release/auditoria transitiva registrados na
+tarefa 1.1. Alternativas: COM exigiria Office; parsing de texto/cores inventaria regras;
+biblioteca de mais alto nível aumentaria dependência sem necessidade. Gerar modelo
+somente vazio ou sintético; fontes reais ficam ignoradas, nunca fixtures derivadas de
+clientes reais.
 
-Rejeitar fórmulas, macros, criptografia, links externos, merges de dados e tipos fora
-do contrato. Límites propostos de DEC-045/13 evitam ZIP/XML descontrolado, sem truncar.
-Data serial Excel deve ser convertida/conferida na preparação, não adivinhada no parser.
+O preflight/read-only implementado rejeita fórmulas, macros, criptografia, links externos,
+mesclagens de dados, pacotes/XML inválidos e tipos fora do contrato. Aplica os limites
+DEC-045/13: 20 MiB comprimidos, 200 MiB descomprimidos no total, 100 mil linhas com
+conteúdo e 32 mil caracteres por célula, sem truncar; XML é lido com DTD proibido e
+resolver externo nulo. Data serial Excel deve ser convertida/conferida na preparação,
+não adivinhada no parser.
 
 ### 2. Fronteiras e estrutura
 

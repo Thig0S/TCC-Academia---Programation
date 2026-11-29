@@ -22,6 +22,10 @@ autorização própria. O modelo gerado contém somente cabeçalhos.
   texto e representa desconhecidos opcionais como `null`.
 - Não usar fórmulas, macros, links externos nem células mescladas. Não adicionar
   abas/colunas ou reinterpretar texto livre/cores do XLSX original.
+- Limites aplicados pelo leitor: 20 MiB para o arquivo ZIP, 200 MiB descomprimidos
+  no conjunto, 100.000 linhas com conteúdo e 32.000 caracteres por célula. Excedentes
+  são recusados integralmente, sem truncar. Partes XML são verificadas sem DTD ou
+  resolução externa; o pacote não é extraído no disco.
 - IDs de origem são opacos, textuais, não vazios e únicos por tipo dentro do lote.
   `loteId` não contém nome, CPF, telefone ou outro dado pessoal.
 - O campo `versaoFormato` de cada linha de `Lote` é texto exato `1`; versão ou

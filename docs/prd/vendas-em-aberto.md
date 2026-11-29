@@ -6,7 +6,8 @@
 
 Change `importacao-planilha`, na branch `feature/importacao-planilha`. Apply autorizado
 e em andamento; contrato/modelo v1 e leitor estrutural read-only implementados, com
-validação/preview/carga ainda pendentes; sem carga real autorizada ou executada.
+preflight de segurança do XLSX implementado; validação semântica/preview/carga ainda
+pendentes; sem carga real autorizada ou executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

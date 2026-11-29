@@ -4,8 +4,9 @@
 
 As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As decisões
 atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
-TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Planejamento não implementado;
-nenhuma carga real autorizada ou executada.
+TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor estrutural
+e preflight de segurança do XLSX estão implementados; validação semântica/carga seguem
+pendentes. Nenhuma carga real foi autorizada ou executada.
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.
   `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.
@@ -20,12 +21,14 @@ nenhuma carga real autorizada ou executada.
   valor/data/forma; cópia padronizada explicita a situação por texto conferido.
 - Pagamentos importados exigem valor conhecido, mas podem ter data/forma desconhecidas.
   Sem data contribuem ao pago/saldo, nunca ao mês, e têm seção/total próprios.
-- O comando CLI `modelo` já gera um XLSX vazio com os seis conjuntos de cabeçalhos; o
-  leitor read-only e a validação estrutural do formato estão implementados na Infraestrutura.
-  A CLI ainda não expõe validar/prévia/aplicar/backup/restaurar/consultar-lote; esses passos
-  seguem pendentes no apply e serão desenvolvidos/testados com fixtures sintéticas. O
-  importador não interpreta o original. Preparação preenchida, conferência e carga real
-  ficam para autorização própria.
+- O comando CLI `modelo` gera um XLSX vazio com seis conjuntos de cabeçalhos; o leitor
+  read-only e o preflight de segurança do pacote também estão implementados na Infraestrutura.
+  São recusados pacotes inválidos, fórmulas, macros, links externos, criptografia e
+  mesclagens; aplicam-se limites de 20/200 MiB, 100 mil linhas com conteúdo e 32 mil
+  caracteres por célula. A CLI ainda não expõe validar/prévia/aplicar/backup/restaurar/
+  consultar-lote; esses passos seguem pendentes no apply e serão desenvolvidos/testados
+  com fixtures sintéticas. O importador não interpreta o original. Preparação preenchida,
+  conferência e carga real ficam para autorização própria.
 - O contrato exato do modelo padronizado está em
   [formato-importacao-v1.md](formato-importacao-v1.md); o gerador cria somente cabeçalhos.
 
