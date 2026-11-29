@@ -16,10 +16,16 @@ autorização própria. O modelo gerado contém somente cabeçalhos.
   texto ISO civil `yyyy-MM-dd`, nunca serial do Excel, hora ou UTC.
 - Booleanos usam texto exato `true` ou `false`. Campos opcionais desconhecidos ficam
   como células vazias, nunca `0`, texto sentinela ou data mínima.
+- Texto pode usar célula compartilhada, inline ou texto explícito; valores numéricos
+  devem ser células numéricas inteiras. Não converter texto em número, serial em data,
+  nem `0`/vazio em texto sentinela. O leitor estrutural preserva IDs e contatos como
+  texto e representa desconhecidos opcionais como `null`.
 - Não usar fórmulas, macros, links externos nem células mescladas. Não adicionar
   abas/colunas ou reinterpretar texto livre/cores do XLSX original.
 - IDs de origem são opacos, textuais, não vazios e únicos por tipo dentro do lote.
   `loteId` não contém nome, CPF, telefone ou outro dado pessoal.
+- O campo `versaoFormato` de cada linha de `Lote` é texto exato `1`; versão ou
+  cabeçalhos divergentes e colunas extras são recusados, sem adaptação silenciosa.
 
 ## Abas e cabeçalhos exatos
 

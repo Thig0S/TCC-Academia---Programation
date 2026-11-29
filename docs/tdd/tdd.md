@@ -7,7 +7,8 @@
 Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-049/050,
 RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
 apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
-O gerador do modelo vazio está implementado; a carga real, preparação de arquivo
+Contrato/modelo v1 e leitor estrutural read-only estão implementados; validação
+semântica/prévia/carga e recuperação seguem pendentes. Carga real, preparação de arquivo
 preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -102,6 +103,12 @@ procedimento de preparação está em `docs/planilha-loja/formato-importacao-v1.
 dois status), com metadados repetidos; `dataReferencia` registra a revisão da situação
 visual e `Origens` explicita cada linha física conferida. Esse mapa manual não prova
 completude contra o original, que não é lido pelo importador.
+
+O leitor estrutural atual usa OpenXML em modo read-only, aceita texto shared/inline,
+inteiros numéricos e datas ISO textuais, valida as seis abas/cabeçalhos e a versão por
+linha de `Lote`, e representa vazios opcionais como null. Não expõe valores nem caminhos
+nos diagnósticos e não altera o XLSX. Limites de pacote/ZIP/XML pertencem à tarefa 1.4;
+vínculos, cobertura e totais à 1.5; a CLI ainda não expõe validação/prévia.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
@@ -223,10 +230,11 @@ contraste, responsividade e conferência de resultado incerto de novos comandos.
 
 ### 12. Bibliotecas e alternativas
 
-Open XML SDK 3.5.1 (MIT) é proposta técnica por ser leitura/gravação XLSX sem Excel;
-alternativas rejeitadas: COM (dependência de Office), parsing heurístico original
-(ambiguidade) e nova stack de banco (desnecessária). API BackupDatabase e transações
-usam Microsoft.Data.Sqlite já transitivo. Não adicionar pacote ao domínio/Angular.
+Open XML SDK 3.5.1 (MIT) está selecionado para XLSX sem Excel; restore locked,
+auditoria transitiva sem vulnerabilidades reportadas e build Release estão registrados
+na tarefa 1.1. Alternativas rejeitadas: COM (dependência de Office), parsing heurístico
+original (ambiguidade) e nova stack de banco (desnecessária). API BackupDatabase e
+transações usam Microsoft.Data.Sqlite já transitivo. Não adicionar pacote ao domínio/Angular.
 
 ### 13. Qualidade, segurança e privacidade
 
@@ -246,7 +254,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
-| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Planejada, não implementada |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.3 concluídas; 1.4–1.6 pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Planejada, não implementada |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
