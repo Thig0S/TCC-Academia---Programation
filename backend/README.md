@@ -1753,32 +1753,33 @@ seed e não repara nem sobrescreve banco incompatível.
 | Configuração | Regra |
 | --- | --- |
 | `Backend__Porta` | Opcional; padrão 5070, inteiro entre 1024 e 65535; listener somente em `127.0.0.1`. Sobrescritas de endpoints continuam recusadas. |
-| `Backend__CaminhoBanco` | Obrigatória; destino absoluto de arquivo, com diretório pai já existente. A configuração inválida falha antes de inicializar armazenamento. |
+| `Backend__CaminhoBanco` | Opcional; ausente/vazia usa `%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite` e cria somente a pasta da aplicação. Valor explícito deve ser caminho absoluto de arquivo com diretório pai existente. |
 | `Backend__SegredoLocal` | Obrigatória e lida diretamente do ambiente do processo; Base64 canônico de exatamente 32 bytes. Não aceita valor de appsettings ou argumento de linha de comando. Não imprimir nem persistir o segredo. |
 
-Para iniciar em desenvolvimento no Windows, use o iniciador e forneça explicitamente um
-caminho absoluto. Exemplo com um arquivo por usuário no diretório LocalAppData já
-existente:
+Para iniciar em desenvolvimento no Windows com o banco padrão por usuário, execute a
+partir de `backend/`:
 
 ```powershell
-.\Run-LocalApi.ps1 -DatabasePath (Join-Path $env:LOCALAPPDATA 'VendasEmAberto.sqlite')
+.\Run-LocalApi.ps1
 ```
 
-O iniciador verifica o caminho antes de executar `dotnet run`; não cria diretório ou
-banco por conta própria. Se `Backend__SegredoLocal` não estiver definido, gera um
-segredo efêmero em memória e o fornece somente ao processo da API, sem imprimi-lo ou
-persisti-lo. Variáveis anteriores são restauradas quando a API termina. Outro destino
-absoluto pode ser passado em `-DatabasePath`, ou definido antes como
-`Backend__CaminhoBanco`. A exceção “deve ser um caminho absoluto” indica que o valor
-está ausente/vazio ou é relativo; para execução direta, configure caminho absoluto e
-segredo no ambiente do processo antes de usar `dotnet run`:
+O host usa `%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite` quando
+`Backend__CaminhoBanco` está ausente/vazia e cria somente a pasta `VendasEmAberto` após
+validar as configurações. O inicializador SQLite prepara arquivo/schema sem seed; dados
+existentes são preservados e banco incompatível é recusado. O iniciador pode gerar um
+segredo efêmero em memória se `Backend__SegredoLocal` não estiver definido; não o imprime
+nem persiste e restaura as variáveis ao encerrar. Para escolher outro arquivo, use
+`-DatabasePath` com caminho absoluto cujo pai já exista, ou defina
+`Backend__CaminhoBanco` antes de iniciar.
+
+Execução direta de `dotnet run` também usa o banco padrão, mas o segredo continua
+obrigatório no ambiente do processo:
 
 ```powershell
 dotnet run --project src/VendasEmAberto.Api/VendasEmAberto.Api.csproj -c Release
 ```
 
-O iniciador não altera o contrato do host, não cria diretórios e não é um runner de
-produção/Tauri. Seu teste autônomo é executado com
+O iniciador não é um runner de produção/Tauri. Seu teste autônomo é executado com
 `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`, a partir de `backend/`.
 
 ### Smoke do iniciador local — 29/11/2026

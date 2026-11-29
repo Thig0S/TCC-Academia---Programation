@@ -10,36 +10,37 @@ if ([string]::IsNullOrWhiteSpace($DatabasePath)) {
     $DatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
 }
 
-if ([string]::IsNullOrWhiteSpace($DatabasePath)) {
-    throw 'Informe -DatabasePath com um caminho absoluto ou configure Backend__CaminhoBanco no processo.'
-}
+$usarCaminhoPadrao = [string]::IsNullOrWhiteSpace($DatabasePath)
+$databasePathFull = $null
 
-$isWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-$isFullyQualified = if ($isWindows) {
-    $DatabasePath -match '^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+(?:[\\/]|$))'
-}
-else {
-    [IO.Path]::IsPathRooted($DatabasePath)
-}
+if (-not $usarCaminhoPadrao) {
+    $isWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    $isFullyQualified = if ($isWindows) {
+        $DatabasePath -match '^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+(?:[\\/]|$))'
+    }
+    else {
+        [IO.Path]::IsPathRooted($DatabasePath)
+    }
 
-if (-not $isFullyQualified) {
-    throw 'O caminho do banco deve ser absoluto.'
-}
+    if (-not $isFullyQualified) {
+        throw 'O caminho do banco deve ser absoluto.'
+    }
 
-try {
-    $databasePathFull = [IO.Path]::GetFullPath($DatabasePath)
-}
-catch {
-    throw 'O caminho do banco informado é inválido.'
-}
+    try {
+        $databasePathFull = [IO.Path]::GetFullPath($DatabasePath)
+    }
+    catch {
+        throw 'O caminho do banco informado é inválido.'
+    }
 
-$databaseDirectory = [IO.Path]::GetDirectoryName($databasePathFull)
-if ([string]::IsNullOrEmpty($databaseDirectory) -or -not (Test-Path -LiteralPath $databaseDirectory -PathType Container)) {
-    throw 'O diretório pai do banco deve existir antes de iniciar a API.'
-}
+    $databaseDirectory = [IO.Path]::GetDirectoryName($databasePathFull)
+    if ([string]::IsNullOrEmpty($databaseDirectory) -or -not (Test-Path -LiteralPath $databaseDirectory -PathType Container)) {
+        throw 'O diretório pai do banco deve existir antes de iniciar a API.'
+    }
 
-if (Test-Path -LiteralPath $databasePathFull -PathType Container) {
-    throw 'O destino do banco deve ser um arquivo, não um diretório.'
+    if (Test-Path -LiteralPath $databasePathFull -PathType Container) {
+        throw 'O destino do banco deve ser um arquivo, não um diretório.'
+    }
 }
 
 $previousDatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
@@ -50,7 +51,12 @@ $locationPushed = $false
 $exitCode = 0
 
 try {
-    [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePathFull, 'Process')
+    if ($usarCaminhoPadrao) {
+        [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $null, 'Process')
+    }
+    else {
+        [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePathFull, 'Process')
+    }
 
     if ([string]::IsNullOrEmpty($previousLocalSecret)) {
         $secretBytes = New-Object byte[] 32

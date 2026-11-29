@@ -95,15 +95,22 @@ try {
     [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $null, 'Process')
 
     $global:RunLocalApiDotnetCalls.Clear()
-    $failed = $false
+    $output = Invoke-Runner
+    Assert-True ([string]::IsNullOrWhiteSpace($output)) 'O iniciador imprimiu saída inesperada ao usar o caminho padrão.'
+    Assert-True ($global:RunLocalApiDotnetCalls.Count -eq 1) 'O iniciador não executou dotnet sem caminho explícito.'
+    Assert-True ($null -eq $global:RunLocalApiDotnetCalls[0].DatabasePath) 'O iniciador definiu caminho do banco ao delegar o fallback ao host.'
+    Assert-True (-not [string]::IsNullOrWhiteSpace($global:RunLocalApiDotnetCalls[0].LocalSecret)) 'O iniciador não gerou segredo para o host.'
+
+    $defaultSecretBytes = [Convert]::FromBase64String($global:RunLocalApiDotnetCalls[0].LocalSecret)
     try {
-        $null = Invoke-Runner
+        Assert-True ($defaultSecretBytes.Length -eq 32) 'O segredo do fluxo padrão não contém 32 bytes.'
     }
-    catch {
-        $failed = $true
+    finally {
+        [Array]::Clear($defaultSecretBytes, 0, $defaultSecretBytes.Length)
     }
-    Assert-True $failed 'O iniciador aceitou destino ausente.'
-    Assert-True ($global:RunLocalApiDotnetCalls.Count -eq 0) 'dotnet foi chamado sem caminho.'
+
+    Assert-True ($null -eq [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')) 'O caminho foi alterado no ambiente após o fluxo padrão.'
+    Assert-True ($null -eq [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')) 'O segredo não foi restaurado após o fluxo padrão.'
 
     $global:RunLocalApiDotnetCalls.Clear()
     $relativePath = 'vendas-relativo.sqlite'
