@@ -36,6 +36,15 @@ incompatível. Smoke real pela API sem `Backend__CaminhoBanco` deve responder `/
 em loopback e comprovar a criação em LocalApplicationData. Rastreabilidade: PRD/RF-031/
 CA-061 → DEC-044 → Change OpenSpec `banco-padrao-local-appdata`.
 
+**Resultado 29/11/2026:** 35/35 testes de configuração, 23/23 regressões de bootstrap/
+health, 30 verificações do iniciador e 398/398 testes backend passaram. Restore locked,
+build Release (0 avisos/erros) e `dotnet format --verify-no-changes` passaram. Smoke real
+sem `Backend__CaminhoBanco` criou o banco padrão, respondeu 200/Healthy somente em
+loopback e confirmou SQLite íntegro, revisão 0 e zero vendas; o banco sintético permanece
+no destino solicitado. Change válida em modo estrito e 13/13 specs validadas, com três
+avisos preexistentes de requisitos longos. Evidência detalhada em `backend/README.md` e
+tasks da Change. Sem dados reais ou homologação operacional.
+
 ## DEC-043 — Iniciador explícito da API local (29/11/2026)
 
 > **Estado:** parcialmente supersedida por DEC-044 quanto à obrigatoriedade do caminho e
