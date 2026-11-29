@@ -11,7 +11,8 @@ Rastreabilidade: PRD/RF-031/CA-061 → TDD/DEC-044 → proposta/spec/detalhament
 
 ## 2. Iniciador e operação local
 
-- [ ] 2.1 Ajustar `Run-LocalApi.ps1` para aceitar caminho omitido e deixar `Backend__CaminhoBanco` ausente no processo quando não houver override; manter validação de caminho explícito e geração efêmera/restauração do segredo. Atualizar testes PowerShell para os fluxos padrão/explicito e README com o comando sem parâmetros; executar `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`.
+- [x] 2.1 Ajustar `Run-LocalApi.ps1` para aceitar caminho omitido e deixar `Backend__CaminhoBanco` ausente no processo quando não houver override; manter validação de caminho explícito e geração efêmera/restauração do segredo. Atualizar testes PowerShell para os fluxos padrão/explicito e README com o comando sem parâmetros; executar `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`.
+  - Evidência: em `backend/`, `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1` passou (30 verificações). Cobriu caminho explícito/ambiente, delegação do fallback sem definir `Backend__CaminhoBanco`, segredo efêmero/reutilizado, restauração do ambiente e recusas de caminhos relativos/pais ausentes. README atualizado com o comando sem parâmetros e o destino padrão.
 - [ ] 2.2 Iniciar a API real sem `Backend__CaminhoBanco`, usando segredo sintético, e verificar `/health` 200/Healthy em loopback, criação de `%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite`, schema vazio/revisão zero e ausência de seed. Se o arquivo já existir, não apagá-lo: comprovar preservação/compatibilidade ou interromper e reportar sem modificá-lo. Verificar logs sem segredo/caminho pessoal e registrar evidência no README/tasks.
 
 ## 3. Regressão e rastreabilidade
