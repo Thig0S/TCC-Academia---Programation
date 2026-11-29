@@ -99,49 +99,39 @@ public static class ConfiguracaoBackend
         IEnumerable<string> argumentos,
         IEnumerable<KeyValuePair<string, string?>> variaveisAmbiente)
     {
-        var argumentosConcorrentes = argumentos.Any(ArgumentoConfiguraEndpoint);
-        var configuracaoConcorrente = TemValor(configuracao, "urls")
-            || TemValor(configuracao, "http_ports")
-            || TemValor(configuracao, "https_ports")
-            || configuracao.GetSection("Kestrel:Endpoints").GetChildren().Any();
-        var ambienteConcorrente = variaveisAmbiente.Any(VariavelConfiguraEndpoint);
+        var argumentosConcorrentes = argumentos.Any(ArgumentoConfiguraEndpointKestrel);
+        var secaoEndpointsKestrel = configuracao.GetSection("Kestrel:Endpoints");
+        var configuracaoConcorrente = TemValor(configuracao, "Kestrel:Endpoints")
+            || secaoEndpointsKestrel.GetChildren().Any();
+        var ambienteConcorrente = variaveisAmbiente.Any(VariavelConfiguraEndpointKestrel);
 
         if (argumentosConcorrentes || configuracaoConcorrente || ambienteConcorrente)
         {
             throw new InvalidOperationException(
-                $"Não configure URLs ou endpoints de hosting/Kestrel. Use somente {ChavePorta} (variável Backend__Porta). O backend aceita apenas loopback.");
+                $"Não configure endpoints adicionais em Kestrel:Endpoints. Use somente {ChavePorta} (variável Backend__Porta). O backend aceita apenas loopback.");
         }
     }
 
-    private static bool ArgumentoConfiguraEndpoint(string argumento)
+    private static bool ArgumentoConfiguraEndpointKestrel(string argumento)
     {
         var chave = argumento.TrimStart('-').Split('=', 2)[0];
 
-        return EhChaveDeEndpoint(chave);
+        return EhChaveEndpointKestrel(chave);
     }
 
-    private static bool VariavelConfiguraEndpoint(KeyValuePair<string, string?> variavel)
+    private static bool VariavelConfiguraEndpointKestrel(KeyValuePair<string, string?> variavel)
     {
         if (string.IsNullOrWhiteSpace(variavel.Value))
         {
             return false;
         }
 
-        var nome = variavel.Key;
-        return nome.Equals("ASPNETCORE_URLS", StringComparison.OrdinalIgnoreCase)
-            || nome.Equals("DOTNET_URLS", StringComparison.OrdinalIgnoreCase)
-            || nome.Equals("ASPNETCORE_HTTP_PORTS", StringComparison.OrdinalIgnoreCase)
-            || nome.Equals("ASPNETCORE_HTTPS_PORTS", StringComparison.OrdinalIgnoreCase)
-            || nome.Equals("DOTNET_HTTP_PORTS", StringComparison.OrdinalIgnoreCase)
-            || nome.Equals("DOTNET_HTTPS_PORTS", StringComparison.OrdinalIgnoreCase)
-            || nome.StartsWith("KESTREL__ENDPOINTS__", StringComparison.OrdinalIgnoreCase);
+        return EhChaveEndpointKestrel(variavel.Key.Replace("__", ":", StringComparison.Ordinal));
     }
 
-    private static bool EhChaveDeEndpoint(string chave)
+    private static bool EhChaveEndpointKestrel(string chave)
     {
-        return chave.Equals("urls", StringComparison.OrdinalIgnoreCase)
-            || chave.Equals("http_ports", StringComparison.OrdinalIgnoreCase)
-            || chave.Equals("https_ports", StringComparison.OrdinalIgnoreCase)
+        return chave.Equals("Kestrel:Endpoints", StringComparison.OrdinalIgnoreCase)
             || chave.StartsWith("Kestrel:Endpoints:", StringComparison.OrdinalIgnoreCase);
     }
 

@@ -759,15 +759,20 @@ registra PR #40 integrado e propõe esta evolução, sem alterar código/configu
 
 ### Correção de configuração genérica de hosting — 29/11/2026
 
-Incidente observado ao executar a API pelo terminal: a guarda de
-`ValidarAusenciaDeSobrescritaDeEndpoints` lança antes do bind quando detecta qualquer
+Incidente reportado ao executar a API pelo terminal: a guarda de
+`ValidarAusenciaDeSobrescritaDeEndpoints` lançava antes do bind ao detectar qualquer
 variável de URL/porta ASP.NET, inclusive configurações genéricas que o endpoint
-explícito `Listen(IPAddress.Loopback, porta)` sobrepõe. A implementação será alinhada
-à semântica documentada do Kestrel: tolerar/ignorar URLs genéricas e manter rejeição
-de endpoints Kestrel nomeados. O smoke comprovará `/health`, porta escolhida e socket
-exclusivamente loopback mesmo com `ASPNETCORE_URLS=http://0.0.0.0:<outra-porta>`.
-Isso não relaxa a fronteira de rede, não altera API/schema e não autoriza publicação
-fora da máquina local.
+explícito `Listen(IPAddress.Loopback, porta)` sobrepõe. A guarda foi alinhada à
+precedência documentada do Kestrel: tolera argumentos, chaves e variáveis cross-server
+genéricas; continua rejeitando endpoints Kestrel nomeados. Teste focado passou 34/34;
+restore bloqueado, build Release (0 avisos/erros), backend completo (396/396) e
+`dotnet format --verify-no-changes` passaram. Smoke da DLL em processo real devolveu
+`/health` 200/Healthy sob `ASPNETCORE_URLS=http://0.0.0.0:<porta-diferente>`, com um
+único listener `127.0.0.1:<Backend__Porta>`; a porta genérica não abriu. Override
+`Kestrel__Endpoints__Http__Url` permaneceu recusado sem listener. `openspec validate`
+passou para a Change e 13 specs; três avisos de texto longo em `api-local-vendas` são
+preexistentes. O limite de rede não foi relaxado, a API/schema não mudou e isso não
+autoriza publicação fora da máquina local.
 
 ## DEC-040 — Casos de uso internos da fase 004 (26/11/2026)
 

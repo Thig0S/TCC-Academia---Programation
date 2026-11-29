@@ -31,9 +31,14 @@ banco incompatível implicitamente.
 - **AND** SHALL não criar o pai ou corrigir conteúdo silenciosamente
 
 #### Scenario: Conservar fronteira de rede
-- **WHEN** iniciar host válido com porta padrão ou configurada
-- **THEN** SHALL usar somente loopback IPv4, default 5070 e porta configurável de 1024 a 65535
-- **AND** sobrescritas de endpoints de hosting/Kestrel SHALL continuar recusadas
+- **WHEN** iniciar host válido com porta padrão/configurada e URLs genéricas em argumentos, configuração ou ambiente, inclusive apontando a `0.0.0.0`
+- **THEN** SHALL iniciar sem erro causado por essas URLs e escutar exclusivamente em `127.0.0.1`, na porta padrão 5070 ou na porta `Backend__Porta` entre 1024 e 65535
+- **AND** SHALL ignorar URLs genéricas em favor do bind explícito, enquanto configuração específica `Kestrel:Endpoints` conflitante continua recusada antes de abrir listener
+
+#### Scenario: Rejeitar endpoints Kestrel adicionais
+- **WHEN** houver endpoint nomeado em `Kestrel:Endpoints` por argumento, ambiente ou appsettings
+- **THEN** SHALL falhar antes de preparar armazenamento ou abrir listener
+- **AND** diagnóstico SHALL informar o uso de `Backend__Porta` sem ecoar valores configurados
 
 ### Requirement: Credencial técnica para operações comerciais
 
