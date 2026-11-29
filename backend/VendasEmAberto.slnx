@@ -3,6 +3,7 @@
     <Project Path="src/VendasEmAberto.Api/VendasEmAberto.Api.csproj" />
     <Project Path="src/VendasEmAberto.Aplicacao/VendasEmAberto.Aplicacao.csproj" />
     <Project Path="src/VendasEmAberto.Dominio/VendasEmAberto.Dominio.csproj" />
+    <Project Path="src/VendasEmAberto.Importador/VendasEmAberto.Importador.csproj" />
     <Project Path="src/VendasEmAberto.Infraestrutura/VendasEmAberto.Infraestrutura.csproj" />
   </Folder>
   <Folder Name="/tests/">
