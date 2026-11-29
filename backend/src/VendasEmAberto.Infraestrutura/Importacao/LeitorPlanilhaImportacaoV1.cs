@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml;
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 
@@ -8,6 +9,11 @@ namespace VendasEmAberto.Infraestrutura.Importacao;
 public static class LeitorPlanilhaImportacaoV1
 {
     public static ResultadoLeituraPlanilhaImportacaoV1 Ler(string caminhoAbsoluto)
+        => Ler(caminhoAbsoluto, LimitesLeituraPlanilhaImportacaoV1.Padrao);
+
+    internal static ResultadoLeituraPlanilhaImportacaoV1 Ler(
+        string caminhoAbsoluto,
+        LimitesLeituraPlanilhaImportacaoV1 limites)
     {
         if (string.IsNullOrWhiteSpace(caminhoAbsoluto) || !Path.IsPathFullyQualified(caminhoAbsoluto))
         {
@@ -23,6 +29,18 @@ public static class LeitorPlanilhaImportacaoV1
         {
             return Falha("caminho-invalido");
         }
+
+        var extensao = Path.GetExtension(caminho);
+        if (string.Equals(extensao, ".xlsm", StringComparison.OrdinalIgnoreCase))
+        {
+            return Falha("macro-nao-suportada");
+        }
+
+        if (!string.Equals(extensao, ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return Falha("extensao-arquivo-incompativel");
+        }
+
         if (!File.Exists(caminho))
         {
             return Falha("arquivo-ausente");
@@ -30,12 +48,30 @@ public static class LeitorPlanilhaImportacaoV1
 
         try
         {
-            using var documento = SpreadsheetDocument.Open(caminho, isEditable: false);
-            return Ler(documento);
+            using var arquivo = new FileStream(
+                caminho,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 81920,
+                FileOptions.SequentialScan);
+            var erroPacote = ValidadorPacoteXlsxImportacaoV1.Validar(arquivo, limites);
+            if (erroPacote is not null)
+            {
+                return ResultadoLeituraPlanilhaImportacaoV1.CriarFalha([erroPacote]);
+            }
+
+            arquivo.Position = 0;
+            using var documento = SpreadsheetDocument.Open(arquivo, isEditable: false, new OpenSettings
+            {
+                AutoSave = false,
+                MaxCharactersInPart = limites.BytesDescomprimidos
+            });
+            return Ler(documento, limites);
         }
         catch (Exception excecao) when (
             excecao is OpenXmlPackageException or XmlException or InvalidDataException or
-                ArgumentException or InvalidOperationException or KeyNotFoundException)
+                ArgumentException or InvalidOperationException or KeyNotFoundException or NotSupportedException)
         {
             return Falha("arquivo-xlsx-invalido");
         }
@@ -49,7 +85,9 @@ public static class LeitorPlanilhaImportacaoV1
         }
     }
 
-    private static ResultadoLeituraPlanilhaImportacaoV1 Ler(SpreadsheetDocument documento)
+    private static ResultadoLeituraPlanilhaImportacaoV1 Ler(
+        SpreadsheetDocument documento,
+        LimitesLeituraPlanilhaImportacaoV1 limites)
     {
         var erros = new List<DiagnosticoPlanilhaImportacaoV1>();
         var workbookPart = documento.WorkbookPart;
@@ -83,6 +121,12 @@ public static class LeitorPlanilhaImportacaoV1
             }
         }
 
+        if (erros.Count > 0)
+        {
+            return ResultadoLeituraPlanilhaImportacaoV1.CriarFalha(erros.AsReadOnly());
+        }
+
+        ValidarConteudoPlanilhas(workbookPart, sheets, limites, erros);
         if (erros.Count > 0)
         {
             return ResultadoLeituraPlanilhaImportacaoV1.CriarFalha(erros.AsReadOnly());
@@ -126,7 +170,13 @@ public static class LeitorPlanilhaImportacaoV1
                 continue;
             }
 
-            ValidarCabecalho(cabecalho.Linha, definicao, definicao.Nome, sharedStrings, erros);
+            ValidarCabecalho(
+                cabecalho.Linha,
+                definicao,
+                definicao.Nome,
+                sharedStrings,
+                limites.CaracteresPorCelula,
+                erros);
             var linhasDados = new List<LinhaPlanilhaImportacaoV1>();
 
             foreach (var (linha, numeroLinha) in linhasNumeradas.Where(item => item.Numero > 1))
@@ -147,6 +197,7 @@ public static class LeitorPlanilhaImportacaoV1
                         definicao.Nome,
                         numeroLinha,
                         sharedStrings,
+                        limites.CaracteresPorCelula,
                         erros);
                 }
 
@@ -164,6 +215,61 @@ public static class LeitorPlanilhaImportacaoV1
         return erros.Count > 0
             ? ResultadoLeituraPlanilhaImportacaoV1.CriarFalha(erros.AsReadOnly())
             : ResultadoLeituraPlanilhaImportacaoV1.CriarSucesso(abasLidas);
+    }
+
+    private static void ValidarConteudoPlanilhas(
+        WorkbookPart workbookPart,
+        IReadOnlyList<Sheet> abas,
+        LimitesLeituraPlanilhaImportacaoV1 limites,
+        ICollection<DiagnosticoPlanilhaImportacaoV1> erros)
+    {
+        if (workbookPart.Workbook?.DefinedNames?.Elements<DefinedName>().Any() == true)
+        {
+            erros.Add(new DiagnosticoPlanilhaImportacaoV1("formula-nao-suportada"));
+        }
+
+        long quantidadeLinhasDados = 0;
+        foreach (var aba in abas)
+        {
+            var nome = aba.Name?.Value ?? string.Empty;
+            var idParte = aba.Id?.Value;
+            if (string.IsNullOrWhiteSpace(idParte) || workbookPart.GetPartById(idParte) is not WorksheetPart parte)
+            {
+                continue;
+            }
+
+            var worksheet = parte.Worksheet;
+            if (worksheet is null)
+            {
+                continue;
+            }
+
+            if (worksheet.Descendants<Cell>().Any(celula => celula.CellFormula is not null))
+            {
+                erros.Add(new DiagnosticoPlanilhaImportacaoV1("formula-nao-suportada", nome));
+            }
+
+            if (worksheet.Descendants<MergeCell>().Any())
+            {
+                erros.Add(new DiagnosticoPlanilhaImportacaoV1("celula-mesclada-nao-suportada", nome));
+            }
+
+            var numeroLinhaAnterior = 0L;
+            foreach (var linha in worksheet.GetFirstChild<SheetData>()?.Elements<Row>() ?? [])
+            {
+                var numeroLinha = linha.RowIndex?.Value ?? (uint)(numeroLinhaAnterior + 1);
+                numeroLinhaAnterior = numeroLinha;
+                if (numeroLinha > 1 && PossuiConteudo(linha))
+                {
+                    quantidadeLinhasDados++;
+                    if (quantidadeLinhasDados > limites.LinhasDeDados)
+                    {
+                        erros.Add(new DiagnosticoPlanilhaImportacaoV1("limite-linhas-excedido", nome));
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     private static IReadOnlyList<(Row Linha, int Numero)> NumerarLinhas(
@@ -202,6 +308,7 @@ public static class LeitorPlanilhaImportacaoV1
         AbaPlanilhaImportacao definicao,
         string nomeAba,
         IReadOnlyList<string> sharedStrings,
+        int limiteCaracteres,
         ICollection<DiagnosticoPlanilhaImportacaoV1> erros)
     {
         var celulas = MapearCelulas(linha, 1, definicao, erros);
@@ -215,6 +322,12 @@ public static class LeitorPlanilhaImportacaoV1
             }
 
             var valor = LerTexto(celula, sharedStrings, out var tipoTexto, out var codigoErro);
+            if (valor?.Length > limiteCaracteres)
+            {
+                erros.Add(new DiagnosticoPlanilhaImportacaoV1("limite-caracteres-celula-excedido", nomeAba, 1, nomeEsperado));
+                continue;
+            }
+
             if (codigoErro || !tipoTexto || !string.Equals(valor, nomeEsperado, StringComparison.Ordinal))
             {
                 erros.Add(new DiagnosticoPlanilhaImportacaoV1("cabecalho-incompativel", nomeAba, 1, nomeEsperado));
@@ -298,6 +411,7 @@ public static class LeitorPlanilhaImportacaoV1
         string nomeAba,
         int numeroLinha,
         IReadOnlyList<string> sharedStrings,
+        int limiteCaracteres,
         ICollection<DiagnosticoPlanilhaImportacaoV1> erros)
     {
         if (celula is null)
@@ -338,6 +452,12 @@ public static class LeitorPlanilhaImportacaoV1
         else
         {
             RegistrarTipoIncompativel(nomeAba, numeroLinha, coluna.Nome, erros);
+            return null;
+        }
+
+        if (valor?.Length > limiteCaracteres)
+        {
+            erros.Add(new DiagnosticoPlanilhaImportacaoV1("limite-caracteres-celula-excedido", nomeAba, numeroLinha, coluna.Nome));
             return null;
         }
 
