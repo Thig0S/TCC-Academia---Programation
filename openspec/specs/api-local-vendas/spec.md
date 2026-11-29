@@ -31,7 +31,7 @@ banco incompatível implicitamente.
 - **AND** SHALL não criar o pai ou corrigir conteúdo silenciosamente
 
 #### Scenario: Conservar fronteira de rede
-- **WHEN** iniciar host válido com porta padrão/configurada e URLs genéricas em argumentos, configuração ou ambiente, inclusive apontando a `0.0.0.0`
+- **WHEN** iniciar host válido com porta padrão/configurada e URLs genéricas em args, configuração ou ambiente, inclusive apontando a `0.0.0.0`
 - **THEN** SHALL iniciar sem erro causado por essas URLs e escutar exclusivamente em `127.0.0.1`, na porta padrão 5070 ou na porta `Backend__Porta` entre 1024 e 65535
 - **AND** SHALL ignorar URLs genéricas em favor do bind explícito, enquanto configuração específica `Kestrel:Endpoints` conflitante continua recusada antes de abrir listener
 
