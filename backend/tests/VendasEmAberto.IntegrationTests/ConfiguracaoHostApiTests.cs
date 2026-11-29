@@ -59,6 +59,21 @@ public sealed class ConfiguracaoHostApiTests
     }
 
     [TestMethod]
+    public async Task SegredoAusenteSemCaminhoFalhaAntesDeCriarPastaPadrao()
+    {
+        var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var diretorioAplicacao = Path.Combine(localApplicationData, "VendasEmAberto");
+        var diretorioExistiaAntes = Directory.Exists(diretorioAplicacao);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+            await HostApiFixture.CriarAsync(
+                incluirCaminhoBanco: false,
+                incluirSegredoLocal: false));
+
+        Assert.AreEqual(diretorioExistiaAntes, Directory.Exists(diretorioAplicacao));
+    }
+
+    [TestMethod]
     public async Task SegredoEmConfiguracaoNaoSubstituiVariavelDeAmbienteObrigatoria()
     {
         var raiz = Path.Combine(Path.GetTempPath(), $"vendas-api-segredo-{Guid.NewGuid():N}");

@@ -19,10 +19,30 @@ ConfiguracaoBackend.ValidarAusenciaDeSobrescritaDeEndpoints(
             (string)variavel.Key,
             variavel.Value?.ToString())));
 var porta = ConfiguracaoBackend.ObterPorta(builder.Configuration[ConfiguracaoBackend.ChavePorta]);
-var caminhoBanco = ConfiguracaoBackend.ObterCaminhoBanco(
-    builder.Configuration[ConfiguracaoBackend.ChaveCaminhoBanco]);
 var segredoLocal = ConfiguracaoBackend.ObterSegredoLocal(
     Environment.GetEnvironmentVariable(ConfiguracaoBackend.VariavelSegredoLocal));
+var caminhoBanco = ConfiguracaoBackend.ObterCaminhoBanco(
+    builder.Configuration[ConfiguracaoBackend.ChaveCaminhoBanco],
+    out var caminhoBancoPadrao);
+
+if (caminhoBancoPadrao)
+{
+    try
+    {
+        var diretorioBanco = Path.GetDirectoryName(caminhoBanco)
+            ?? throw new InvalidOperationException("Não foi possível preparar a pasta padrão do banco.");
+        Directory.CreateDirectory(diretorioBanco);
+    }
+    catch (Exception excecao) when (
+        excecao is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException
+            or System.Security.SecurityException)
+    {
+        throw new InvalidOperationException("Não foi possível preparar a pasta padrão do banco.");
+    }
+}
 
 builder.WebHost.ConfigureKestrel(opcoes => opcoes.Listen(IPAddress.Loopback, porta));
 builder.Services
