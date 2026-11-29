@@ -36,12 +36,19 @@ caminhos relativos, pai ausente, endpoints Kestrel adicionais e listeners não-l
 
 ### Verificação
 
-Verificar caminho absoluto e pai existente, recusa de parâmetro ausente/relativo/pai
+Cobrir caminho absoluto e pai existente, recusa de parâmetro ausente/relativo/pai
 inexistente antes de executar o processo, fornecimento efêmero do segredo sem log e
-restauração do ambiente. Smoke com SQLite temporário deve iniciar a DLL/API pelo
-iniciador, responder `/health` em loopback e deixar o listener restrito a
-`127.0.0.1:Backend__Porta`. Reutiliza a estratégia de CA-061; nenhuma regra de produto
-ou persistência é revisada.
+restauração do ambiente. Smoke com SQLite temporário inicia a API pelo iniciador,
+consulta `/health` e verifica listener exclusivamente em loopback. Reutiliza a estratégia
+de CA-061; nenhuma regra de produto ou persistência é revisada.
+
+**Resultado 29/11/2026:** teste autônomo do iniciador passou 25 verificações no Windows
+PowerShell 5.1. Smoke com `Backend__Porta=54657` e URL genérica externa na porta 54658
+respondeu 200/Healthy em loopback; apenas `127.0.0.1:54657` ficou em listen. Restore
+locked e build Release passaram (0 avisos/erros), backend passou 396/396, `dotnet format
+--verify-no-changes` passou, e `openspec validate --strict`/13 specs passaram. Três
+avisos preexistentes de requisitos longos permanecem. Banco e segredo foram sintéticos;
+nenhum valor de segredo apareceu em logs.
 
 ## DEC-042 — Integração Angular local da fase 006 (27/11/2026)
 
