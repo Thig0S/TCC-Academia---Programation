@@ -429,8 +429,10 @@ absoluto e com pai existente. A pasta padrão da aplicação é criada depois da
 de segredo/porta/endpoints; SQLite prepara arquivo/schema vazio, sem seed, e mantém a
 recusa de bancos incompatíveis. Segredo continua obrigatório; loopback e proteção contra
 listeners adicionais permanecem. Rastreabilidade: DEC-044 e Change
-`banco-padrao-local-appdata`. O resultado de implementação e smoke será registrado após
-apply; planejamento não é evidência de execução nem homologação operacional.
+`banco-padrao-local-appdata`. Apply concluído tecnicamente em 29/11/2026; smoke real
+criou o arquivo no destino escolhido, confirmou health, loopback, integridade SQLite,
+revisão zero e ausência de seed. Os detalhes e verificações estão em `backend/README.md`
+e na Change arquivada após a conclusão; isso não equivale a homologação operacional.
 
 ### 13. Riscos e mitigação
 

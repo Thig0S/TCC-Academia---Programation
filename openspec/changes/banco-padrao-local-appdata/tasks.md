@@ -18,7 +18,8 @@ Rastreabilidade: PRD/RF-031/CA-061 → TDD/DEC-044 → proposta/spec/detalhament
 
 ## 3. Regressão e rastreabilidade
 
-- [ ] 3.1 Executar restore locked, build Release, todos os testes backend, testes PowerShell, `dotnet format --verify-no-changes`, OpenSpec estrito/specs e `git diff --check`; revisar que segredo obrigatório, loopback, caminhos explícitos sem mkdir e recusa de bancos incompatíveis permanecem.
+- [x] 3.1 Executar restore locked, build Release, todos os testes backend, testes PowerShell, `dotnet format --verify-no-changes`, OpenSpec estrito/specs e `git diff --check`; revisar que segredo obrigatório, loopback, caminhos explícitos sem mkdir e recusa de bancos incompatíveis permanecem.
+  - Evidência 29/11/2026: `dotnet restore VendasEmAberto.slnx --locked-mode` passou; `dotnet build VendasEmAberto.slnx -c Release --no-restore` passou com 0 avisos/erros; `dotnet test --solution VendasEmAberto.slnx -c Release --no-build` aprovou 398/398; os testes PowerShell aprovaram 30 verificações; `dotnet format VendasEmAberto.slnx --verify-no-changes --no-restore` passou. `openspec validate banco-padrao-local-appdata --strict` passou; `openspec validate --specs` passou 13/13 com três avisos existentes de requisitos longos; `git diff --check` passou. Inspeção e testes confirmam segredo obrigatório, listener loopback, nenhum mkdir para caminho explícito e recusa de bancos incompatíveis sem sobrescrita.
 
 ## Workflow follow-up
 
