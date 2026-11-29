@@ -1,0 +1,22 @@
+# Tasks
+
+Rastreabilidade: PRD/RF-031/CA-061 → TDD/DEC-044 → proposta/spec/detalhamento desta Change.
+
+## 1. Resolução e bootstrap SQLite
+
+- [ ] 1.1 Atualizar a resolução de `Backend:CaminhoBanco`: ausente/vazio retorna o destino em `LocalApplicationData/VendasEmAberto/vendas.sqlite`; valor explícito mantém exigência de caminho absoluto, pai existente e arquivo como destino. Adicionar testes unitários para ambos os casos, inclusive garantir que a resolução não cria diretórios/arquivo; executar `dotnet test` filtrado para `ConfiguracaoBackendTests`.
+- [ ] 1.2 Reordenar o bootstrap para validar endpoints, porta e segredo antes de qualquer criação de pasta/arquivo; criar somente a pasta `VendasEmAberto` quando a origem for o fallback. Estender testes de host para banco vazio/revisão zero, reinicialização persistente, caminho explícito com pai ausente sem criação, segredo inválido sem efeitos e banco incompatível preservado; executar `dotnet test` filtrado para `ConfiguracaoHostApiTests` e as regressões de health.
+
+## 2. Iniciador e operação local
+
+- [ ] 2.1 Ajustar `Run-LocalApi.ps1` para aceitar caminho omitido e deixar `Backend__CaminhoBanco` ausente no processo quando não houver override; manter validação de caminho explícito e geração efêmera/restauração do segredo. Atualizar testes PowerShell para os fluxos padrão/explicito e README com o comando sem parâmetros; executar `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`.
+- [ ] 2.2 Iniciar a API real sem `Backend__CaminhoBanco`, usando segredo sintético, e verificar `/health` 200/Healthy em loopback, criação de `%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite`, schema vazio/revisão zero e ausência de seed. Se o arquivo já existir, não apagá-lo: comprovar preservação/compatibilidade ou interromper e reportar sem modificá-lo. Verificar logs sem segredo/caminho pessoal e registrar evidência no README/tasks.
+
+## 3. Regressão e rastreabilidade
+
+- [ ] 3.1 Executar restore locked, build Release, todos os testes backend, testes PowerShell, `dotnet format --verify-no-changes`, OpenSpec estrito/specs e `git diff --check`; revisar que segredo obrigatório, loopback, caminhos explícitos sem mkdir e recusa de bancos incompatíveis permanecem.
+
+## Workflow follow-up
+
+- Arquivar a Change somente após todas as tarefas e verificações concluídas; conferir spec sincronizada e resultado do archive.
+- Criar commits por funcionalidade na feature branch e atualizar o PR #42 existente; não abrir PR separado nem mesclar.

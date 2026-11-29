@@ -279,7 +279,7 @@ ficam propostos para revisão em TDD/DEC-041, sem alegar aprovação operacional
 
 | ID | Entradas e pré-condições | Comportamento e resultado | Alternativas/aceite |
 | --- | --- | --- | --- |
-| RF-031 | Host local, caminho absoluto de banco em pai existente e segredo válido fornecidos externamente | Validar configuração antes de I/O; compor aplicação/infraestrutura e preparar explicitamente o banco antes de aceitar requisições. Banco novo fica vazio, sem seed. O bind explícito em loopback e `Backend__Porta` prevalece sobre URLs genéricas herdadas do ambiente/CLI. | Repetir preserva revisão/dados; destino relativo, pai ausente, segredo ausente ou schema incompatível impedem inicialização. Endpoints específicos `Kestrel:Endpoints` continuam recusados; nenhuma configuração pode expor listener fora de loopback. CA-061. |
+| RF-031 | Host local e segredo válido; caminho do banco opcional | Se `Backend:CaminhoBanco` estiver ausente/vazio, usar `LocalApplicationData/VendasEmAberto/vendas.sqlite` e preparar a pasta padrão e o banco vazio antes de aceitar requisições. Caminho explicitamente configurado continua exigindo arquivo absoluto e pai existente. O bind explícito em loopback e `Backend__Porta` prevalece sobre URLs genéricas herdadas. | Repetir preserva revisão/dados; caminho explícito relativo, pai ausente, segredo inválido ou schema incompatível impedem inicialização sem sobrescrever banco. Endpoints específicos `Kestrel:Endpoints` continuam recusados; nenhum listener fora de loopback. CA-061. |
 | RF-032 | Requisição comercial em loopback com credencial técnica | Exigir segredo por execução em header, sem contas/cookies/redirecionamento; manter health textual sem credencial e CORS desabilitado. | Sem credencial válida, recusar antes de executar caso de uso; segredo nunca em URL, corpo de erro ou logs. CA-062. |
 | RF-033 | Commands da fase 004 com referência, revisão observada e IDs existentes quando necessários | Expor cadastro, edição de cliente, status, baixa e correção individuais, com o mesmo domínio, atomicidade e no-op; devolver somente representação confirmada e revisão. | Sem exclusão, retry automático, edição contratual ou baixa em lote. Recusa sem efeitos e conflito exigem nova decisão do consumidor. CA-063/066. |
 | RF-034 | Consultas autenticadas, referência explícita e seletores pertinentes | Expor detalhe, quatro coleções completas, resumo, período e mês, com revisão do snapshot. Datas civis, centavos seguros, revisão textual e IDs opacos preservados no transporte. | Vazio é sucesso; detalhe ausente é inexistência; binding inválido é validação. Não serializar resultados internos. CA-064/067. |
@@ -321,8 +321,13 @@ telas. O aviso demonstrativo e a independência Angular permanecem.
 
 - **CA-061 (RF-031):** dado destino absoluto em pai existente e segredo válido,
   quando iniciar host novo, então preparar banco vazio antes de servir; reiniciar
-  conserva registros/revisão. Configuração inválida falha antes de I/O; banco alheio,
-  futuro ou inválido não é sobrescrito. Pai ausente não é criado implicitamente.
+  conserva registros/revisão. Se não houver caminho configurado, usar
+  `Environment.SpecialFolder.LocalApplicationData/VendasEmAberto/vendas.sqlite`, criar
+  somente a pasta padrão da aplicação e preparar arquivo/schema vazio sem seed. Caminho
+  explícito relativo ou com pai ausente e segredo inválido falham antes de criar/abrir
+  armazenamento ou listener; banco
+  alheio, futuro ou inválido não é sobrescrito. Pasta pai de caminho explícito não é
+  criada implicitamente.
   Variáveis/argumentos genéricos de URL (`ASPNETCORE_URLS`, `*_HTTP_PORTS`, `--urls`)
   não impedem a inicialização nem alteram o listener: ele permanece somente em
   `127.0.0.1` na porta `Backend__Porta`. Configuração específica
@@ -414,6 +419,18 @@ na Change e nas 13 specs; três avisos de descrições longas em `api-local-vend
 anteriores e permanecem. Detalhes em `backend/README.md` e tasks arquivadas. Rastreabilidade
 preservada: PRD/RF-031/CA-061 → TDD/DEC-041 → `corrigir-configuracao-endpoint-host`.
 O PR #42 segue aberto; implementação técnica não é homologação operacional.
+
+### Banco padrão por usuário — 29/11/2026
+
+Após novo relato de startup sem `Backend__CaminhoBanco`, o usuário escolheu
+`%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite`. RF-031/CA-061 agora permitem fallback
+somente quando o caminho está ausente/vazio; caminho explicitamente configurado continua
+absoluto e com pai existente. A pasta padrão da aplicação é criada depois das validações
+de segredo/porta/endpoints; SQLite prepara arquivo/schema vazio, sem seed, e mantém a
+recusa de bancos incompatíveis. Segredo continua obrigatório; loopback e proteção contra
+listeners adicionais permanecem. Rastreabilidade: DEC-044 e Change
+`banco-padrao-local-appdata`. O resultado de implementação e smoke será registrado após
+apply; planejamento não é evidência de execução nem homologação operacional.
 
 ### 13. Riscos e mitigação
 
