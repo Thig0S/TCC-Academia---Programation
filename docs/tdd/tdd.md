@@ -1,5 +1,48 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-043 — Iniciador explícito da API local (29/11/2026)
+
+### Contexto e rastreabilidade
+
+Incidente ao executar a API sem `Backend__CaminhoBanco` no ambiente: a validação
+fail-fast está correta e alinhada ao PRD/RF-031/CA-061, que exige caminho absoluto e
+diretório pai existente. O usuário confirmou manter esse contrato; não adicionar
+fallback de caminho, criação de diretório no host ou mudança no armazenamento. A
+configuração existente não tem perfil de lançamento local que forneça os valores.
+
+### Decisão técnica
+
+Adicionar `backend/Run-LocalApi.ps1` como iniciador explícito de desenvolvimento, sem
+alterar `Program.cs` nem a configuração obrigatória do processo. O script exige
+`-DatabasePath` ou um `Backend__CaminhoBanco` previamente definido; converte para
+caminho absoluto, verifica que o diretório pai já existe e recusa erro antes de chamar
+`dotnet run`. Não cria diretórios nem escolhe silenciosamente um local de persistência.
+
+O iniciador fornece `Backend__CaminhoBanco` somente no processo filho. Se
+`Backend__SegredoLocal` não estiver configurado, gera 32 bytes aleatórios em memória e
+define o Base64 canônico no ambiente do processo; não imprime nem grava o segredo.
+Valores de ambiente anteriores são restaurados ao terminar. Executa a partir de
+`backend/` para tornar a resolução do projeto e o content root determinísticos. Uso
+documentado, por exemplo:
+
+```powershell
+.\Run-LocalApi.ps1 -DatabasePath (Join-Path $env:LOCALAPPDATA 'VendasEmAberto.sqlite')
+```
+
+O iniciador é uma conveniência de desenvolvimento Windows, não substitui o iniciador
+futuro do Tauri nem estabelece comportamento de produção. `dotnet run` direto continua
+exigindo que o operador forneça as variáveis obrigatórias, e o host mantém a recusa de
+caminhos relativos, pai ausente, endpoints Kestrel adicionais e listeners não-loopback.
+
+### Verificação
+
+Verificar caminho absoluto e pai existente, recusa de parâmetro ausente/relativo/pai
+inexistente antes de executar o processo, fornecimento efêmero do segredo sem log e
+restauração do ambiente. Smoke com SQLite temporário deve iniciar a DLL/API pelo
+iniciador, responder `/health` em loopback e deixar o listener restrito a
+`127.0.0.1:Backend__Porta`. Reutiliza a estratégia de CA-061; nenhuma regra de produto
+ou persistência é revisada.
+
 ## DEC-042 — Integração Angular local da fase 006 (27/11/2026)
 
 ### 1. Identificação e situação
