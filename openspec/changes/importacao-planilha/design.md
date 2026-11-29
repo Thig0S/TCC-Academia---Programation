@@ -1,0 +1,192 @@
+# Design
+
+## Context
+
+Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-079–087,
+decisão central e roadmap em TDD/DEC-045/IMP-01–06. Este design é planejado, sem código
+ou migração executados. O original foi apenas inspecionado localmente, sem expor dados.
+
+Existem domínio/aplicação/SQLite, API local autenticada em loopback e composição
+Angular demo/HTTP. Não existem importador, backup/restauração ou proveniência de lote.
+`DadosClienteVenda` exige CPF/telefone; `RecebimentoVenda` exige data/forma;
+`Venda.Reconstrucao` impõe calendário/distribuição e prefixo pago. O gravador confirma
+snapshot completo em transação imediata; chamar esse Save e depois salvar um lote
+separadamente criaria confirmação parcial. A integração usa DTOs/validação wire estritos.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Introduzir reconstrução legada sem relaxar criação/recebimentos novos.
+- Reutilizar domínio e infraestrutura existentes; manter importação administrativa offline.
+- Unificar commit de dados/proveniência/lote e exigir recuperação verificável.
+- Propagar nulabilidade e histórico sem data até UI, sem cálculos financeiros duplicados.
+
+**Non-Goals:**
+- Não automatizar limpeza, extração de contatos ou interpretação de cores do original.
+- Não preencher/conferir planilha real nem executar a carga real neste desenvolvimento.
+- Não criar uploads, endpoints de carga, sincronização, mesclagem incremental ou desktop.
+- Não fornecer autenticação humana ou auditoria de autoria individual inexistente.
+
+## Decisions
+
+### 1. Formato padronizado e leitura sem Office
+
+Adotar as seis abas de DEC-045/7: Lote, Vendas, Parcelas, Recebimentos, Alocacoes,
+Origens. Texto explícito para IDs/CPF/telefone e datas ISO; centavos inteiros. Preparador
+confere blocos/reinício PC e cobertura das quatro abas. Importador não prova que o mapa
+manual contém todos os registros originais: exigir conferência humana documentada.
+Reaparição entre abas requer decisão canônica explícita, sem deduplicação por nome.
+
+Proposta de biblioteca: DocumentFormat.OpenXml 3.5.1/MIT na Infraestrutura, com asset
+net10.0 confirmado por metadados; restore/auditoria transitiva pendentes do apply.
+Alternativas: COM exigiria Office; parsing de texto/cores inventaria regras; biblioteca
+de mais alto nível aumentaria dependência sem necessidade. Gerar modelo somente vazio
+ou sintético; fontes reais ficam ignoradas, nunca fixtures derivadas de clientes reais.
+
+Rejeitar fórmulas, macros, criptografia, links externos, merges de dados e tipos fora
+do contrato. Límites propostos de DEC-045/13 evitam ZIP/XML descontrolado, sem truncar.
+Data serial Excel deve ser convertida/conferida na preparação, não adivinhada no parser.
+
+### 2. Fronteiras e estrutura
+
+Propostos: `src/VendasEmAberto.Importador/` como console/composition root;
+`Aplicacao/Funcionalidades/Importacao/` para validação/prévia/aplicação/consulta de lote;
+`Infraestrutura/Importacao/` para XLSX e `Infraestrutura/Persistencia/Sqlite/` para
+persistência de lote, migrations e recuperação. Portas ficam na Aplicacao, sem OpenXML
+no domínio ou Angular. Reutilizar MediatR/FluentResults onde já são padrão, sem converter
+falhas físicas em validação por mensagem.
+
+CLI proposto: modelo, validar, previa, aplicar, consultar-lote, backup, restaurar.
+Nenhum comando existe ainda. Validar/prévia não preparam banco. Aplicar exige caminho
+absoluto explícito de banco vazio preparado; não usar LocalApplicationData por default.
+Ausência de banco exige preparação separada documentada pelo host/ferramentas existentes.
+Diagnóstico padrão: códigos, coordenadas e totais agregados. Arquivo detalhado privado
+somente por destino explícito fora do repositório. Saídas 0/2/3/4/5 conforme DEC-045/9.
+
+### 3. Proveniência e domínio legado
+
+Preservar tipo de recebimento separado da proveniência: entrada importada continua
+Entrada, demais históricos usam HistoricoImportado, todos com marca Importado; novos
+pagamentos Individuais continuam Nativos mesmo em venda Importada. Somente essa marca
+persistida, nunca um parâmetro do cadastro HTTP, habilita ausência de data/forma.
+Venda Importada admite CPF/telefone null, mas qualquer valor conhecido é validado.
+
+Reconstrução legada preserva bases/calendário e posições pagas comprovadas; nativa
+continua usando factories atuais. Bases positivas, números 1..N, IDs únicos, soma das
+bases, alocações integrais sem dupla liquidação e reconciliação continuam obrigatórios.
+Recebido efetivo alocado deve ser >= base; excesso explícito vira acréscimo. Soma das
+alocações efetivas é o valor do recebimento. Entrada PC 1 é paga uma vez pela própria
+base. Datas-base são obrigatórias; data de recebimento conhecida é validada no intervalo
+venda..referência; entrada datada coincide com a venda. Ausência nunca vira data da venda.
+
+Leitor deve selecionar reconstrução adequada pela proveniência persistida e validar
+também todos os recebimentos Nativos completos dentro de venda Importada. Nova baixa
+e correção não podem aceitar null por a venda ser legada. Histórico importado é somente
+leitura; nenhum botão ou handler de correção Individual pode alterá-lo.
+
+Edição cadastral exige leitura da proveniência/estado atual para decidir se null é
+manutenção autorizada ou remoção proibida. Separar validação estrutural do body da
+validação do domínio após carga/revisão, sem preservar a antiga suposição de que toda
+identificação pode ser validada antes de conhecer a venda. Manter conflito antes de
+no-op, rascunho e gravação única; não apagar contato conhecido.
+
+### 4. Digest, lote e atomicidade
+
+Canonicalizar versão, referência, IDs de origem, dados, ordens, classificações, mapa de
+origens e totais declarados numa representação UTF-8 determinística, com null distinto
+de vazio e ordenação por chave/ordem explícita. Digest SHA-256 representa conteúdo
+semântico, não timestamps/ZIP do XLSX. Prévia informa digest/lote/destino/revisão;
+aplicar relê/valida e exige os confirmados. Mudança de conteúdo invalida a prévia.
+
+API e comandos destrutivos CLI compartilham lease de processo por caminho normalizado;
+host mantém lease enquanto usa a base e CLI recusa API ativa. Não substitui locks
+SQLite nem protege contra programas externos que ignorem o protocolo: runbook exige
+encerrá-los e operação recusa locks OS/SQLite. Validar não adquire lease mutável.
+
+Sequência: lease → inspeção/backup consistente verificado → preparação de schema quando
+explicitamente necessária → transação imediata → conferir lote/revisão/vazio → gravar
+conjunto e proveniência/mapeamento de IDs/lote → commit único. Não introduzir commit
+interno ao reutilizar rotinas do gravador; extrair apenas o necessário para uma unidade
+de trabalho comum. Revalidar candidato e totais em memória antes de I/O mutável.
+
+Tabelas de lote/origem registram ID/digest, formato, referência, revisão confirmada,
+mapeamentos e totais necessários à conferência. Unique loteId e IDs de origem no lote.
+Mesmo lote+digest confirmado retorna já aplicado, sem escrita mesmo depois de novos
+pagamentos; alteração com mesmo ID ou outro lote em base populada produz conflito.
+Cancelamento pré-commit reverte tudo; falha de confirmação é indeterminada e consulta
+do lote resolve o que estiver comprovado, sem retry, restauração ou reload destrutivo.
+
+### 5. Schema e recuperação
+
+Migration nova, sem editar Inicial. Adicionar proveniência e nulls condicionados por
+CHECKs/validação de reidratação, preservar nativos e constraints de IDs/ordens/FKs.
+Atualizar inspeção de schema, leitor e escritor SQL explícitos, não só o EF model.
+Registro do lote deve sobreviver aos Saves comerciais que atualizam snapshots.
+
+Backup consistente via BackupDatabase, sem cópia ingênua do arquivo com WAL. API atual
+aplica migrations em startup: runbook exige backup compatível antes da atualização e
+primeira execução nova; CLI de backup precisa ler schema antigo sem migrar por efeito
+colateral. Verificar integridade/FKs/schema/reabertura/revisão/mapeamentos.
+
+Restore sob lease offline: verificar backup e criar candidato temporário no volume do
+destino; preservar salvaguarda do destino, fechar conexões/pools, verificar e publicar
+de forma recuperável. Não sobrescrever fonte/backup nem apagar arquivos auxiliares
+arbitrariamente. Não restaurar automaticamente após commit incerto. Testes precisam
+exercitar falha/interrupção de publicação e estado WAL, não apenas cópia feliz.
+
+### 6. API, UI e relatórios
+
+Evolução local coordenada e **BREAKING** de DTOs/respostas `/api/v1`, não uma API cloud.
+Proveniências, origem HistoricoImportado e nulls passam explicitamente pelos mappers
+C#/TS; contratos antigos não são prometidos para esses novos registros. Cadastro e
+baixa/correção nativos mantêm obrigatórios e não aceitam ativar exceção por flag.
+Loopback, Bearer técnico, proxy, Fetch Metadata, no-store e ausência de CORS mantidos.
+
+Data conhecida/forma desconhecida continua no período da data. Sem data sai de
+indicador mensal/intervalo/série, mas integra pago/saldo e impede a regra de contrato
+sem recebimentos no total de Prejuízo. Relatório adiciona recebimentosSemData e
+totalRecebidoSemDataCentavos, todos os status/todo histórico, sem variação pelo mês.
+Preservar seletor, série, cartões e detalhes já implementados, sem reverter UI a
+descrições históricas de capabilities que ainda mencionam dashboard futuro.
+
+UI: desconhecidos textuais, busca null-safe, Paga com data desconhecida distinta de
+pendente, histórico imutável, formulários cadastrais com manutenção/complemento de
+ausências. Configurações distingue base local e demo sem afirmar aprovação operacional.
+Adaptador demonstrativo fornece proveniência nativa e seção sem data vazia; seed e
+estado efêmero mantidos, sem dados reais no browser storage ou evidências de teste.
+
+## Risks / Trade-offs
+
+- [Preparação humana trabalhosa] → modelo vazio, instruções, IDs explícitos e prévia;
+  não prometer limpeza automática do original ou completude provada pelo parser.
+- [Histórico sem data muda relatórios] → separar total não mensal e testar reconciliação
+  em todos os status, inclusive entrada e transições administrativas.
+- [Nulabilidade atravessa todo o sistema] → release coordenado domínio/schema/API/UI;
+  fixtures nativas e legadas, sem casts/defaults que ocultem incompatibilidade.
+- [Migrations SQLite fazem rebuild] → backup anterior, testes com schema Inicial real,
+  inspeção atualizada e restauração testada; não recriar banco para contornar falha.
+- [Lote confirmado depois modificado por comandos] → registro durável independente do
+  snapshot atual, preservado pelo gravador comercial e reconhecimento sem rollback.
+- [Dados pessoais em diagnóstico] → arquivos privados ignorados, saída mínima e testes
+  com marcadores sintéticos em logs/traces; ignore não substitui acesso/backup protegidos.
+- [API ativa durante restauração] → lease cooperativo + locks + operação offline; não
+  alegar proteção contra edição externa maliciosa dos arquivos pelo mesmo usuário.
+
+## Migration Plan
+
+1. Após revisão e novo apply, executar IMP-01–06 de DEC-045 com testes sintéticos por
+   funcionalidade e commits próprios na mesma branch; nenhum acesso a base operacional.
+2. Antes de migrar cópias existentes, criar/verificar backup em schema antigo. Testar
+   migration para o novo schema sem mudar registros/revisão; recusar futuro/alheio.
+3. Provar carga sintética vazia, reabertura/reinício, replay, conflito, commit incerto,
+   novos comandos e restauração. Não efetuar rollback de schema por downgrade implícito;
+   versão anterior exige restauração deliberada de backup anterior compatível.
+4. Publicar documentação de modelo/comandos, limitações e verificações reais realizadas;
+   revisar matriz de specs/CA, validar OpenSpec e privacidade. Só ao concluir escopo
+   autorizado: sincronizar/arquivar, conferir resultado e abrir um único PR pelo template.
+5. Cópia real preenchida, responsável pela conferência, destino real e autorização de
+   carga são etapa posterior separada. Não são bloqueios para desenvolvimento sintético
+   nem requisitos para arquivar esta Change de ferramenta quando completamente entregue.
+
+Sem questões materiais de produto abertas para implementar com fixtures. Casos reais
+inconsistentes bloqueiam sua carga e exigem nova decisão, nunca ajuste heurístico do parser.

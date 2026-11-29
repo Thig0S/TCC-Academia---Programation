@@ -1,5 +1,202 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Importação inicial da planilha — planejamento de 29/11/2026
+
+### 1. Identificação e resumo executivo
+
+Change `importacao-planilha`, na branch `feature/importacao-planilha`. Planejamento
+para revisão; nenhuma implementação ou carga real autorizada. Preparar uma primeira
+carga local e verificável a partir de XLSX padronizado, preservando contratos e
+histórico comprovado das quatro abas originais. Não é publicação desktop nem cloud.
+
+### 2. Contexto, problema e evidências
+
+| Fonte | Referência | Evidência e limite |
+| --- | --- | --- |
+| FON-049 | Solicitação `importacao-planilha` e respostas no Harness em 29/11/2026 | Todas as abas; bloco/reinício de PC; entrada como PC 1; VALOR por parcela; padronização; legado incompleto; CLI; carga inicial atômica; histórico somente consulta; autorização real separada. Decisões de produto, não aceite de dados. |
+| FON-050 | Inspeção local somente leitura do XLSX e `docs/planilha-loja/README.md` | Quatro abas, colunas A:G, tipos heterogêneos e casos incompletos. Não houve contagem validada de contratos, extração de dados pessoais para documentação ou conciliação financeira. |
+
+O arquivo original é privado e permanece fora do Git. Nome, CPF e telefone podem
+estar juntos em CLIENTE, conforme esclarecimento do solicitante; a ausência de
+colunas próprias não significa ausência desses dados em cada registro. O backend
+SQLite e a integração Angular local existem, mas o modelo atual exige identificação,
+data/forma dos recebimentos e calendário regular, incompatíveis com parte do legado.
+
+### 3. Objetivos e resultados esperados
+
+Reutilizar OBJ-001–005: consultar o contrato correto, preservar histórico, reconciliar
+saldos e comunicar limites. Resultado esperado: carga rastreável e sem duplicidade,
+com consulta/operação posterior pela integração existente. Não há meta medida de
+tempo de importação ou aprovação contábil presumida.
+
+### 4. Público e necessidades
+
+Operador técnico local prepara/valida/aplica o lote; equipe específica da loja confere
+os dados. Mantém-se FON-035: um computador offline, sem login/perfis de usuário.
+Responsável nominal por conferência/corte não foi definido; esse aceite será exigido
+antes de qualquer execução real, sem exigir cadastro de pessoas no aplicativo.
+
+### 5. Escopo e prioridades
+
+Essenciais: contrato de XLSX padronizado e geração de modelo vazio; preparação manual
+orientada das quatro abas; validação/prévia; reconstrução explícita de legado;
+persistência SQLite; lote atômico e identificação de repetição; backup/restauração;
+ajustes de API/UI para desconhecidos e recebimentos sem data; regressão sintética.
+
+Fora: interpretação automática de texto/cores do XLSX original, preenchimento de
+planilha real pelo agente, carga incremental/mesclagem, exclusão de vendas,
+reconstrução de linhas já deletadas, correção de pagamentos importados, tela de upload,
+Tauri/instalador, PostgreSQL, cloud, login humano e operação real. Importação real,
+homologação da loja e corte operacional exigem solicitação/autorização próprias.
+
+### 6. Jornadas e fluxos
+
+- JOR-007: preservar original → preparar cópia padronizada → identificar contratos e
+  origens → conferir totais → validar/prévia → corrigir pendências → confirmar lote e
+  banco vazio → backup verificado → carga atômica → reabrir/conferir. Erro não autoriza
+  carga parcial; resultado incerto exige consulta ao registro do lote, sem repetição cega.
+- JOR-008: consultar legado importado → distinguir dados desconhecidos → pagar próxima
+  parcela pendente pelo fluxo existente → conferir saldo e recebimentos datados/sem data.
+  Histórico importado permanece somente leitura; novos pagamentos mantêm regras atuais.
+
+### 7. Requisitos funcionais
+
+Todos Essenciais, confirmados em FON-049 para os comportamentos descritos. Desenho
+técnico proposto para revisão em DEC-045; testes e uso real ainda não realizados.
+
+| ID | Pré-condições e entradas | Comportamento/resultado | Exceções e aceite |
+| --- | --- | --- | --- |
+| RF-044 | Original privado e XLSX padronizado versionado por formato | Oferecer modelo vazio e instruções, com vendas, parcelas, recebimentos, alocações e origem por aba/linha; nome/CPF/telefone separados. Validar estrutura sem modificar a fonte. | Não interpretar texto/cores como recebimento automaticamente; faltas/ambiguidades bloqueiam. CA-079. |
+| RF-045 | Lote preparado das quatro abas, referência civil e identificadores explícitos | Propor agrupamento na preparação por bloco do cliente/data e reinício de PC; exigir resolução de reaparições/duplicidades e conferir totais por origem/estado, contratos e conjunto. | Nome/CPF/data não são chave única. Encerrados exigem saldo zero comprovado. CA-080/084. |
+| RF-046 | Dados históricos com valor-base, datas de venda/vencimento e valores recebidos comprovados | Preservar valores/vencimentos e pagamentos; permitir CPF/telefone desconhecidos apenas no legado e data/forma desconhecidas apenas no histórico importado. | Valor recebido desconhecido, identificação informada inválida, data-base ausente ou pagamento inferior à base alocada bloqueiam. CA-081/082. |
+| RF-047 | Banco explicitamente escolhido, vazio, sem API ativa; prévia aprovada sem erros | Aplicar todo o lote numa transação, com revisão e registro persistente do lote; recusar banco populado e lote alterado após prévia. Reconhecer reaplicação confirmada sem escrita. | Sem mesclagem, carga parcial ou retry automático; commit incerto exige conferência. CA-084/085. |
+| RF-048 | Banco existente e destinos locais explicitamente escolhidos | Criar backup consistente verificado antes de mutação/migração da ferramenta e permitir restauração explícita offline com salvaguarda do destino. | Não sobrescrever original/backup; falha de verificação impede carga. Restaurar exige confirmação própria e preserva o estado anterior. CA-086. |
+| RF-049 | API/UI consultando base legada | Exibir desconhecidos por texto, preservar busca/foco/temas e totais. Recebimentos sem data ficam fora de mês/período e aparecem em total/seção separados de todo o histórico sem data, independente do mês selecionado. | Não usar vencimento/data da venda como data presumida; histórico importado não oferece correção Individual. CA-082/083/087. |
+| RF-050 | Desenvolvimento do importador autorizado futuramente | Testar com fixtures sintéticas, documentar comandos e limites, demonstrar carga/reabertura/restauração e regressão dos modos existentes. | Nenhuma carga de dados reais ou homologação decorre de apply de desenvolvimento. CA-087. |
+
+### 8. Regras e dados conceituais
+
+- **RN-027 (FON-049):** CONTROLE POR FORA → Ativo; ambas as abas de prejuízos →
+  Prejuízo; JÁ ENCERRADOS → Ativo com quitação comprovada. Inativo representa exclusão
+  lógica na aplicação e não é importado dessas abas; linhas deletadas não são reconstruídas.
+  Contratos de prejuízo sem saldo ou encerrados com pendências exigem conferência.
+- **RN-028 (FON-049):** PC é número da parcela; entrada, quando comprovada, é PC 1
+  paga. VALOR é base da parcela; total-base é soma das bases incluindo entrada uma
+  vez. Bloco/reinício de PC orienta preparação, nunca deduplicação automática entre abas.
+- **RN-029 (FON-049):** verde no original indica pago; vermelho indica atraso;
+  branco/sem cor indica pendente para próximo pagamento. Na cópia padronizada essa
+  evidência vira estado textual explícito, conferido. Cor não prova valor/data/forma;
+  divergência entre cor, texto e valores deve ser resolvida antes da carga. Após a
+  importação, atraso/próximos dias seguem vencimento e referência atuais, não cor histórica.
+- **RN-030 (FON-049):** desconhecido não é vazio convertido em valor fictício:
+  CPF/telefone e data/forma importados podem ser ausentes explicitamente, nunca zero,
+  data mínima ou enum de pagamento inventado. Valor recebido é obrigatório e liquida
+  integralmente as bases alocadas; excesso é acréscimo explícito, sem juros automáticos.
+  Entradas legadas também podem ter data/forma desconhecidas, sem inferir a data da venda.
+- **RN-031 (FON-049):** preservar calendário/valores históricos comprovados no caminho
+  legado, inclusive contratos já quitados. Novos cadastros e novos recebimentos mantêm
+  validação completa, calendário/distribuição e regras atuais. Edição cadastral legada
+  pode manter campo desconhecido ou completá-lo com valor válido; não apagar identificação
+  conhecida. Histórico importado é imutável nesta Change. Recebido sem data participa
+  de pago/saldo/quitação e impede elegibilidade de contrato sem recebimentos em Prejuízo,
+  mas não participa de indicadores mensais, série diária ou intervalos datados.
+
+Essas exceções são restritas a legado com proveniência persistida; não permitem ao
+cadastro HTTP comum criar uma venda legada ou enviar flag para contornar validação.
+RN-025/026 permanecem, com o recorte de desconhecidos explicitado acima.
+
+### 9. Requisitos não funcionais e restrições
+
+RNF-001–003/005/007/009 preservados para pt-BR, BRL, precisão, acessibilidade e temas.
+Exceção delimitada a RNF-004/010: base local importada pode conter dados reais somente
+em execução futura separadamente autorizada; demo/fixtures/evidências públicas continuam
+sintéticos. RNF-011: original, cópia preenchida, backups e relatórios privados ficam
+fora de Git/logs/traces públicos; verificar ignore e arquivos rastreados. RNF-012:
+prévia não cria/altera banco; carga inválida/cancelada antes do commit não publica dados;
+verificar transações e recuperação com SQLite real. Sem meta de desempenho inventada.
+
+### 10. Experiência e estados de interface
+
+CLI distingue inválido, pronto para conferência, confirmado, já importado, conflito e
+indeterminado; diagnósticos padrão exibem código/origem, não conteúdo pessoal. Nenhuma
+tela de importação. UI preserva layout/teclado e exibe “Não informado no legado” e
+“Data/forma não informada no legado”, sem confundir parcela paga com pendente. Relatórios
+acrescenta seção identificada de recebimentos sem data, não atribuída ao mês. Configurações
+distingue demo sintético de base local, sem declarar uso real homologado automaticamente.
+
+### 11. Critérios de aceite e rastreabilidade
+
+- **CA-079 (RF-044):** dado modelo vazio/sintético, quando gerar e validar XLSX,
+  então cabeçalhos/versão/tipos/origens são verificáveis, fonte permanece intacta e
+  fórmulas, mesclagens de dados, valores inválidos e estrutura incompatível são recusados.
+- **CA-080 (RF-045/RN-027–029):** dados homônimos, reinício de PC e duplicação entre
+  abas, quando preparar/validar, então cada venda tem chave explícita e proveniência;
+  duplicidade não resolvida bloqueia; encerrados só entram quitados; cores não inventam dados.
+- **CA-081 (RF-046/RN-030/031):** dado contrato legado com calendário irregular e
+  CPF/telefone desconhecidos, quando reconstruir/persistir/reabrir, então conservar
+  bases/datas/IDs e ausência explícita; novo cadastro incompleto continua rejeitado.
+- **CA-082 (RF-046/049):** dado pagamento-base 10.000 recebido por 11.000 sem data/forma,
+  quando importar/consultar, então parcela está paga, acréscimo 1.000, saldo reconciliado,
+  mês/série não incluem 11.000 e seção sem data inclui uma vez; valor recebido ausente bloqueia.
+- **CA-083 (RF-049/RN-031):** dado histórico sem data em venda depois inativada ou em
+  Prejuízo, quando consultar outro mês/período, então o total sem data permanece separado
+  de todos os status; não atribuir mês e não somar contrato com recebimentos no prejuízo elegível.
+- **CA-084 (RF-045/047):** dado lote válido e banco vazio preparado, quando confirmar
+  prévia/revisão/destino, então gravar conjunto e lote atomicamente e conciliar totais;
+  qualquer erro ou destino populado não reconhecido impede toda a carga.
+- **CA-085 (RF-047):** dado lote confirmado, quando reexecutar conteúdo equivalente,
+  então reconhecer sem duplicar/revisar; lote alterado, concorrência, falha/cancelamento
+  pré-commit preservam estado; confirmação incerta exige consulta sem retry cego.
+- **CA-086 (RF-048):** dado SQLite sintético, quando fazer backup e restaurar offline,
+  então reabrir e comprovar integridade, schema, IDs, revisão e lote; falha não sobrescreve
+  original/backup nem publica restauração incompleta; testar estado com WAL.
+- **CA-087 (RF-049/050):** dada carga sintética, quando consultar/pagar próxima pendente,
+  recarregar e reiniciar, então conservar legado, novos pagamentos completos e relatórios;
+  origem importada não aceita correção Individual; UI/contrato/demo/local regredidos,
+  sem dados pessoais nos artefatos públicos ou alegação de carga/homologação reais.
+
+Matriz: OBJ-001–005 → JOR-007/008 → FON-049/050 → RF-044–050/RN-027–031 →
+CA-079–087 → TDD/DEC-045 → Change `importacao-planilha`.
+
+### 12. Métricas de sucesso e plano de validação
+
+Conferir contagens por entidade/origem, soma-base, recebido datado/sem data, acréscimos
+e saldo antes/depois; zero divergências não justificadas é critério técnico proposto,
+não resultado observado. Testes usam somente dados sintéticos. Na carga real futura,
+a equipe confere a cópia padronizada contra a fonte e identifica quem autoriza a carga;
+essa conferência humana não é substituída por um parser ou cor de célula.
+
+### 13. Dependências, riscos e mitigação
+
+Riscos principais: agrupamento errado, duplicidade entre abas, histórico incompleto,
+perda de identificação/zeros à esquerda, migração destrutiva e exposição pessoal.
+Mitigar com cópia padronizada, bloqueios explícitos, proveniência, backup/restauração
+efetivamente testados e revisão de contrato/API/UI. Não existe responsável nominal
+definido nem probabilidade medida. Arquivo ignorado não equivale a criptografia.
+
+### 14. Hipóteses, pendências e decisões
+
+Decisões materiais de produto acima foram confirmadas no Harness. Não há regra aberta
+para fabricar histórico. Pendências de cada registro real (datas-base, contatos inválidos,
+duplicidades, alocações) são bloqueios da carga, não licença para inferir valores.
+Nomear conferente, preparar arquivo padronizado preenchido e autorizar dados/destino
+reais continuam pendentes da etapa operacional, fora do apply de desenvolvimento.
+
+### 15. Entregas e próximos passos
+
+Revisar PRD → DEC-045 → proposal/specs/design/tasks; aguardar novo pedido de apply.
+Implementação futura deve concluir o roadmap IMP-01–06 e suas verificações sintéticas
+antes de archive/PR único. Não arquivar nem abrir PR pela conclusão deste planejamento.
+Posteriormente: preparação/conferência/carga real autorizadas e Change própria de Tauri.
+
+### 16. Glossário e revisão
+
+Legado: venda importada com proveniência, não venda nova com validação reduzida.
+Sem data: recebimento de valor conhecido sem dia comprovado, não recebimento do mês.
+Lote: conjunto integral normalizado, identificado independentemente de nomes pessoais.
+Revisão de 29/11/2026 acrescenta FON-049/050, RF-044–050, RN-027–031, RNF-011/012,
+JOR-007/008 e CA-079–087, sem renumerar decisões anteriores. Planejamento não implementado.
+
 ## Fase 006 de evolução — integração Angular local (27/11/2026)
 
 ### 1. Identificação e resumo executivo
