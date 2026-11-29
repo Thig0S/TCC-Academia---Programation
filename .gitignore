@@ -1,6 +1,13 @@
 *.key
 exemplo
 
+# Planilhas da loja contêm dados reais; manter somente documentação no Git
+/docs/planilha-loja/*.xlsx
+/docs/planilha-loja/*.xls
+/docs/planilha-loja/*.xlsm
+/docs/planilha-loja/*.csv
+/docs/planilha-loja/*.ods
+
 # Logs e snapshots gerados pelo Playwright MCP
 /.playwright-mcp/
 
