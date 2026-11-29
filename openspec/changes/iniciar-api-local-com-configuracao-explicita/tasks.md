@@ -4,8 +4,10 @@ Base: PRD/RF-031/CA-061 → TDD/DEC-043 → PR #42 → proposal → delta `api-l
 
 ## 1. Iniciador e regressões
 
-- [ ] 1.1 Implementar `backend/Run-LocalApi.ps1` com caminho absoluto explícito ou variável existente, validação do diretório pai sem criação, segredo efêmero se ausente e restauração do ambiente; adicionar testes PowerShell sem dependências externas para caminhos válidos/inválidos, segredo, ambiente e invocação do `dotnet` simulado; atualizar README com comando executável e executar esses testes.
-- [ ] 1.2 Executar o iniciador com DLL/host real, SQLite e segredo sintéticos; comprovar `/health` 200/Healthy, listener apenas em `127.0.0.1`, arquivo apenas no destino pedido e nenhum segredo em logs; registrar evidência e limpeza em README e nesta tarefa.
+- [x] 1.1 Implementar `backend/Run-LocalApi.ps1` com caminho absoluto explícito ou variável existente, validação do diretório pai sem criação, segredo efêmero se ausente e restauração do ambiente; adicionar testes PowerShell sem dependências externas para caminhos válidos/inválidos, segredo, ambiente e invocação do `dotnet` simulado; atualizar README com comando executável e executar esses testes.
+  - Evidência: em `backend/`, `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1` passou com 25 verificações; cobre caminho explícito/ambiente, segredo efêmero e reutilizado, execução simulada em Release, restauração das variáveis e recusas sem chamar dotnet ou criar diretório. O ambiente possui Windows PowerShell 5.1 (não `pwsh`); o iniciador usa APIs compatíveis e o README documenta o comando disponível.
+- [x] 1.2 Executar o iniciador com DLL/host real, SQLite e segredo sintéticos; comprovar `/health` 200/Healthy, listener apenas em `127.0.0.1`, arquivo apenas no destino pedido e nenhum segredo em logs; registrar evidência e limpeza em README e nesta tarefa.
+  - Evidência 29/11/2026: smoke via `powershell.exe -NoProfile -File Run-LocalApi.ps1 -DatabasePath <SQLite temporário>`, com `Backend__Porta=54657` e `ASPNETCORE_URLS=http://0.0.0.0:54658`, passou: `/health` 200/Healthy, listener único `127.0.0.1:54657`, URL genérica sem listener, arquivo no destino solicitado e nenhum segredo/chave nos logs. Banco e segredo sintéticos; processo filho encerrado, ambiente do smoke restaurado, portas liberadas e diretório exclusivo removido. Detalhes em `backend/README.md`.
 
 ## 2. Regressão e rastreabilidade
 

@@ -1756,14 +1756,41 @@ seed e não repara nem sobrescreve banco incompatível.
 | `Backend__CaminhoBanco` | Obrigatória; destino absoluto de arquivo, com diretório pai já existente. A configuração inválida falha antes de inicializar armazenamento. |
 | `Backend__SegredoLocal` | Obrigatória e lida diretamente do ambiente do processo; Base64 canônico de exatamente 32 bytes. Não aceita valor de appsettings ou argumento de linha de comando. Não imprimir nem persistir o segredo. |
 
-Para iniciar em desenvolvimento, configure `Backend__CaminhoBanco` com o destino local
-e forneça `Backend__SegredoLocal` ao ambiente do processo por um iniciador seguro; não
-coloque o segredo em argumento, appsettings, histórico de comandos ou logs. A partir de
-`backend/`, o comando de execução é:
+Para iniciar em desenvolvimento no Windows, use o iniciador e forneça explicitamente um
+caminho absoluto. Exemplo com um arquivo por usuário no diretório LocalAppData já
+existente:
+
+```powershell
+.\Run-LocalApi.ps1 -DatabasePath (Join-Path $env:LOCALAPPDATA 'VendasEmAberto.sqlite')
+```
+
+O iniciador verifica o caminho antes de executar `dotnet run`; não cria diretório ou
+banco por conta própria. Se `Backend__SegredoLocal` não estiver definido, gera um
+segredo efêmero em memória e o fornece somente ao processo da API, sem imprimi-lo ou
+persisti-lo. Variáveis anteriores são restauradas quando a API termina. Outro destino
+absoluto pode ser passado em `-DatabasePath`, ou definido antes como
+`Backend__CaminhoBanco`. A exceção “deve ser um caminho absoluto” indica que o valor
+está ausente/vazio ou é relativo; para execução direta, configure caminho absoluto e
+segredo no ambiente do processo antes de usar `dotnet run`:
 
 ```powershell
 dotnet run --project src/VendasEmAberto.Api/VendasEmAberto.Api.csproj -c Release
 ```
+
+O iniciador não altera o contrato do host, não cria diretórios e não é um runner de
+produção/Tauri. Seu teste autônomo é executado com
+`powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`, a partir de `backend/`.
+
+### Smoke do iniciador local — 29/11/2026
+
+Smoke em processo próprio, com banco temporário e segredo aleatório gerado pelo
+iniciador. A execução usou `Backend__Porta=54657` e também herdou
+`ASPNETCORE_URLS=http://0.0.0.0:54658`; `/health` respondeu 200 `Healthy`, o único
+listener do host foi `127.0.0.1:54657` e a porta genérica não abriu listener. O arquivo
+SQLite foi criado somente no caminho absoluto solicitado. Os logs não continham a chave
+do segredo nem valor Base64 de 32 bytes. Processo, variáveis e portas foram liberados/
+restaurados e o diretório temporário exclusivo do smoke foi removido. Nenhum dado real
+foi usado.
 
 Em destino novo, a preparação cria o schema e estado técnico na revisão zero, sem
 vendas de exemplo. Reinicialização conserva revisão e registros. `HealthEndpointTests`,
