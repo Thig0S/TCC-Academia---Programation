@@ -1,6 +1,6 @@
 # Tasks
 
-Planejamento pronto para revisão, **apply ainda não autorizado**. Referências:
+**Apply autorizado e em andamento.** Referências:
 PRD/FON-049/050/RF-044–050/RN-027–031/CA-079–087, TDD/DEC-045 e `design.md`.
 Todas as verificações abaixo são futuras; usar somente fixtures sintéticas e
 temporários próprios. Não preencher cópia real nem executar carga real.
@@ -13,7 +13,7 @@ Não abrir PR nem arquivar por ter concluído apenas parte das funcionalidades.
 ## 1. IMP-01 — Contrato, modelo vazio e leitura padronizada
 
 - [x] 1.1 Adicionar console `VendasEmAberto.Importador` net10.0 à solução e referência OpenXML 3.5.1 somente na Infraestrutura; verificar restore normal/locked, build Release e auditoria de dependências/licenças, registrar resultados sem mudar a baseline por conveniência. Evidências: restore `dotnet restore VendasEmAberto.slnx --locked-mode`; build Release da solução isolado em `%LOCALAPPDATA%\Temp\opencode\importacao-planilha-build` (7 projetos, 0 avisos/erros); auditoria `dotnet list ... package --vulnerable --include-transitive` sem vulnerabilidades reportadas; OpenXML 3.5.1, Framework 3.5.1 e System.IO.Packaging 10.0.2 com licença MIT nos nuspecs consultados.
-- [ ] 1.2 Documentar cabeçalhos/tipos exatos de Lote/Vendas/Parcelas/Recebimentos/Alocacoes/Origens e instruções de preparação manual das quatro abas; gerar `modelo` vazio sem sobrescrita e verificar round-trip sintético, versão/campos/textos de ID/CPF/telefone e preservação do original (CA-079).
+- [x] 1.2 Documentar cabeçalhos/tipos exatos de Lote/Vendas/Parcelas/Recebimentos/Alocacoes/Origens e instruções de preparação manual das quatro abas; gerar `modelo` vazio sem sobrescrita e verificar round-trip sintético, versão/campos/textos de ID/CPF/telefone e preservação do original (CA-079). Evidências: `docs/planilha-loja/formato-importacao-v1.md`; `dotnet test ... --filter FullyQualifiedName~GeradorModeloPlanilhaImportacaoTests` (3/3 passaram, incluindo validação OpenXML, seis abas/cabeçalhos, round-trip de ID/CPF/telefone como texto com zeros à esquerda e bytes da origem sintética preservados); `dotnet format ... --verify-no-changes` passou; smoke do CLI criou modelo novo e recusou sobrescrita (exit 3).
 - [ ] 1.3 Implementar leitor read-only de células explícitas e validação estrutural; verificar testes sintéticos para shared/inline strings, números inteiros, zeros à esquerda, datas ISO, desconhecidos, cabeçalhos/versão inválidos, campos extras e ausência de modificação da fonte (CA-079).
 - [ ] 1.4 Implementar limites do parser e rejeição de fórmulas/macros/links externos/criptografia/mesclagens/pacotes inválidos; verificar testes de cada recusa e limites de DEC-045 sem executar conteúdo, truncar linhas ou expor dados/caminhos (CA-079).
 - [ ] 1.5 Implementar validação de chaves/vínculos/origens e totais declarados por aba/estado/global; verificar fixtures de reinício PC, homônimos, duplicatas conferidas/não resolvidas, origens omitidas, classificação Encerrados/Prejuízo e evidência textual divergente (CA-080/084); atualizar instruções com diagnósticos sintéticos.
