@@ -16,7 +16,8 @@ public sealed class ConfiguracaoBackendTests
 
         try
         {
-            Assert.AreEqual(Path.GetFullPath(caminho), ConfiguracaoBackend.ObterCaminhoBanco(caminho));
+            Assert.AreEqual(Path.GetFullPath(caminho), ConfiguracaoBackend.ObterCaminhoBanco(caminho, out var caminhoPadrao));
+            Assert.IsFalse(caminhoPadrao);
             Assert.IsFalse(File.Exists(caminho));
         }
         finally
@@ -28,16 +29,31 @@ public sealed class ConfiguracaoBackendTests
     [TestMethod]
     [DataRow(null)]
     [DataRow("")]
+    [DataRow("   ")]
+    public void ObterCaminhoBanco_AusenteOuVazioUsaLocalApplicationDataSemCriarPasta(string? valor)
+    {
+        var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var diretorioAplicacao = Path.Combine(localApplicationData, "VendasEmAberto");
+        var diretorioExistiaAntes = Directory.Exists(diretorioAplicacao);
+        var caminho = Path.Combine(diretorioAplicacao, "vendas.sqlite");
+        var arquivoExistiaAntes = File.Exists(caminho);
+
+        var resultado = ConfiguracaoBackend.ObterCaminhoBanco(valor, out var caminhoPadrao);
+
+        Assert.IsTrue(caminhoPadrao);
+        Assert.AreEqual(Path.GetFullPath(caminho), resultado);
+        Assert.AreEqual(diretorioExistiaAntes, Directory.Exists(diretorioAplicacao));
+        Assert.AreEqual(arquivoExistiaAntes, File.Exists(caminho));
+    }
+
+    [TestMethod]
     [DataRow("caminho-relativo.sqlite")]
-    public void ObterCaminhoBanco_RejeitaConfiguracaoAusenteOuRelativaSemEcoarValor(string? valor)
+    public void ObterCaminhoBanco_RejeitaConfiguracaoRelativaSemEcoarValor(string valor)
     {
         var erro = Assert.ThrowsExactly<InvalidOperationException>(
             () => ConfiguracaoBackend.ObterCaminhoBanco(valor));
 
-        if (!string.IsNullOrEmpty(valor))
-        {
-            Assert.IsFalse(erro.Message.Contains(valor, StringComparison.Ordinal));
-        }
+        Assert.IsFalse(erro.Message.Contains(valor, StringComparison.Ordinal));
     }
 
     [TestMethod]

@@ -14,9 +14,49 @@ public static class ConfiguracaoBackend
 
     public static string ObterCaminhoBanco(string? valor)
     {
-        const string mensagem = "A configuração Backend:CaminhoBanco deve ser um caminho absoluto com diretório pai existente.";
+        return ObterCaminhoBanco(valor, out _);
+    }
 
-        if (string.IsNullOrWhiteSpace(valor) || !Path.IsPathFullyQualified(valor))
+    public static string ObterCaminhoBanco(string? valor, out bool caminhoPadrao)
+    {
+        const string mensagem = "A configuração Backend:CaminhoBanco deve ser um caminho absoluto com diretório pai existente.";
+        caminhoPadrao = false;
+
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localApplicationData)
+                || !Path.IsPathFullyQualified(localApplicationData)
+                || !Directory.Exists(localApplicationData))
+            {
+                throw new InvalidOperationException(
+                    "Não foi possível determinar o diretório local padrão do banco.");
+            }
+
+            try
+            {
+                var caminhoPadraoResolvido = Path.GetFullPath(Path.Combine(
+                    localApplicationData,
+                    "VendasEmAberto",
+                    "vendas.sqlite"));
+
+                if (Directory.Exists(caminhoPadraoResolvido))
+                {
+                    throw new InvalidOperationException(
+                        "O destino padrão do banco deve apontar para um arquivo.");
+                }
+
+                caminhoPadrao = true;
+                return caminhoPadraoResolvido;
+            }
+            catch (Exception excecao) when (excecao is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                throw new InvalidOperationException(
+                    "Não foi possível determinar o diretório local padrão do banco.");
+            }
+        }
+
+        if (!Path.IsPathFullyQualified(valor))
         {
             throw new InvalidOperationException(mensagem);
         }

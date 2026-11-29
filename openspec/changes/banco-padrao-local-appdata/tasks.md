@@ -4,7 +4,8 @@ Rastreabilidade: PRD/RF-031/CA-061 → TDD/DEC-044 → proposta/spec/detalhament
 
 ## 1. Resolução e bootstrap SQLite
 
-- [ ] 1.1 Atualizar a resolução de `Backend:CaminhoBanco`: ausente/vazio retorna o destino em `LocalApplicationData/VendasEmAberto/vendas.sqlite`; valor explícito mantém exigência de caminho absoluto, pai existente e arquivo como destino. Adicionar testes unitários para ambos os casos, inclusive garantir que a resolução não cria diretórios/arquivo; executar `dotnet test` filtrado para `ConfiguracaoBackendTests`.
+- [x] 1.1 Atualizar a resolução de `Backend:CaminhoBanco`: ausente/vazio retorna o destino em `LocalApplicationData/VendasEmAberto/vendas.sqlite`; valor explícito mantém exigência de caminho absoluto, pai existente e arquivo como destino. Adicionar testes unitários para ambos os casos, inclusive garantir que a resolução não cria diretórios/arquivo; executar `dotnet test` filtrado para `ConfiguracaoBackendTests`.
+  - Evidência: `dotnet test tests/VendasEmAberto.UnitTests/VendasEmAberto.UnitTests.csproj -c Release --filter "FullyQualifiedName~ConfiguracaoBackendTests"` passou (35/35). Testes cobrem caminho padrão para null/vazio/espaços, ausência de efeitos durante resolução e preservação das validações do caminho explícito.
 - [ ] 1.2 Reordenar o bootstrap para validar endpoints, porta e segredo antes de qualquer criação de pasta/arquivo; criar somente a pasta `VendasEmAberto` quando a origem for o fallback. Estender testes de host para banco vazio/revisão zero, reinicialização persistente, caminho explícito com pai ausente sem criação, segredo inválido sem efeitos e banco incompatível preservado; executar `dotnet test` filtrado para `ConfiguracaoHostApiTests` e as regressões de health.
 
 ## 2. Iniciador e operação local
