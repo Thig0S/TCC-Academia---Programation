@@ -4,10 +4,11 @@
 
 ### 1. Identificação e resumo executivo
 
-Change `importacao-planilha`, na branch `feature/importacao-planilha`. Planejamento
-para revisão; nenhuma implementação ou carga real autorizada. Preparar uma primeira
-carga local e verificável a partir de XLSX padronizado, preservando contratos e
-histórico comprovado das quatro abas originais. Não é publicação desktop nem cloud.
+Change `importacao-planilha`, na branch `feature/importacao-planilha`. Apply autorizado
+e em andamento; modelo vazio/contrato v1 em implementação, sem carga real autorizada
+ou executada. Preparar uma primeira carga local e verificável a partir de XLSX
+padronizado, preservando contratos e histórico comprovado das quatro abas originais.
+Não é publicação desktop nem cloud.
 
 ### 2. Contexto, problema e evidências
 

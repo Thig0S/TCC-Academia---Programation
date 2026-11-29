@@ -6,8 +6,9 @@
 
 Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-049/050,
 RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
-desenho técnico proposto para revisão, não implementado. Planejamento não autoriza
-carga real, preparação de arquivo preenchido, Tauri ou publicação cloud.
+apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
+O gerador do modelo vazio está implementado; a carga real, preparação de arquivo
+preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
 
@@ -76,7 +77,7 @@ Sem Excel instalado, COM, ClosedXML, EPPlus ou parser artesanal geral de ZIP/XML
 
 ### 7. Contrato do XLSX padronizado v1
 
-Gerado vazio pelo futuro comando `modelo`; nunca contém dados reais versionados.
+Gerado vazio pelo comando `modelo`; nunca contém dados reais versionados.
 Seis abas normalizadas, sem células mescladas de dados ou fórmulas:
 
 | Aba | Campos principais propostos |
@@ -94,6 +95,13 @@ Valores numéricos recebidos como células numéricas devem ser lidos com decima
 verificados como inteiros seguros; sem arredondamento silencioso. Rejeitar formatos
 incompatíveis e campos extras não previstos no formato, em vez de interpretar livremente.
 Cabeçalhos/valores canônicos pertencem ao contrato do modelo gerado e à documentação.
+
+O contrato exato de cabeçalhos, ordem, tipos/códigos, escopos de conferência e
+procedimento de preparação está em `docs/planilha-loja/formato-importacao-v1.md` e
+`ContratoPlanilhaImportacaoV1`. `Lote` tem sete linhas de resumo (global, quatro abas,
+dois status), com metadados repetidos; `dataReferencia` registra a revisão da situação
+visual e `Origens` explicita cada linha física conferida. Esse mapa manual não prova
+completude contra o original, que não é lido pelo importador.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
