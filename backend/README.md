@@ -1743,12 +1743,14 @@ não devem ser adicionados ao corpo nem a headers.
 ## Inicialização do host local (API-01/1.3)
 
 A API agora compõe `Aplicacao` e `Infraestrutura` como composition root. Antes de abrir
-o listener Kestrel, valida as opções de hosting/porta, o destino e o segredo; registra
-os serviços e chama `IPreparacaoArmazenamentoVendas.PrepararAsync` explicitamente. Se
-a preparação falhar ou lançar exceção inesperada, o host termina sem servir; o
-diagnóstico é genérico e não inclui caminho, SQL, segredo nem mensagem/exceção. O
-cancelamento de startup continua propagado. O host não cria o diretório pai, não faz
-seed e não repara nem sobrescreve banco incompatível.
+o listener Kestrel, valida as opções de hosting/porta e o segredo. Sem destino
+configurado, resolve LocalApplicationData e cria somente a pasta `VendasEmAberto`; com
+caminho explícito, exige diretório pai preexistente. Registra os serviços e chama
+`IPreparacaoArmazenamentoVendas.PrepararAsync` explicitamente. Se a preparação falhar ou
+lançar exceção inesperada, o host termina sem servir; o diagnóstico é genérico e não
+inclui caminho, SQL, segredo nem mensagem/exceção. O cancelamento de startup continua
+propagado. O host não cria pai de caminho explícito, não faz seed e não repara nem
+sobrescreve banco incompatível.
 
 | Configuração | Regra |
 | --- | --- |
@@ -1792,6 +1794,17 @@ SQLite foi criado somente no caminho absoluto solicitado. Os logs não continham
 do segredo nem valor Base64 de 32 bytes. Processo, variáveis e portas foram liberados/
 restaurados e o diretório temporário exclusivo do smoke foi removido. Nenhum dado real
 foi usado.
+
+### Primeiro startup com banco padrão — 29/11/2026
+
+O launcher foi executado sem `-DatabasePath` e com `Backend__CaminhoBanco` ausente. A
+API respondeu `/health` 200 `Healthy` no único listener `127.0.0.1:64687`, apesar de
+`ASPNETCORE_URLS` apontar para `0.0.0.0`; essa porta genérica não abriu listener. O
+arquivo `%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite` foi criado. Uma conexão SQLite
+somente leitura confirmou `PRAGMA integrity_check=ok`, revisão `0` e zero vendas, sem
+seed. Os logs não continham o segredo Base64 nem o caminho do banco. Processo, portas e
+variáveis foram limpos/restaurados; a pasta temporária do inspetor foi removida. O banco
+padrão solicitado foi mantido no lugar e não contém dados reais.
 
 Em destino novo, a preparação cria o schema e estado técnico na revisão zero, sem
 vendas de exemplo. Reinicialização conserva revisão e registros. `HealthEndpointTests`,
