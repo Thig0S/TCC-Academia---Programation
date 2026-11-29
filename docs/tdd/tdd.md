@@ -1,5 +1,297 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-045 — Importação inicial padronizada e legado explícito (29/11/2026)
+
+### 1. Identificação e situação
+
+Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-049/050,
+RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
+desenho técnico proposto para revisão, não implementado. Planejamento não autoriza
+carga real, preparação de arquivo preenchido, Tauri ou publicação cloud.
+
+### 2. Contexto, objetivos e limites
+
+Preservar Angular/.NET/SQLite existentes. Importar todo o lote de uma cópia padronizada,
+sem heurística de texto/cor, sem comandos HTTP de importação e sem alterar contratos
+novos para acomodar desconhecidos. Preservar precisão, proveniência, revisão global,
+histórico e proteção local. Incluir backup/restauração verificáveis e ajustes de leitura.
+
+### 3. Fontes e estado atual
+
+- `docs/planilha-loja/README.md` e inspeção ZIP/XML local somente leitura em 29/11:
+  quatro abas, A:G, ausência de fórmulas observadas; não houve validação contábil.
+- `Dominio/Vendas/DadosClienteVenda.cs`: exige CPF/telefone completos;
+  `Venda.Reconstrucao.cs`: recalcula calendário/distribuição e exige sequência paga.
+- `Recebimentos/RecebimentoVenda.cs`: Data e Forma não anuláveis; origens Entrada,
+  Individual e HistoricoLote. Não existe origem de importação.
+- `Aplicacao/Contratos/`, mappers HTTP, `frontend/.../modelos-leitura.ts` e
+  `contratos-api.ts`: identificação e recebimentos completos; atualizações coordenadas
+  necessárias. `FonteVendas` já isola demo de HTTP, sem acesso SQLite pelo Angular.
+- `Infraestrutura/Persistencia/Sqlite/`: migration Inicial, seis tabelas de negócio,
+  inspeção de schema, leitor/gravador com SQL explícito e revisão transacional.
+  `InicializadorSqlite` aplica migrations conhecidas antes de servir; migração de base
+  existente exige salvaguarda anterior ao início da versão nova.
+- Não existe CLI de importação, proveniência de lote, backup/restauração nem parser XLSX.
+
+### 4. Síntese da entrevista
+
+Confirmados: quatro abas, agrupamento por bloco/reinício de PC, entrada PC 1, base por
+parcela, identificação separada, legado com contatos desconhecidos, pagamentos com
+valor obrigatório/data/forma opcionais, calendário histórico preservado, CLI offline,
+carga inicial integral e atômica, histórico somente leitura e carga real separada.
+JÁ ENCERRADOS → Ativo quitado; Inativo não corresponde a nenhuma aba. Verde/vermelho/
+branco são evidência para preparação humana, não parser de recebimentos. Respostas
+referenciadas em FON-049; não constituem homologação da planilha.
+
+### 5. Arquitetura e responsabilidades propostas
+
+```text
+Original XLSX privado --> preparacao/conferencia humana --> XLSX padronizado
+                                                             |
+CLI Importador --> leitor XLSX (Infraestrutura) --> DTOs/validador (Aplicacao)
+                                                  |
+                                  dominio/reconstrucao legada
+                                                  |
+                             previsualizacao / confirmacao explicita
+                                                  |
+                       backup verificado --> transacao SQLite + lote
+                                                  |
+                            API local --> Angular / FonteVendasHttp
+```
+
+Novo projeto `backend/src/VendasEmAberto.Importador/`, console net10.0, composition
+root para Aplicacao/Infraestrutura; não depende do host HTTP. Fatias internas em
+`Aplicacao/Funcionalidades/Importacao/`; portas de leitura/backup/persistência na Aplicacao,
+implementações XLSX/SQLite na Infraestrutura. Domínio permanece sem OpenXML/EF/arquivos.
+Não criar um serviço genérico de ETL ou uma segunda implementação de regras financeiras.
+
+### 6. Linguagem, framework e ferramentas
+
+Manter SDK .NET 10.0.404/latestPatch, EF Core/SQLite 10.0.15, MSTest 4.5.3 e baseline
+Angular 22.2.6/TypeScript 6.0.3/Tailwind 4.3.5/Node 24/npm 11.19.0. Nova dependência
+proposta: `DocumentFormat.OpenXml` 3.5.1 somente na Infraestrutura. Metadados NuGet
+consultados em 29/11 informam licença MIT, asset net10.0 e Framework 3.5.1.
+Não houve restore/auditoria/compilação dessa combinação; verificá-los em IMP-01.
+Sem Excel instalado, COM, ClosedXML, EPPlus ou parser artesanal geral de ZIP/XML.
+
+### 7. Contrato do XLSX padronizado v1
+
+Gerado vazio pelo futuro comando `modelo`; nunca contém dados reais versionados.
+Seis abas normalizadas, sem células mescladas de dados ou fórmulas:
+
+| Aba | Campos principais propostos |
+| --- | --- |
+| Lote | versaoFormato=1, loteId opaco, referencia yyyy-MM-dd, identificadorVersaoOrigem, totais de conferência por aba original e global |
+| Vendas | vendaOrigemId único, nome, cpf opcional, telefone opcional, descricao opcional, dataVenda, temEntrada, origemAdministrativa (Controle/PrejuizoParaLancar/PrejuizoLancado/Encerrados) |
+| Parcelas | parcelaOrigemId único, vendaOrigemId, numero, valorBaseCentavos, vencimento, estadoConferido (Paga/Pendente) |
+| Recebimentos | recebimentoOrigemId único, vendaOrigemId, ordemRegistro explícita, tipo (Entrada/Historico), valorRecebidoCentavos, data opcional, forma opcional |
+| Alocacoes | recebimentoOrigemId, parcelaOrigemId, valorRecebidoAlocadoCentavos, ordem explícita |
+| Origens | abaOriginal, linhaOriginal, vendaOrigemId/parcelaOrigemId quando aplicáveis, decisao (Incluir/DuplicataConferida/NaoFinanceira), referenciaCanonica/justificativa por código |
+
+Valores monetários são inteiros em centavos; datas são texto ISO completo, não serial
+Excel nem DateTime UTC. IDs/CPF/telefone são texto, preservando zeros à esquerda.
+Valores numéricos recebidos como células numéricas devem ser lidos com decimal e
+verificados como inteiros seguros; sem arredondamento silencioso. Rejeitar formatos
+incompatíveis e campos extras não previstos no formato, em vez de interpretar livremente.
+Cabeçalhos/valores canônicos pertencem ao contrato do modelo gerado e à documentação.
+
+Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
+totais foram conferidos pelo preparador; parser não prova completude do original.
+Modelo exige cobertura declarada das quatro abas, mesmo quando alguma não produz
+vendas. Duplicata entre abas aponta para um único contrato canônico e exige decisão
+humana de origem; não se fundem contratos por nome/CPF/data. Casos não resolvidos são
+erros e não são silenciosamente omitidos. Data de venda/vencimento ausente impede carga.
+
+### 8. Domínio, desconhecidos e contratos externos
+
+Adicionar proveniência imutável da venda (`Nativa` ou `Importada`) e do recebimento
+(`Nativo` ou `Importado`) distinta do tipo Entrada/Individual/Lote. Recebimento legado
+não entrada usa novo tipo `HistoricoImportado`, nunca Individual, para não habilitar
+correção comum; entrada mantém identificação Entrada e proveniência Importado.
+Proveniência não pode ser fornecida pelo cadastro HTTP comum.
+
+`ReconstruirLegado` é caminho explícito, separado da criação/reconstrução nativas;
+preserva números, datas e bases comprovadas, inclusive venda quitada e calendário
+irregular. Números são positivos, únicos e contínuos 1..N; entrada é a primeira paga.
+Alocação pode registrar a posição histórica confirmada, sem simular novos pagamentos
+em sequência; novos comandos continuam escolhendo a primeira pendente. IDs globais,
+FKs, saldo/base/acréscimo e nenhuma dupla liquidação continuam invariantes.
+
+CPF/telefone podem ser null somente em venda importada. Quando informados, validadores
+atuais são obrigatórios. Edição legada preserva ausências ou completa dados válidos,
+sem apagar identificação conhecida. Novo cadastro continua completo; não adicionar
+flags públicas `ignorarValidacao`/`legado`.
+
+Data/forma null somente em recebimento importado; nunca zero, string vazia, enum
+default ou data sentinela. Entrada legada com data conhecida exige coerência com a
+venda; desconhecida não é preenchida por dedução. Para qualquer recebimento, soma das
+alocações efetivas = valor recebido; cada alocação liquida uma base integral, excesso
+é acréscimo daquela parcela e cada parcela é liquidada uma vez. Entrada é recebida
+exatamente por sua base, sem acréscimo. Total-base = soma das parcelas; total efetivo
+= base + acréscimos; saldo = bases pendentes = efetivo - recebido. Sem pagamentos
+parciais/valor desconhecido/crédito implícito. Prejuízo continua exigindo saldo positivo.
+
+Resumo/painel/período/mês incluem somente recebimentos datados nos intervalos datados.
+Relatório mensal adiciona `recebimentosSemData` e `totalRecebidoSemDataCentavos`, de
+todo o histórico e todos os status, invariantes ao mês selecionado, rotulados como não
+mensais. Forma pode ser desconhecida mesmo quando a data é conhecida: nesse caso o
+recebimento continua no mês correto. Total pago/quitação e elegibilidade RN-026
+consideram todos os recebimentos, datados ou não.
+
+Evolução coordenada do contrato local `/api/v1`: respostas incluem proveniência,
+nulls autorizados e origem nova; comandos de cadastro/baixa/correção continuam completos.
+Não se promete compatibilidade dos clientes antigos com o novo legado. Atualizar
+backend/frontend/testes juntos, sem duas versões em paralelo; cliente antigo pode
+rejeitar resposta em vez de inventar dados. Contrato local exato, centavos, revisão
+textual, IDs opacos, autenticação, loopback, no-store e CORS desligado são preservados.
+
+### 9. Fluxos, transação e recuperação
+
+Comandos propostos (não existentes): `modelo`, `validar`, `previa`, `aplicar`,
+`consultar-lote`, `backup`, `restaurar`. Parser CLI simples .NET, sem dependência de
+framework de comandos. Saída em pt-BR; códigos de saída propostos: 0 sucesso/já aplicado,
+2 inválido, 3 conflito, 4 indisponível, 5 indeterminado. Sem dados pessoais na saída padrão.
+
+`validar/previa` leem XLSX e calculam candidato em memória sem criar/migrar/alterar banco.
+Prévia contém contagens/totais, erros por coordenada/código, loteId, referência, digest
+SHA-256 canônico dos dados/versão e identidade/revisão de destino quando consultado
+em modo somente leitura. Ordenação canônica explícita por IDs/ordens, UTF-8 e ausência
+representada univocamente; reempacotar XLSX sem mudar dados não gera lote novo.
+Hash de bytes do arquivo pode ser conferido adicionalmente, não é a identidade semântica.
+
+`aplicar` exige destino absoluto existente e preparado vazio, identidade do lote/digest
+confirmados e revisão esperada; jamais assume o banco padrão do usuário. A API deve
+estar parada. API e CLI devem cooperar em lease exclusivo por caminho normalizado
+do banco, mantido pelo host enquanto usa a base; operações destrutivas da CLI recusam
+lease ocupado antes de I/O mutável. Não prometer proteção contra ferramentas externas
+que ignorem o lease: exigir encerramento de consumidores e recusar locks SQLite/OS.
+Antes de mutação/migração da ferramenta, produzir backup consistente,
+verificar integridade/reabertura e adquirir transação SQLite imediata. Revalidar
+revisão/vazio/registro de lote dentro da mesma transação; gravar vendas, parcelas,
+recebimentos, alocações, proveniência e lote com digest/contagens/totais, confirmando
+tudo uma vez. Registro de lote e conjunto precisam compartilhar conexão/transação;
+não chamar um Save existente que confirme antes de gravar o lote.
+
+Registro de mesmo loteId+digest confirmado retorna já importado, mesmo se novos
+comandos alteraram posteriormente as vendas; nunca comparar só com o snapshot atual
+nem restaurá-lo implicitamente. Mesmo ID com digest diferente, outro lote em banco
+populado ou revisão obsoleta → conflito sem escrita. IDs internos gerados/registrados
+uma vez no commit, mapeados aos IDs de origem únicos. Validação e cancelamento antes
+do commit não publicam lote parcial; falha de confirmação retorna indeterminado e
+`consultar-lote` confere o registro, sem retry do comando.
+
+### 10. Persistência, migrations e backup
+
+Evoluir schema com proveniência, colunas nullable condicionadas ao legado e tabelas
+de lote/origem; manter constraints, inspeção de schema e reconstrução validadas.
+Não alterar migration Inicial já publicada. Migration nova deve preservar banco
+nativo existente e revision/ordens/identidades, com rebuilds necessários no SQLite.
+Não usar EnsureDeleted, recriar base para facilitar testes ou relaxar checks globais.
+
+Backup via Microsoft.Data.Sqlite `BackupDatabase` para destino novo; não copiar só o
+arquivo principal com WAL ativo. Conferir `integrity_check`, FKs, schema e reabertura
+de snapshot/revisão/lote. Backup deve preservar schema antigo também, antes de migrar.
+Documentar execução do backup com versão compatível antes de iniciar a nova API
+(o host atual migra automaticamente). Ferramenta não habilita migração de banco alheio.
+
+Restauração offline exige confirmação de origem/destino e salvaguarda do banco de
+destino. Restaurar/verificar em arquivo temporário no mesmo volume antes da substituição;
+recusar conexões ativas/locks e tratar WAL/SHM com conexões fechadas, sem remover arquivos
+arbitrários. Falha preserva destino anterior e backup; não restaura automaticamente
+após commit indeterminado. Testar o protocolo de recuperação com interrupção e WAL.
+
+### 11. Interface e documentação
+
+Propagar nulabilidade/proveniência por domínio → Aplicacao → HTTP → mappers TS → telas,
+sem casts que escondam null ou recálculo financeiro no browser. Busca por CPF/telefone
+ignora ausentes sem exceção ou correspondência universal. Detalhe/listas/Relatórios
+exibem ausências em texto; Paga pode coexistir com data desconhecida. Corrigir permanece
+disponível somente para recebimento Individual nativo elegível.
+Seção “Recebimentos históricos sem data” mostra itens e total não mensais com link à
+venda, independente do mês. Atualizar Configurações e avisos de modo local para não
+afirmarem que toda base é sintética após futura carga real; não declarar homologação.
+Demo mantém seed e memória, sem importar/copiar dados reais. Preservar temas, foco,
+contraste, responsividade e conferência de resultado incerto de novos comandos.
+
+### 12. Bibliotecas e alternativas
+
+Open XML SDK 3.5.1 (MIT) é proposta técnica por ser leitura/gravação XLSX sem Excel;
+alternativas rejeitadas: COM (dependência de Office), parsing heurístico original
+(ambiguidade) e nova stack de banco (desnecessária). API BackupDatabase e transações
+usam Microsoft.Data.Sqlite já transitivo. Não adicionar pacote ao domínio/Angular.
+
+### 13. Qualidade, segurança e privacidade
+
+Testes unitários de domínio/validador/canonicalização; integração SQLite real de
+migrations/lote/concorrência/falhas/backup/restauração; fixtures XLSX sintéticas geradas
+em temporários; E2E browser→API→SQLite com legado sintético e pagamentos novos.
+Testar nativos preexistentes e cliente estrito; nenhuma contagem histórica substitui
+execução dos testes alterados. Arquivos inválidos, fórmulas, links externos/macros,
+pacotes criptografados e ZIP/XML acima dos limites são recusados sem executar conteúdo.
+Limites técnicos iniciais propostos: 20 MiB comprimidos, 200 MiB descomprimidos totais,
+100 mil linhas de dados e 32 mil caracteres por célula; erro explícito, nunca truncamento.
+São proteções do parser, não metas comerciais ou medições. Destinos de arquivos não
+podem sobrescrever fonte. Relatórios com conteúdo pessoal só por saída privada explícita
+fora do repositório; saída padrão usa códigos/coordenadas e totais agregados.
+
+### 14. Roadmap de implementação — obrigatório
+
+| Fase | Entregas | Dependências | Critério de conclusão | Estado |
+| --- | --- | --- | --- | --- |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Planejada, não implementada |
+| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Planejada, não implementada |
+| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
+| IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
+| IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Planejada, não implementada |
+| IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
+
+Qualidade acompanha cada fase. IMP-01/02 podem evoluir após contrato coerente; não
+paralelizar mudanças incompatíveis de wire/schema. Não há delegação de agentes
+necessária. Preparar planilha preenchida, carga real e Tauri são etapas futuras
+separadas, não tarefas implícitas para concluir esta Change.
+
+### 15. Registro de decisão, alternativas e situação
+
+DEC-045 consolida CLI + XLSX padronizado + reconstrução legada + SQLite com lote/backup.
+Produto confirmado por FON-049; detalhes técnicos acima são propostos para revisão.
+Contrapartida: mudanças atravessam domínio/schema/wire/UI por desconhecidos; evitar
+falsa promessa de importador isolado. Rejeitar histórico incompleto reduziria escopo,
+mas contrariaria escolha explícita. Parsing automático do original e frontend de
+upload foram rejeitados pelo solicitante. DEC-038/041/042 permanecem exceto pelas
+extensões legadas aqui delimitadas; nenhum relaxamento da autenticação/rede local.
+
+### 16. Dependências e condições de revisão
+
+Compatibilidade OpenXML e auditoria transitiva serão verificadas antes de usá-lo no
+apply; falha bloqueia IMP-01 até decisão/documentação atualizadas. Arquivo real pode
+conter pendências de negócio ainda não resolvidas: não serão convertidas em defaults.
+Não há bloqueio de produto restante para desenvolver com fixtures; qualquer novo
+caso que exija desconto, data-base ausente, união de contratos ou alteração de entrada
+deve voltar ao Harness e atualizar primeiro PRD/TDD.
+
+### 17. Fontes externas e verificação documental
+
+Consultadas em 29/11/2026 via Context7 e fontes oficiais, sem enviar dados privados:
+
+- https://github.com/dotnet/Open-XML-SDK — SpreadsheetDocument.Open read-only,
+  shared strings, CellFormula/CellValue e limites de leitura.
+- https://api.nuget.org/v3-flatcontainer/documentformat.openxml/3.5.1/documentformat.openxml.nuspec
+  — versão, MIT e assets net10.0; metadados não comprovam restore/auditoria.
+- https://learn.microsoft.com/dotnet/standard/data/sqlite/backup — BackupDatabase,
+  consistência e bloqueio de escrita durante backup.
+- https://learn.microsoft.com/ef/core/providers/sqlite/limitations — rebuilds e
+  limitações/locks de migrations; não remover locks por conveniência no importador.
+
+Rastreabilidade: PRD/CA-079/080 → IMP-01; CA-081–083 → IMP-02/05;
+CA-084/085 → IMP-03/04; CA-086 → IMP-03/04; CA-087 → IMP-05/06.
+Planejamento e inspeção somente leitura; nenhum build/teste/migration/importação
+executado por esta revisão. Referência de SDD: `openspec/changes/importacao-planilha/`.
+
+### 18. Histórico
+
+29/11/2026: DEC-045 adicionada com base na entrevista FON-049 e estado real inspecionado;
+roadmap IMP-01–06 não implementado. Autorização de execução real permanece separada.
+
 ## DEC-044 — Banco padrão em LocalApplicationData (29/11/2026)
 
 ### Contexto e decisão

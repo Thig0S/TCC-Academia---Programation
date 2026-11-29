@@ -1,5 +1,30 @@
 # Planilha de vendas da loja
 
+## Atualização de planejamento — 29/11/2026
+
+As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As decisões
+atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
+TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Planejamento não implementado;
+nenhuma carga real autorizada ou executada.
+
+- O original foi disponibilizado novamente e inspecionado em modo somente leitura.
+  `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.
+- CLIENTE pode conter nome, CPF e telefone juntos; a cópia padronizada deve separá-los.
+  CPF/telefone realmente desconhecidos serão permitidos somente em contratos legados.
+- PC numera parcelas; entrada é PC 1; VALOR é base por parcela e o total é sua soma.
+  Bloco e reinício de PC orientam contratos; reaparições/duplicidades exigem conferência.
+- As quatro abas entram na preparação. CONTROLE POR FORA → Ativo; ambas de prejuízos
+  → Prejuízo; JÁ ENCERRADOS → Ativo quitado comprovado, não Inativo. Excluídas da
+  planilha não são reconstruídas; Inativas continuam sendo exclusão lógica na aplicação.
+- Verde indica pago; vermelho atraso; branco/sem cor pendente. Cor não comprova
+  valor/data/forma; cópia padronizada explicita a situação por texto conferido.
+- Pagamentos importados exigem valor conhecido, mas podem ter data/forma desconhecidas.
+  Sem data contribuem ao pago/saldo, nunca ao mês, e têm seção/total próprios.
+- CLI local lerá XLSX padronizado, não tentará interpretar o original automaticamente.
+  Carga inicial integral/atômica em base vazia, backup/restauração e reconhecimento de
+  lote serão implementados/testados somente após novo pedido de apply, com fixtures
+  sintéticas. Preparação preenchida, conferência e carga real ficam para autorização própria.
+
 ## Finalidade e proteção dos dados
 
 Fonte local: `00 - VENDAS LIBERAÇÃO LUIGHI CORRETO.xlsx`, fornecida pelo solicitante.
