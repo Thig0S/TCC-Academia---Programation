@@ -11,7 +11,8 @@ Base: PRD/RF-031/CA-061 → TDD/DEC-043 → PR #42 → proposal → delta `api-l
 
 ## 2. Regressão e rastreabilidade
 
-- [ ] 2.1 Executar restore bloqueado, build Release, todos os testes backend, testes do iniciador, format verify, OpenSpec estrito/specs e `git diff --check`; revisar que `Program.cs` mantém caminho/segredo obrigatórios, pai não é criado pelo host e listener permanece loopback.
+- [x] 2.1 Executar restore bloqueado, build Release, todos os testes backend, testes do iniciador, format verify, OpenSpec estrito/specs e `git diff --check`; revisar que `Program.cs` mantém caminho/segredo obrigatórios, pai não é criado pelo host e listener permanece loopback.
+  - Evidência 29/11/2026: em `backend/`, `dotnet restore VendasEmAberto.slnx --locked-mode` passou; `dotnet build VendasEmAberto.slnx -c Release --no-restore` passou com 0 avisos/erros; `dotnet test --solution VendasEmAberto.slnx -c Release --no-build` aprovou 396/396; `dotnet format VendasEmAberto.slnx --verify-no-changes --no-restore` passou; `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1` aprovou 25 verificações. Na raiz, `openspec validate iniciar-api-local-com-configuracao-explicita --strict` passou; `openspec validate --specs` passou 13/13 com três avisos preexistentes de requisitos longos; `git diff --check` passou. Inspeção confirmou que `Program.cs` ainda exige destino/segredo, não cria pai e fixa `IPAddress.Loopback`.
 
 ## Workflow follow-up
 
