@@ -20,11 +20,12 @@ nenhuma carga real autorizada ou executada.
   valor/data/forma; cópia padronizada explicita a situação por texto conferido.
 - Pagamentos importados exigem valor conhecido, mas podem ter data/forma desconhecidas.
   Sem data contribuem ao pago/saldo, nunca ao mês, e têm seção/total próprios.
-- CLI local lê XLSX padronizado e não interpreta o original automaticamente. O comando
-  `modelo` já gera um XLSX vazio com os seis conjuntos de cabeçalhos. Validação, prévia,
-  carga atômica, backup/restauração e consulta de lote seguem pendentes no apply e serão
-  desenvolvidos/testados com fixtures sintéticas. Preparação preenchida, conferência e
-  carga real ficam para autorização própria.
+- O comando CLI `modelo` já gera um XLSX vazio com os seis conjuntos de cabeçalhos; o
+  leitor read-only e a validação estrutural do formato estão implementados na Infraestrutura.
+  A CLI ainda não expõe validar/prévia/aplicar/backup/restaurar/consultar-lote; esses passos
+  seguem pendentes no apply e serão desenvolvidos/testados com fixtures sintéticas. O
+  importador não interpreta o original. Preparação preenchida, conferência e carga real
+  ficam para autorização própria.
 - O contrato exato do modelo padronizado está em
   [formato-importacao-v1.md](formato-importacao-v1.md); o gerador cria somente cabeçalhos.
 
