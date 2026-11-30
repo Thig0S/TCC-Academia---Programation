@@ -40,6 +40,11 @@ ambígua SHALL gerar pendência, nunca dados financeiros presumidos.
 - **THEN** SHALL converter somente tipos inequívocos, sem fuso, arredondamento ou perda de identificação
 - **AND** ambiguidades e datas impossíveis SHALL ser apresentadas como pendências
 
+#### Scenario: Sugerir contato somente com rótulo explícito
+- **WHEN** o texto de `CLIENTE` contiver CPF ou telefone identificado por `CPF:` ou `TEL:`
+- **THEN** SHALL sugerir o campo separado somente se o identificador completo passar sua validação
+- **AND** texto sem rótulo, inválido, conflitante ou com sobra ambígua SHALL permanecer integral como pendência, sem atribuição automática
+
 ### Requirement: Seleção parcial explícita com cobertura integral
 
 A revisão SHALL selecionar somente contratos completos e aprovados. Manifesto
