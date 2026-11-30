@@ -1,6 +1,9 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
+using VendasEmAberto.Infraestrutura.Persistencia.Sqlite.DesignTime;
 
 namespace VendasEmAberto.IntegrationTests.Persistencia;
 
@@ -62,6 +65,53 @@ public sealed class InicializadorSqliteTests
         Assert.AreEqual(0L, await ConsultarEscalarAsync(
             _caminhoBanco,
             "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+    }
+
+    [TestMethod]
+    public async Task Inicializar_AplicaMigrationPendenteQuandoSchemaInicialFisicamenteCompativel()
+    {
+        await CriarSchemaInicialAsync();
+
+        var resultado = await _inicializador.InicializarAsync(_caminhoBanco);
+
+        Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Sucesso>(resultado);
+        Assert.AreEqual(2L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM __EFMigrationsHistory;"));
+        Assert.AreEqual(10L, await ConsultarEscalarAsync(
+            _caminhoBanco,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +
+            "('EstadoArmazenamento', 'Identificadores', 'Vendas', 'Parcelas', 'Recebimentos', 'Alocacoes', " +
+            "'LotesImportacao', 'TotaisLoteImportacao', 'OrigensImportacao', 'MapeamentosOrigem');"));
+    }
+
+    [TestMethod]
+    public async Task Inicializar_RecusaSchemaAnteriorFisicamenteAlteradoAntesDeMigraLo()
+    {
+        await CriarSchemaInicialAsync();
+        await ExecutarAsync(_caminhoBanco, "ALTER TABLE Vendas DROP COLUMN ClienteDescricao;");
+        var bytesOriginais = await File.ReadAllBytesAsync(_caminhoBanco);
+
+        var resultado = await _inicializador.InicializarAsync(_caminhoBanco);
+
+        Assert.AreEqual(
+            CodigosErroArmazenamento.SchemaIncompativel,
+            Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Falha>(resultado).Erro.Codigo);
+        CollectionAssert.AreEqual(bytesOriginais, await File.ReadAllBytesAsync(_caminhoBanco));
+    }
+
+    [TestMethod]
+    public async Task Inicializar_RecusaAlteracaoFisicaEmNovaTabelaDoSchemaAtual()
+    {
+        Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Sucesso>(
+            await _inicializador.InicializarAsync(_caminhoBanco));
+        await ExecutarAsync(_caminhoBanco, "ALTER TABLE OrigensImportacao DROP COLUMN JustificativaCodigo;");
+        var bytesOriginais = await File.ReadAllBytesAsync(_caminhoBanco);
+
+        var resultado = await _inicializador.InicializarAsync(_caminhoBanco);
+
+        Assert.AreEqual(
+            CodigosErroArmazenamento.SchemaIncompativel,
+            Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Falha>(resultado).Erro.Codigo);
+        CollectionAssert.AreEqual(bytesOriginais, await File.ReadAllBytesAsync(_caminhoBanco));
     }
 
     [TestMethod]
@@ -146,6 +196,17 @@ public sealed class InicializadorSqliteTests
             DefaultTimeout = 5,
             Pooling = false
         }.ToString());
+
+    private async Task CriarSchemaInicialAsync()
+    {
+        await using (var conexao = CriarConexao(_caminhoBanco, SqliteOpenMode.ReadWriteCreate))
+        {
+            await conexao.OpenAsync();
+        }
+
+        await using var contexto = new VendasDbContextFactory().CreateDbContext(["--database", _caminhoBanco]);
+        await contexto.GetService<IMigrator>().MigrateAsync("20261126013015_Inicial");
+    }
 
     private static async Task<long> ConsultarEscalarAsync(string caminho, string sql)
     {

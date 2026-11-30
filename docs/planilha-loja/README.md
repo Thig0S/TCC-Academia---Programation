@@ -9,7 +9,8 @@ preflight, validador semântico, prévia/digest em memória e reconstrução leg
 parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
 implementados no domínio/contratos backend; relatório mensal backend já separa seção e
 total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
-e tabelas de lote/origem passou em fixtures sintéticas. CLI de carga/backup, reidratação/
+e tabelas de lote/origem passou em fixtures sintéticas; o leitor também reabre legado e
+pagamentos nativos completos em venda importada, recusando corrupções. CLI de carga/backup,
 escrita SQLite, UI e recuperação seguem pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou

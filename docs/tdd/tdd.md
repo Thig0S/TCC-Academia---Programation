@@ -13,8 +13,10 @@ e recebimentos com data/forma ausentes estão implementados no domínio; baixa n
 sequencial em importadas e correção continua limitada a recebimento Individual nativo.
 Relatório de domínio, DTOs da Aplicação e contrato/mapeador HTTP também expõem coleção e
 total não mensal de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
-e tabelas de lote/origem está implementada e validada em banco sintético; leitor/escritor,
-CLI de prévia/carga/backup, UI coordenada e recuperação seguem pendentes. Carga real,
+e tabelas de lote/origem está implementada; leitor reidrata os dois caminhos e rejeita
+proveniência/nulabilidade/enum corrompidos, e a inspeção confere o schema aplicado antes
+de migrar. Escritor de lotes, CLI de prévia/carga/backup, UI coordenada e recuperação
+seguem pendentes. Carga real,
 preparação de arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -266,6 +268,11 @@ descartar proveniência ou remover lotes seria perda semântica. Para retornar a
 anterior, exige-se restauração explícita de backup verificado, não `database update` para
 trás.
 
+Quando há migrations pendentes, a inspeção compara o schema físico com o `TargetModel`
+da última migration conhecida aplicada antes de permitir upgrade; para schema atual,
+compara com o modelo EF vigente. Drift de colunas, checks, índices ou FKs recusa sem
+mutação, em vez de tentar reparar durante o startup.
+
 Até a ferramenta de backup compatível estar implementada, nenhuma base operacional
 deve ser aberta pela nova versão que migra no startup. Antes de uma atualização futura,
 encerrar consumidores e executar backup consistente verificável com uma versão compatível;
@@ -326,7 +333,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
-| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefa 3.1 (migration/schema) concluída em fixture sintética; reidratação/escrita e backup/restauração pendentes |
+| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.2 (migration, inspeção/reidratação) concluídas em SQLite sintético; escrita de lote e backup/restauração pendentes |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |

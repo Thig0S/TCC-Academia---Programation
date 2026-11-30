@@ -4,8 +4,8 @@
 
 Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-079–087,
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
-parser/preflight, domínio legado, relatório e schema/migration já têm implementação
-backend; reidratação/escrita importada, CLI, backup, recuperação e UI seguem pendentes.
+parser/preflight, domínio legado, relatório, schema/migration e leitura/reidratação SQLite
+já têm implementação backend; escrita importada, CLI, backup, recuperação e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
@@ -147,6 +147,13 @@ dos consumidores e backup consistente verificado por versão compatível; cópia
 com WAL ativo não satisfaz o requisito. O downgrade é recusado para não converter nulls
 em sentinelas, descartar proveniência ou remover registros de lote; retorno exige
 restauração explícita de backup verificado.
+
+Quando o histórico contém apenas um prefixo de migrations conhecidas, a inspeção compara
+colunas, checks, índices e FKs físicos com o `TargetModel` da última migration aplicada
+antes de autorizar o upgrade. Com todas as migrations aplicadas, compara com o modelo EF
+vigente. O leitor escolhe `Reconstruir` ou `ReconstruirLegado` pela proveniência da venda
+e confere que a proveniência de cada recebimento reconstruído coincide com a persistida;
+nulls, enums e combinações não autorizadas resultam em dados persistidos inválidos.
 Mesmo lote+digest confirmado retorna já aplicado, sem escrita mesmo depois de novos
 pagamentos; alteração com mesmo ID ou outro lote em base populada produz conflito.
 Cancelamento pré-commit reverte tudo; falha de confirmação é indeterminada e consulta
