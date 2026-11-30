@@ -5,9 +5,9 @@
 ### 1. Identificação e resumo executivo
 
 Change `importacao-planilha`, na branch `feature/importacao-planilha`. Apply autorizado
-e em andamento; contrato/modelo v1 e leitor estrutural read-only implementados, com
-preflight de segurança e validador semântico do XLSX implementados; prévia/carga ainda
-pendentes; sem carga real autorizada ou executada.
+e em andamento; contrato/modelo v1, leitor estrutural read-only, preflight de segurança,
+validador semântico e canonicalização/prévia imutável em memória implementados. CLI de
+prévia/carga e persistência ainda pendentes; sem carga real autorizada ou executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.
@@ -69,7 +69,7 @@ técnico proposto para revisão em DEC-045; testes e uso real ainda não realiza
 
 | ID | Pré-condições e entradas | Comportamento/resultado | Exceções e aceite |
 | --- | --- | --- | --- |
-| RF-044 | Original privado e XLSX padronizado versionado por formato | Oferecer modelo vazio e instruções, com vendas, parcelas, recebimentos, alocações e origem por aba/linha; nome/CPF/telefone separados. Validar estrutura sem modificar a fonte. | Não interpretar texto/cores como recebimento automaticamente; faltas/ambiguidades bloqueiam. CA-079. |
+| RF-044 | Original privado e XLSX padronizado versionado por formato | Oferecer modelo vazio e instruções, com vendas, parcelas, recebimentos, alocações e origem por aba/linha; nome/CPF/telefone separados. Validar estrutura/semântica e montar prévia imutável com referência, lote, sete resumos de escopo, erros/avisos e digest SHA-256 semântico, sem criar/migrar/alterar banco. | Não interpretar texto/cores como recebimento automaticamente; faltas/ambiguidades bloqueiam. Reempacotamento sem mudança semântica preserva digest; completude contra o original depende de conferência humana. CA-079/085. |
 | RF-045 | Lote preparado das quatro abas, referência civil e identificadores explícitos | Propor agrupamento na preparação por bloco do cliente/data e reinício de PC; exigir resolução de reaparições/duplicidades e conferir totais por origem/estado, contratos e conjunto. `tipoRegistro` define o registro canônico de cada linha de `Origens`; IDs adicionais são referências. Totais por origem seguem `origemAdministrativa` da venda. | Nome/CPF/data não são chave única. Encerrados exigem saldo zero comprovado. Evidência Paga/Atrasada/Pendente deve reconciliar alocações e `dataReferencia`. CA-080/084. |
 | RF-046 | Dados históricos com valor-base, datas de venda/vencimento e valores recebidos comprovados | Preservar valores/vencimentos e pagamentos; permitir CPF/telefone desconhecidos apenas no legado e data/forma desconhecidas apenas no histórico importado. Data conhecida de recebimento deve estar entre a data da venda e `dataReferencia`. Venda com `temEntrada=true` exige exatamente um recebimento `Entrada` alocado integralmente à parcela 1; data conhecida da entrada coincide com a data da venda. | Valor recebido desconhecido, identificação informada inválida, data-base ausente ou pagamento inferior à base alocada bloqueiam. CA-081/082. |
 | RF-047 | Banco explicitamente escolhido, vazio, sem API ativa; prévia aprovada sem erros | Aplicar todo o lote numa transação, com revisão e registro persistente do lote; recusar banco populado e lote alterado após prévia. Reconhecer reaplicação confirmada sem escrita. | Sem mesclagem, carga parcial ou retry automático; commit incerto exige conferência. CA-084/085. |

@@ -104,6 +104,16 @@ carga integral. Valores desconhecidos não autorizados SHALL não virar defaults
 - **WHEN** o conteúdo fornecido à aplicação divergir do conteúdo confirmado na prévia
 - **THEN** SHALL recusar a carga e exigir nova conferência, sem aplicar apenas o subconjunto ainda válido
 
+#### Scenario: Identidade semântica independe do pacote XLSX
+- **WHEN** reempacotar o mesmo conteúdo ou reordenar linhas sem alterar valores/ordens contratuais
+- **THEN** o digest SHA-256 SHALL permanecer igual
+- **AND** alterar qualquer campo semântico SHALL produzir digest diferente
+
+#### Scenario: Prévia imutável sem acesso ao banco
+- **WHEN** criar a prévia a partir da planilha lida
+- **THEN** SHALL apresentar lote/referência, contagens/totais calculados, erros e avisos em coleções imutáveis
+- **AND** SHALL não criar, migrar ou alterar banco; aviso de completude manual SHALL não substituir erros nem alegar validação da planilha original
+
 #### Scenario: Arquivo inseguro ou malformado
 - **WHEN** houver fórmula, macro, relacionamento externo, pacote criptografado, mesclagem em dados, estrutura inválida ou limite de leitura excedido
 - **THEN** SHALL recusar explicitamente, sem executar conteúdo, truncar dados ou publicar informações pessoais no diagnóstico padrão

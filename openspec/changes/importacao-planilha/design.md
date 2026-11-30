@@ -108,6 +108,10 @@ origens e totais declarados numa representação UTF-8 determinística, com null
 de vazio e ordenação por chave/ordem explícita. Digest SHA-256 representa conteúdo
 semântico, não timestamps/ZIP do XLSX. Prévia informa digest/lote/destino/revisão;
 aplicar relê/valida e exige os confirmados. Mudança de conteúdo invalida a prévia.
+Implementar a serialização com `Utf8JsonWriter`, ordem de colunas do contrato e desempate
+ordinal pelos demais campos; ignorar apenas o índice físico de linha do XLSX padronizado,
+que não é dado financeiro. A prévia é snapshot de coleções defensivas, separa erros de
+avisos e lembra que a cobertura contra a planilha original depende de conferência humana.
 
 API e comandos destrutivos CLI compartilham lease de processo por caminho normalizado;
 host mantém lease enquanto usa a base e CLI recusa API ativa. Não substitui locks

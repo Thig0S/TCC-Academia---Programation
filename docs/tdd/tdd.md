@@ -7,8 +7,9 @@
 Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-049/050,
 RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
 apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
-Contrato/modelo v1, leitor estrutural read-only e validador semântico estão implementados;
-prévia/carga e recuperação seguem pendentes. Carga real, preparação de arquivo
+Contrato/modelo v1, leitor estrutural read-only, validador semântico e prévia/digest
+imutáveis em memória estão implementados; CLI de prévia, carga e recuperação seguem
+pendentes. Carga real, preparação de arquivo
 preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -125,7 +126,9 @@ pacotes inválidos. Limites efetivos: 20 MiB comprimidos, 200 MiB descomprimidos
 100 mil linhas com conteúdo e 32 mil caracteres por célula. Erros padrão são somente
 códigos/coordenadas, sem valores de células ou caminhos; não há truncamento nem gravação
 da fonte. O validador semântico da tarefa 1.5 verifica chaves, vínculos, mapa de origens,
-situações, entrada e totais declarados; a CLI ainda não expõe validar/prévia.
+situações, entrada e totais declarados. A tarefa 1.6 implementa canonicalização SHA-256
+e snapshot de prévia com sete escopos, erros e aviso de conferência humana; a CLI ainda
+não expõe validar/prévia.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
@@ -188,8 +191,13 @@ framework de comandos. Saída em pt-BR; códigos de saída propostos: 0 sucesso/
 `validar/previa` leem XLSX e calculam candidato em memória sem criar/migrar/alterar banco.
 Prévia contém contagens/totais, erros por coordenada/código, loteId, referência, digest
 SHA-256 canônico dos dados/versão e identidade/revisão de destino quando consultado
-em modo somente leitura. Ordenação canônica explícita por IDs/ordens, UTF-8 e ausência
-representada univocamente; reempacotar XLSX sem mudar dados não gera lote novo.
+em modo somente leitura. A representação canônica v1 usa `Utf8JsonWriter`, nomes e ordem
+de colunas do contrato, valores tipados (inteiro, booleano, data ISO, texto/null) e ordena
+linhas por chaves/ordens explícitas de cada aba, com desempate ordinal por todos os campos.
+Não inclui posição física das linhas no XLSX padronizado, timestamps ou detalhes ZIP; null
+é `null` JSON e string vazia é `""`. UTF-8 determinístico alimenta SHA-256. Reempacotar ou
+reordenar linhas sem mudar valores semânticos não gera lote novo; alterar qualquer campo
+contratual muda o digest.
 Hash de bytes do arquivo pode ser conferido adicionalmente, não é a identidade semântica.
 
 `aplicar` exige destino absoluto existente e preparado vazio, identidade do lote/digest
@@ -272,7 +280,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
-| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.5 concluídas; 1.6 pendente |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Planejada, não implementada |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |

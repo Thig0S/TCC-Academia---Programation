@@ -207,3 +207,20 @@ de célula nem caminhos pessoais. Exemplos gerados apenas com fixtures sintétic
 
 Esses exemplos descrevem o validador interno; não indicam que a CLI de validação/prévia
 ou qualquer carga esteja disponível.
+
+## Digest e prévia em memória
+
+A biblioteca calcula digest SHA-256 sobre uma representação JSON UTF-8 tipada e
+determinística do conteúdo das seis abas: strings permanecem texto, números inteiros
+permanecem números, booleanos permanecem booleanos, datas usam `yyyy-MM-dd`, `null` é
+distinto de texto vazio e a posição física da linha não integra a identidade. A ordenação
+é definida por chaves/ordens do contrato, com desempate ordinal pelos campos restantes.
+Assim, reempacotar o XLSX ou reordenar linhas sem mudar o conteúdo não altera o digest;
+alterar campo contratual altera a identidade.
+
+A prévia em memória apresenta `loteId`, `dataReferencia`, digest, contagens e totais para
+Global, as quatro abas administrativas e os status Ativo/Prejuízo, além de erros e do
+aviso `completude-original-depende-de-conferencia-humana`. Os diagnósticos são snapshots
+somente leitura. O código da prévia não recebe caminho de banco nem cria, migra ou altera
+SQLite. Ainda não há comando CLI de validar/prévia; a completude contra a fonte continua
+exigindo conferência humana das linhas e totais.
