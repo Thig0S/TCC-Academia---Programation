@@ -182,6 +182,127 @@ function relatorioMensal(
   };
 }
 
+function relatorioComHistoricoSemData(
+  mes = '2027-03-01',
+  opcoes: { readonly vazioMensal?: boolean; readonly vazioSemData?: boolean } = {},
+): RelatorioMensalLeitura {
+  const [ano, numeroMes] = mes.split('-').map(Number);
+  const dias = diasNoMes(ano, numeroMes);
+  const dia = (numero: number) => dataDoMes(mes, numero);
+  const ativa = vendaResumo('venda/legado-ativo', 'Cliente legado ativo', {
+    proveniencia: 'Importada',
+    cliente: { nome: 'Cliente legado ativo', cpf: null, telefone: null, descricao: null },
+    dataVenda: '2027-01-05',
+    situacao: 'Atrasada',
+  });
+  const inativa = vendaResumo('venda/legado-inativo', 'Cliente legado inativo', {
+    proveniencia: 'Importada',
+    cliente: { nome: 'Cliente legado inativo', cpf: null, telefone: null, descricao: null },
+    dataVenda: '2027-01-06',
+    statusAdministrativo: 'Inativo',
+  });
+  const prejuizo = vendaResumo('venda/legado-prejuizo', 'Cliente legado prejuízo', {
+    proveniencia: 'Importada',
+    cliente: { nome: 'Cliente legado prejuízo', cpf: null, telefone: null, descricao: null },
+    dataVenda: '2027-01-07',
+    statusAdministrativo: 'Prejuízo',
+  });
+  const vazioMensal = opcoes.vazioMensal ?? false;
+  const recebimentosSemData = opcoes.vazioSemData
+    ? []
+    : [
+        {
+          id: 'recebimento/sem-data/ativo',
+          venda: ativa,
+          origem: 'Entrada' as const,
+          proveniencia: 'Importado' as const,
+          forma: null,
+          valorCentavos: 11000,
+        },
+        {
+          id: 'recebimento/sem-data/inativo',
+          venda: inativa,
+          origem: 'Histórico importado' as const,
+          proveniencia: 'Importado' as const,
+          forma: 'Pix' as const,
+          valorCentavos: 7000,
+        },
+        {
+          id: 'recebimento/sem-data/prejuizo',
+          venda: prejuizo,
+          origem: 'Histórico importado' as const,
+          proveniencia: 'Importado' as const,
+          forma: null,
+          valorCentavos: 5000,
+        },
+      ];
+  const recebimentos = vazioMensal
+    ? []
+    : [
+        {
+          id: 'recebimento/datado/ativo',
+          venda: ativa,
+          origem: 'Histórico importado' as const,
+          proveniencia: 'Importado' as const,
+          data: dia(1),
+          forma: null,
+          valorCentavos: 7000,
+        },
+        {
+          id: 'recebimento/datado/inativo',
+          venda: inativa,
+          origem: 'Histórico importado' as const,
+          proveniencia: 'Importado' as const,
+          data: dia(Math.min(15, dias)),
+          forma: 'Pix' as const,
+          valorCentavos: 3000,
+        },
+        {
+          id: 'recebimento/datado/prejuizo',
+          venda: prejuizo,
+          origem: 'Histórico importado' as const,
+          proveniencia: 'Importado' as const,
+          data: dia(dias),
+          forma: 'Dinheiro' as const,
+          valorCentavos: 7000,
+        },
+      ];
+  const diario = new Map<string, number>();
+  for (const recebimento of recebimentos) {
+    diario.set(recebimento.data, (diario.get(recebimento.data) ?? 0) + recebimento.valorCentavos);
+  }
+
+  return {
+    ...relatorioMensal(mes, { vazioMensal }),
+    recebimentos,
+    recebimentosSemData,
+    recebimentosDiarios: Array.from({ length: dias }, (_, indice) => ({
+      data: dia(indice + 1),
+      totalCentavos: diario.get(dia(indice + 1)) ?? 0,
+    })),
+    vendasDoMes: vazioMensal ? [] : [ativa],
+    saldos: [{ venda: ativa, saldoCentavos: 45000, primeiroVencimentoPendente: '2027-02-05' }],
+    parcelasAtrasadas: [
+      {
+        venda: ativa,
+        parcela: parcelaLeitura('atrasada/legada', '2027-02-05', 'Atrasado'),
+      },
+    ],
+    parcelasPrejuizo: [
+      {
+        venda: prejuizo,
+        parcela: parcelaLeitura('prejuizo/legado', '2027-02-07', 'Atrasado'),
+        incluirNoTotal: false,
+      },
+    ],
+    totalRecebidoCentavos: vazioMensal ? 0 : 17000,
+    totalRecebidoSemDataCentavos: opcoes.vazioSemData ? 0 : 23000,
+    totalEmAbertoCentavos: 45000,
+    totalAtrasadoCentavos: 400,
+    totalPrejuizoCentavos: 0,
+  };
+}
+
 function criarFonte(
   consultarRelatorioMensal: (mes: string) => Observable<RelatorioMensalLeitura>,
 ): FonteVendas {
@@ -279,6 +400,156 @@ describe('Relatórios integrados à fonte mensal', () => {
     );
     expect(texto(pagina.querySelector('[aria-label="Tabela de parcelas em Prejuízo"]')!)).toContain(
       'R$ 9,87',
+    );
+  });
+
+  it('separa histórico sem data de dois meses e preserva contatos desconhecidos nas cobranças', async () => {
+    fonte = criarFonte((mes) => of(relatorioComHistoricoSemData(mes)));
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const secao = pagina.querySelector<HTMLElement>('[aria-labelledby="recebimentos-sem-data"]')!;
+    const tabelaHistorica = secao.querySelector<HTMLTableElement>(
+      '[aria-label="Tabela de recebimentos sem data"] table',
+    )!;
+    const textoHistorico = texto(secao);
+
+    expect(textoHistorico).toContain('R$ 230,00');
+    expect(textoHistorico).toContain('Não pertencem ao mês selecionado');
+    expect(tabelaHistorica.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(texto(tabelaHistorica)).toContain('Entrada');
+    expect(texto(tabelaHistorica)).toContain('Histórico importado');
+    expect(texto(tabelaHistorica)).toContain('Desconhecida no histórico');
+    expect(texto(tabelaHistorica)).toContain('R$ 110,00');
+    expect(texto(tabelaHistorica)).toContain('R$ 70,00');
+    expect(texto(tabelaHistorica)).toContain('R$ 50,00');
+    expect(
+      [...tabelaHistorica.querySelectorAll<HTMLAnchorElement>('tbody a')].map((link) =>
+        link.getAttribute('href'),
+      ),
+    ).toEqual([
+      TestBed.inject(Router).serializeUrl(
+        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-ativo']),
+      ),
+      TestBed.inject(Router).serializeUrl(
+        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-inativo']),
+      ),
+      TestBed.inject(Router).serializeUrl(
+        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-prejuizo']),
+      ),
+    ]);
+
+    for (const [rotulo, esperado] of [
+      ['Tabela de parcelas em aberto', 'Cliente legado ativo'],
+      ['Tabela de parcelas vencidas', 'Cliente legado ativo'],
+      ['Tabela de parcelas em Prejuízo', 'Cliente legado prejuízo'],
+    ]) {
+      const linha = pagina
+        .querySelector(`[aria-label="${rotulo}"] tbody tr`)
+        ?.textContent?.replaceAll('\u00a0', ' ');
+      expect(linha).toContain(esperado);
+      expect(linha).toContain('Não informado no legado');
+    }
+
+    const formaMensalDesconhecida = pagina.querySelector(
+      '[aria-label="Tabela de recebimentos no mês"] tbody tr td:nth-child(4)',
+    );
+    expect(texto(formaMensalDesconhecida!)).toContain('Desconhecida no histórico');
+    const somasDiarias = () =>
+      [
+        ...pagina.querySelectorAll<HTMLTableRowElement>(
+          '[aria-label="Tabela diária equivalente de recebimentos"] tbody tr',
+        ),
+      ].reduce((soma, linha) => {
+        const valor = texto(linha.cells[2]).match(/R\$\s*([\d.]+,\d{2})/)?.[1];
+        if (!valor) throw new Error('Valor diário sintético ausente.');
+        return soma + Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
+      }, 0);
+    expect(somasDiarias()).toBe(17000);
+    expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
+      'R$ 170,00',
+    );
+
+    const mes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+    mes.value = '2';
+    mes.dispatchEvent(new Event('change'));
+    pagina.querySelector<HTMLButtonElement>('button')!.click();
+    await harness.fixture.whenStable();
+
+    expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-02-01');
+    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
+      'R$ 230,00',
+    );
+    expect(
+      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
+    ).toHaveLength(3);
+    expect(somasDiarias()).toBe(17000);
+    expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
+      'R$ 170,00',
+    );
+  });
+
+  it('mantém histórico sem data em mês sem movimento e exibe vazio com total zero', async () => {
+    fonte = criarFonte((mes) =>
+      of(
+        relatorioComHistoricoSemData(mes, {
+          vazioMensal: mes === '2027-01-01',
+          vazioSemData: mes === '2027-02-01',
+        }),
+      ),
+    );
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const selecionar = async (mesValor: string) => {
+      const mes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+      mes.value = mesValor;
+      mes.dispatchEvent(new Event('change'));
+      pagina.querySelector<HTMLButtonElement>('button')!.click();
+      await harness.fixture.whenStable();
+    };
+
+    await selecionar('1');
+    expect(texto(pagina)).toContain('Nenhum recebimento neste mês.');
+    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
+      'R$ 230,00',
+    );
+    expect(
+      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
+    ).toHaveLength(3);
+
+    await selecionar('2');
+    const secao = pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!;
+    expect(texto(secao)).toContain('R$ 0,00');
+    expect(texto(secao)).toContain('Nenhum recebimento histórico sem data.');
+    expect(secao.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+  });
+
+  it('renderiza todos os recebimentos sem data sem limitar a coleção', async () => {
+    const base = relatorioComHistoricoSemData();
+    const modelo = base.recebimentosSemData[0]!;
+    const quantidade = 37;
+    const recebimentosSemData = Array.from({ length: quantidade }, (_, indice) => ({
+      ...modelo,
+      id: `recebimento/sem-data/${indice}`,
+      valorCentavos: 100,
+    }));
+    fonte = criarFonte(() =>
+      of({
+        ...base,
+        recebimentosSemData,
+        totalRecebidoSemDataCentavos: quantidade * 100,
+      }),
+    );
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+
+    expect(
+      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
+    ).toHaveLength(quantidade);
+    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
+      'R$ 37,00',
     );
   });
 

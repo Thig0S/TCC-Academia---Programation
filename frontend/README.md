@@ -5447,3 +5447,31 @@ Verificações executadas:
 
 Esses testes de componente e integração não constituem E2E browser/API/SQLite. A
 verificação browser→API→SQLite permanece na tarefa 7.6; não foi feito aceite operacional.
+
+## OpenSpec `importacao-planilha` — tarefa 7.4 — recebimentos históricos sem data (30/11/2026)
+
+Relatórios agora mantêm uma seção separada para recebimentos sem data comprovada, com
+total de todo o histórico, origem, forma conhecida/desconhecida e link para a venda. A
+seção não é afetada pelo mês selecionado e não participa dos totais ou da série diária
+mensais. Posições de cobrança identificam CPF/telefone ausentes de vendas importadas como
+“Não informado no legado”; recebimentos datados sem forma conhecida também têm texto
+explícito. A listagem usa a coleção completa, sem paginação/truncamento, e o dashboard
+permanece inalterado.
+
+Verificações executadas:
+
+- `npm.cmd test -- --watch=false`: **570 testes em 44 arquivos** aprovados; cobre todos
+  os status, links, formas desconhecidas, soma mensal/diária, independência entre meses,
+  mês sem movimento, histórico vazio e renderização de 37 itens sem limite.
+- `npm.cmd run build`: aprovado, **340,50 kB** iniciais; `npm.cmd run format:check` e
+  `git diff --check`: aprovados.
+- `$env:PLAYWRIGHT_LOCAL_UI_PORT='4302'; npm.cmd run test:e2e:local -- e2e/relatorios-historico.local.spec.ts`:
+  **4/4** em Chromium 1366×768 e 390×844. O
+  E2E sobe API/UI e banco temporários vazios e intercepta o endpoint mensal com respostas
+  JSON sintéticas, cobrindo dois meses, status mistos, totais diários/mensais e estado
+  vazio. A porta padrão 4200 já estava ocupada por um `ng serve`; o teste a recusou sem
+  encerrar/reutilizar o processo e foi executado na porta alternativa configurável.
+
+As respostas de browser são fixtures interceptadas; esse E2E não comprova carga nem
+integração browser→API→SQLite. A lista histórica usa apenas dados sintéticos; não houve
+acesso a planilha, banco operacional ou aceite de carga.

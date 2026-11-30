@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:4200';
+const localUiPort = Number(process.env['PLAYWRIGHT_LOCAL_UI_PORT'] ?? 4200);
+const baseURL = `http://127.0.0.1:${localUiPort}`;
 
 export default defineConfig({
   testDir: './e2e',

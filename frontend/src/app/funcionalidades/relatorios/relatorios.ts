@@ -12,7 +12,10 @@ import { Cabecalho } from '../../compartilhado/componentes/cabecalho/cabecalho';
 import { ControleConsultas } from '../../nucleo/dados/controle-consultas';
 import { EstadoConsulta, EstadoConsultaPorChave } from '../../nucleo/dados/estado-consulta';
 import { FONTE_VENDAS } from '../../nucleo/dados/fonte-vendas';
-import { RelatorioMensalLeitura } from '../../nucleo/dados/modelos-leitura';
+import type {
+  ProvenienciaVendaLeitura,
+  RelatorioMensalLeitura,
+} from '../../nucleo/dados/modelos-leitura';
 import { formatarDataCivil, interpretarDataCivil } from '../vendas/data-civil';
 import { formatarDinheiro } from '../vendas/dinheiro';
 
@@ -88,6 +91,14 @@ export class Relatorios {
   );
   protected readonly formatarDataCivil = formatarDataCivil;
   protected readonly formatarDinheiro = formatarDinheiro;
+
+  protected contatoOuDesconhecido(
+    valor: string | null,
+    proveniencia: ProvenienciaVendaLeitura,
+  ): string {
+    if (valor !== null) return valor;
+    return proveniencia === 'Importada' ? 'Não informado no legado' : 'Não informado';
+  }
 
   protected recarregar(): void {
     this.carregarRelatorio();
