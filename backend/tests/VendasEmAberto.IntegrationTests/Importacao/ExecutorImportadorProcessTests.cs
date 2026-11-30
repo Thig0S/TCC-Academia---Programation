@@ -99,6 +99,79 @@ public sealed class ExecutorImportadorProcessTests
     }
 
     [TestMethod]
+    public async Task Cli_PrepararOriginalCriaPacotePrivadoCompletoSemAprovarOuAbrirBanco()
+    {
+        var fonte = FixturePlanilhaOriginalSintetica.Criar(Path.Combine(_diretorioTemporario, "fonte-original-sintetica.xlsx"));
+        var bytesFonte = await File.ReadAllBytesAsync(fonte);
+        var hashFonte = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytesFonte));
+        var destino = Path.Combine(_diretorioTemporario, "pacote-sintetico");
+
+        var resultado = await ExecutarCliAsync("preparar-original", fonte, destino, "2026-11-30");
+
+        Assert.AreEqual(0, resultado.CodigoSaida, resultado.SaidaCompleta);
+        StringAssert.Contains(resultado.Saida, "nenhuma seleção foi aprovada");
+        StringAssert.Contains(resultado.Saida, $"Hash SHA-256 da cópia: {hashFonte}");
+        Assert.IsFalse(resultado.SaidaCompleta.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(resultado.SaidaCompleta.Contains("Cliente Sintético", StringComparison.Ordinal));
+        CollectionAssert.AreEqual(bytesFonte, await File.ReadAllBytesAsync(fonte));
+        CollectionAssert.AreEqual(bytesFonte, await File.ReadAllBytesAsync(Path.Combine(destino, "fonte.xlsx")));
+        Assert.IsTrue(File.Exists(Path.Combine(destino, "trabalho.xlsx")));
+        Assert.IsTrue(File.Exists(Path.Combine(destino, "manifesto.json")));
+        Assert.IsFalse(Directory.EnumerateFiles(destino, "*.sqlite", SearchOption.AllDirectories).Any());
+        Assert.IsFalse(Directory.EnumerateFiles(destino, "*.db", SearchOption.AllDirectories).Any());
+
+        using (var documento = SpreadsheetDocument.Open(Path.Combine(destino, "trabalho.xlsx"), isEditable: false))
+        {
+            var workbook = documento.WorkbookPart!.Workbook!;
+            CollectionAssert.AreEqual(
+                new[] { "Controle", "Candidatos", "Vendas", "Parcelas", "Recebimentos", "Alocacoes", "Linhas", "Vinculos" },
+                workbook.Sheets!.Elements<Sheet>().Select(sheet => sheet.Name!.Value).ToArray());
+            Assert.IsFalse(documento.WorkbookPart.WorksheetParts.SelectMany(part => part.Worksheet!.Descendants<Cell>())
+                .Any(cell => cell.CellFormula is not null));
+            var nomes = workbook.Sheets.Elements<Sheet>().ToDictionary(sheet => sheet.Name!.Value!, sheet => sheet.Id!.Value!);
+            var linhas = ((WorksheetPart)documento.WorkbookPart.GetPartById(nomes["Linhas"])).Worksheet!.GetFirstChild<SheetData>()!;
+            Assert.IsTrue(linhas.Elements<Row>().Any(row => row.Elements<Cell>().Any(cell => cell.InlineString?.InnerText.Contains("PAGO 100,00", StringComparison.Ordinal) == true)));
+        }
+
+        var manifesto = await File.ReadAllTextAsync(Path.Combine(destino, "manifesto.json"));
+        StringAssert.Contains(manifesto, "trabalho-v1");
+        StringAssert.Contains(manifesto, hashFonte);
+        StringAssert.Contains(manifesto, "Revisar");
+        Assert.IsFalse(manifesto.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+        Assert.AreEqual(0, Directory.GetFiles(_diretorioTemporario, "*.sqlite").Length);
+        Assert.AreEqual(0, Directory.GetFiles(_diretorioTemporario, ".pacote-sintetico.*.tmp", SearchOption.TopDirectoryOnly).Length);
+    }
+
+    [TestMethod]
+    public async Task Cli_PrepararOriginalRecusaDataCaminhosColisaoEArquivoInvalidoSemPacoteParcial()
+    {
+        var fonte = FixturePlanilhaOriginalSintetica.Criar(Path.Combine(_diretorioTemporario, "fonte-sintetica.xlsx"));
+        var destino = Path.Combine(_diretorioTemporario, "pacote-colisao");
+        Directory.CreateDirectory(destino);
+        await File.WriteAllTextAsync(Path.Combine(destino, "nao-apagar.txt"), "sintético preservado");
+
+        var dataInvalida = await ExecutarCliAsync("preparar-original", fonte, Path.Combine(_diretorioTemporario, "pacote-data"), "30/11/2026");
+        Assert.AreEqual(2, dataInvalida.CodigoSaida, dataInvalida.SaidaCompleta);
+        Assert.IsFalse(Directory.Exists(Path.Combine(_diretorioTemporario, "pacote-data")));
+
+        var caminhoRelativo = await ExecutarCliAsync("preparar-original", "fonte-sintetica.xlsx", Path.Combine(_diretorioTemporario, "pacote-relativo"), "2026-11-30");
+        Assert.AreEqual(2, caminhoRelativo.CodigoSaida, caminhoRelativo.SaidaCompleta);
+        Assert.IsFalse(Directory.Exists(Path.Combine(_diretorioTemporario, "pacote-relativo")));
+
+        var colisao = await ExecutarCliAsync("preparar-original", fonte, destino, "2026-11-30");
+        Assert.AreEqual(3, colisao.CodigoSaida, colisao.SaidaCompleta);
+        Assert.AreEqual("sintético preservado", await File.ReadAllTextAsync(Path.Combine(destino, "nao-apagar.txt")));
+
+        var fonteInvalida = Path.Combine(_diretorioTemporario, "fonte-invalida.xlsx");
+        await File.WriteAllTextAsync(fonteInvalida, "CANARIO PRIVADO SINTETICO");
+        var rejeitada = await ExecutarCliAsync("preparar-original", fonteInvalida, Path.Combine(_diretorioTemporario, "pacote-invalido"), "2026-11-30");
+        Assert.AreEqual(4, rejeitada.CodigoSaida, rejeitada.SaidaCompleta);
+        Assert.IsFalse(rejeitada.SaidaCompleta.Contains("CANARIO PRIVADO SINTETICO", StringComparison.Ordinal));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_diretorioTemporario, "pacote-invalido")));
+        Assert.AreEqual(0, Directory.GetFiles(_diretorioTemporario, ".pacote-*.*.tmp", SearchOption.TopDirectoryOnly).Length);
+    }
+
+    [TestMethod]
     public async Task Cli_AplicarExigeCaminhosAbsolutosERecusaConteudoAlteradoAposPrevia()
     {
         var planilha = CriarPlanilhaAplicavel("planilha-alterada.xlsx");
