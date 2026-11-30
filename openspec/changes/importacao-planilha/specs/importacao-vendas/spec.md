@@ -43,6 +43,11 @@ como chaves únicas ou autorizar união automática de contratos.
 - **THEN** SHALL conferir referências e contagens declaradas sem omitir linhas inválidas silenciosamente
 - **AND** SHALL informar que a completude contra o original depende de conferência humana, não de leitura automática do original
 
+#### Scenario: Validar origem canônica e referências relacionadas
+- **WHEN** uma linha física de `Origens` tiver `tipoRegistro` e IDs relacionados de venda, parcela e recebimento
+- **THEN** SHALL considerar canônico somente o registro principal determinado por `tipoRegistro`, validar os demais como referências da mesma venda e exigir uma inclusão canônica para cada entidade
+- **AND** totais por aba SHALL agrupar o contrato pela `origemAdministrativa` da venda, cuja inclusão canônica deve estar na mesma aba; origens físicas de parcelas/recebimentos podem estar em outra aba
+
 ### Requirement: Classificação das quatro abas
 
 A importação SHALL mapear CONTROLE POR FORA para Ativo, as duas abas de prejuízos
@@ -72,6 +77,21 @@ de pagamento nem substituir vencimento/referência na classificação após a ca
 #### Scenario: Pendente muda de situação com a referência
 - **WHEN** uma parcela branca na origem estiver vencida na referência da consulta
 - **THEN** SHALL aparecer atrasada pelas regras atuais, sem conservar a cor como situação financeira definitiva
+
+#### Scenario: Reconciliar evidência textual e valores
+- **WHEN** validar situação textual de parcela contra recebimentos/alocações e `dataReferencia`
+- **THEN** `Paga` SHALL exigir liquidação integral comprovada; sem alocação, vencimento anterior SHALL exigir `Atrasada` e vencimento na referência ou posterior SHALL exigir `Pendente`
+- **AND** divergência SHALL bloquear o lote sem inferir pagamento a partir da situação textual
+
+#### Scenario: Conferir entrada histórica
+- **WHEN** `temEntrada` for verdadeiro no contrato preparado
+- **THEN** SHALL existir exatamente um recebimento do tipo `Entrada`, alocado somente à parcela 1 pelo valor-base exato, sem acréscimo
+- **AND** data conhecida do recebimento SHALL coincidir com `dataVenda`; data desconhecida SHALL permanecer ausente
+
+#### Scenario: Validar data de recebimento conhecida
+- **WHEN** um recebimento histórico tiver data preenchida
+- **THEN** a data SHALL estar entre `dataVenda` e `dataReferencia`, inclusive
+- **AND** data anterior à venda ou posterior à referência SHALL bloquear o lote sem alterar datas
 
 ### Requirement: Validação e prévia sem mutação
 

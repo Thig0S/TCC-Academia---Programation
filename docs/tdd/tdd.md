@@ -7,8 +7,8 @@
 Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-049/050,
 RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
 apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
-Contrato/modelo v1 e leitor estrutural read-only estão implementados; validação
-semântica/prévia/carga e recuperação seguem pendentes. Carga real, preparação de arquivo
+Contrato/modelo v1, leitor estrutural read-only e validador semântico estão implementados;
+prévia/carga e recuperação seguem pendentes. Carga real, preparação de arquivo
 preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -34,7 +34,8 @@ histórico e proteção local. Incluir backup/restauração verificáveis e ajus
   `InicializadorSqlite` aplica migrations conhecidas antes de servir; migração de base
   existente exige salvaguarda anterior ao início da versão nova.
 - O console e o modelo vazio v1, leitor estrutural read-only e preflight de segurança
-  do pacote XLSX estão implementados. Validação semântica, prévia/carga, proveniência,
+  do pacote XLSX estão implementados. Validador semântico read-only verifica chaves,
+  vínculos, origens, situações, entrada e totais declarados. Prévia/carga, proveniência,
   backup/restauração ainda não existem.
 
 ### 4. Síntese da entrevista
@@ -106,6 +107,15 @@ dois status), com metadados repetidos; `dataReferencia` registra a revisão da s
 visual e `Origens` explicita cada linha física conferida. Esse mapa manual não prova
 completude contra o original, que não é lido pelo importador.
 
+No mapa, `tipoRegistro` determina o ID financeiro canônico de uma linha `Incluir`;
+outros IDs preenchidos são referências relacionadas, validadas sem contar inclusão
+duplicada. `DuplicataConferida` deve apontar para a inclusão canônica do mesmo tipo/ID.
+Totais por aba atribuem todas as entidades do contrato à `origemAdministrativa` da venda;
+a inclusão canônica da própria venda precisa estar nessa aba, mas linhas físicas de
+parcelas/recebimentos podem ser originárias de outra. `Paga` exige alocação integral;
+sem alocação, `Atrasada` exige vencimento anterior a `dataReferencia` e `Pendente` exige
+vencimento na referência ou posterior.
+
 O leitor usa OpenXML em modo read-only, aceita texto shared/inline, inteiros numéricos
 e datas ISO textuais, valida as seis abas/cabeçalhos e a versão por linha de `Lote`, e
 representa vazios opcionais como null. O preflight percorre o ZIP sem extrair arquivos,
@@ -114,8 +124,8 @@ nulo; recusa fórmulas, macros, relacionamentos externos, criptografia, mesclage
 pacotes inválidos. Limites efetivos: 20 MiB comprimidos, 200 MiB descomprimidos no total,
 100 mil linhas com conteúdo e 32 mil caracteres por célula. Erros padrão são somente
 códigos/coordenadas, sem valores de células ou caminhos; não há truncamento nem gravação
-da fonte. Vínculos/cobertura/totais pertencem à tarefa 1.5; a CLI ainda não expõe
-validar/prévia.
+da fonte. O validador semântico da tarefa 1.5 verifica chaves, vínculos, mapa de origens,
+situações, entrada e totais declarados; a CLI ainda não expõe validar/prévia.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
@@ -149,7 +159,8 @@ default ou data sentinela. Entrada legada com data conhecida exige coerência co
 venda; desconhecida não é preenchida por dedução. Para qualquer recebimento, soma das
 alocações efetivas = valor recebido; cada alocação liquida uma base integral, excesso
 é acréscimo daquela parcela e cada parcela é liquidada uma vez. Entrada é recebida
-exatamente por sua base, sem acréscimo. Total-base = soma das parcelas; total efetivo
+exatamente pela base da parcela 1, sem acréscimo; `temEntrada=true` exige um único
+recebimento de tipo Entrada, e data conhecida coincide com `dataVenda`. Total-base = soma das parcelas; total efetivo
 = base + acréscimos; saldo = bases pendentes = efetivo - recebido. Sem pagamentos
 parciais/valor desconhecido/crédito implícito. Prejuízo continua exigindo saldo positivo.
 
@@ -261,7 +272,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
-| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.4 concluídas; 1.5–1.6 pendentes |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador e preview sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; restore locked/auditoria da nova dependência | Em implementação: tarefas 1.1–1.5 concluídas; 1.6 pendente |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Planejada, não implementada |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
