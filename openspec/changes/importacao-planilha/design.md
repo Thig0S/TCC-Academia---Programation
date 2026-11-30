@@ -6,9 +6,9 @@ Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-0
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
 parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite,
 gravação comercial, lease do host, backup verificável, restauração offline do backend e unidade
-backend de carga atômica, consulta durável e reconhecimento/replay do lote já têm implementação.
-Injeção de falhas/concorrência, CLI de validação/aplicação/consulta/restauração, integração
-operacional e UI seguem pendentes.
+backend de carga atômica, consulta durável, reconhecimento/replay e cenários transacionais de
+conflito/falha/cancelamento/confirmação incerta já têm implementação e verificação sintética.
+CLI de validação/aplicação/consulta/restauração, integração operacional e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
@@ -146,8 +146,9 @@ para lote novo → transação imediata → conferir lote/revisão/vazio e equiv
 destino sob a transação → gravar conjunto e proveniência/mapeamento de IDs/lote → reler snapshot e
 commit único. O registro é consultado novamente dentro da transação para fechar corrida cooperativa.
 O aplicador usa a mesma conexão/transação para todos os inserts; não chama o Save comercial nem
-aplica migrations. Falha intermediária/cancelamento/concorrência e confirmação indeterminada
-continuam para tarefa 5.3.
+aplica migrations. A tarefa 5.3 comprova revisão obsoleta e concorrência sob lease, rollback de
+falha/cancelamento depois de inserts reais e confirmação indeterminada com consulta posterior;
+os limites da injeção de falhas estão registrados abaixo.
 
 Schema de importação (tarefa 3.1): `LotesImportacao` guarda loteId, digest, formato,
 referência, identificador da versão de origem e revisão confirmada; `TotaisLoteImportacao`
@@ -183,9 +184,12 @@ loteId com digest alterado e outro lote em base com lote confirmado retornam `Co
 nativa populada sem lote mantém `DestinoNaoVazio`. A consulta usa lease e transação de leitura e
 retorna metadados duráveis e sete totais, sem recalcular ou alterar o estado. Testes sintéticos
 verificam digest estável após reempacotar/reordenar, replay pós-pagamento/revisão, conflitos e
-consulta ausente. Ficam pendentes na tarefa 5.3: cancelamento pré-commit, falha intermediária,
-concorrência e falha de confirmação; resultado incerto deverá ser consultado sem retry,
-restauração ou reload destrutivo.
+consulta ausente. Na tarefa 5.3, SQLite real confirma preservação em revisão obsoleta, rollback
+após falha/cancelamento depois de gravações e um único vencedor entre aplicadores concorrentes.
+Um seam interno executa commit real antes de simular resposta perdida; resultado é
+`ConfirmacaoIndeterminada` e consulta lê o lote/digest/revisão/sete totais confirmados sem retry.
+O seam não simula pane de energia/processo, fsync/dispositivo ou falha nativa do SQLite durante
+o commit; operações externas que ignorem lease não fazem parte da prova.
 
 ### 5. Schema e recuperação
 

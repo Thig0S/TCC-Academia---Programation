@@ -22,6 +22,7 @@ public sealed class AplicadorLoteImportacaoSqlite
     private readonly AbridorVendasSqlite _abridor = new();
     private readonly LeitorVendasSqlite _leitor = new();
     private readonly IGeradorIdentificadores _geradorIdentificadores;
+    private readonly IIntervencaoTransacionalAplicacaoLoteSqlite? _intervencaoTeste;
 
     public AplicadorLoteImportacaoSqlite()
         : this(new BackupBancoSqlite(), new GeradorIdentificadoresGuid())
@@ -30,11 +31,13 @@ public sealed class AplicadorLoteImportacaoSqlite
 
     internal AplicadorLoteImportacaoSqlite(
         BackupBancoSqlite backup,
-        IGeradorIdentificadores geradorIdentificadores)
+        IGeradorIdentificadores geradorIdentificadores,
+        IIntervencaoTransacionalAplicacaoLoteSqlite? intervencaoTeste = null)
     {
         _backup = backup ?? throw new ArgumentNullException(nameof(backup));
         _geradorIdentificadores = geradorIdentificadores ??
                                   throw new ArgumentNullException(nameof(geradorIdentificadores));
+        _intervencaoTeste = intervencaoTeste;
     }
 
     public async Task<ResultadoAplicacaoLoteSqlite> AplicarAsync(
@@ -193,6 +196,11 @@ public sealed class AplicadorLoteImportacaoSqlite
                     await GravarLoteAsync(conexao, transacaoSqlite, lote, novaRevisao, cancellationToken);
                     await GravarIdentificadoresAsync(conexao, transacaoSqlite, lote, cancellationToken);
                     await GravarVendasAsync(conexao, transacaoSqlite, lote, cancellationToken);
+                    if (_intervencaoTeste is not null)
+                    {
+                        await _intervencaoTeste.DepoisDeGravarVendasAsync(cancellationToken);
+                    }
+
                     await GravarParcelasAsync(conexao, transacaoSqlite, lote, cancellationToken);
                     await GravarRecebimentosAsync(conexao, transacaoSqlite, lote, cancellationToken);
                     await GravarAlocacoesAsync(conexao, transacaoSqlite, lote, cancellationToken);
@@ -214,7 +222,14 @@ public sealed class AplicadorLoteImportacaoSqlite
 
                     try
                     {
-                        await transacaoContexto.CommitAsync(cancellationToken);
+                        if (_intervencaoTeste is null)
+                        {
+                            await transacaoContexto.CommitAsync(cancellationToken);
+                        }
+                        else
+                        {
+                            await _intervencaoTeste.ConfirmarAsync(transacaoContexto, cancellationToken);
+                        }
                     }
                     catch (Exception)
                     {
