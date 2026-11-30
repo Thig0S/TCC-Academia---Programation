@@ -23,8 +23,8 @@ function somenteDigitos(valor: string): string {
 function correspondeTexto(venda: VendaPesquisavel, termo: string): boolean {
   const consulta = normalizarTexto(termo);
   if (
-    [venda.cliente.nome, venda.cliente.cpf, venda.cliente.telefone].some((campo) =>
-      normalizarTexto(campo).includes(consulta),
+    [venda.cliente.nome, venda.cliente.cpf, venda.cliente.telefone].some(
+      (campo) => campo !== null && normalizarTexto(campo).includes(consulta),
     )
   ) {
     return true;
@@ -32,8 +32,8 @@ function correspondeTexto(venda: VendaPesquisavel, termo: string): boolean {
 
   if (!/^[\d.\-()+\s]+$/.test(termo) || !/\d/.test(termo)) return false;
   const digitosConsulta = somenteDigitos(termo);
-  return [venda.cliente.cpf, venda.cliente.telefone].some((campo) =>
-    somenteDigitos(campo).includes(digitosConsulta),
+  return [venda.cliente.cpf, venda.cliente.telefone].some(
+    (campo) => campo !== null && somenteDigitos(campo).includes(digitosConsulta),
   );
 }
 

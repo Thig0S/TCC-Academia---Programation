@@ -1,5 +1,8 @@
 import { ProjecaoVenda } from './venda.calculos';
 import { buscarVendas } from './venda.busca';
+import { VendaResumoLeitura } from '../../nucleo/dados/modelos-leitura';
+
+const referenciaTeste = '2026-01-31';
 
 function venda(
   id: string,
@@ -103,5 +106,35 @@ describe('buscarVendas', () => {
     expect(resultado).toEqual([proxima, aberta]);
     expect([...colecao]).toEqual(original);
     expect(buscarVendas([], '', 'Atrasada')).toEqual([]);
+  });
+
+  it('pesquisa cliente importado com CPF e telefone desconhecidos sem lançar exceção', () => {
+    const importada: VendaResumoLeitura = {
+      id: 'venda/importada',
+      proveniencia: 'Importada',
+      cliente: {
+        nome: 'Cliente histórico sem identificação',
+        cpf: null,
+        telefone: null,
+        descricao: null,
+      },
+      dataVenda: '2026-01-01',
+      statusAdministrativo: 'Ativo',
+      situacao: 'Em aberto',
+      valorTotalCentavos: 10000,
+      acrescimosCentavos: 0,
+      valorTotalEfetivoCentavos: 10000,
+      totalRecebidoCentavos: 0,
+      saldoCentavos: 10000,
+      quantidadePaga: 0,
+      quantidadeParcelas: 1,
+      proximoVencimento: '2026-02-01',
+      revisao: '7',
+      referencia: referenciaTeste,
+    };
+
+    expect(buscarVendas([importada], 'histórico sem identificação')).toEqual([importada]);
+    expect(buscarVendas([importada], '52998224725')).toEqual([]);
+    expect(buscarVendas([importada], '')).toEqual([importada]);
   });
 });

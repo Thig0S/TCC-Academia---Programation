@@ -180,6 +180,50 @@ describe('Listas de vendas', () => {
     expect(consultarDemo).not.toHaveBeenCalled();
   });
 
+  it('identifica venda importada na lista sem inventar contato e mantém contagem correta', async () => {
+    const fonte = criarFonteFake({ abertas: 1, quitadas: 0, inativas: 0, prejuizos: 0 });
+    const vendaImportada: VendaResumoLeitura = {
+      ...resumoTeste('abertas', 1),
+      proveniencia: 'Importada',
+      cliente: {
+        nome: 'Cliente legado sintético',
+        cpf: null,
+        telefone: null,
+        descricao: null,
+      },
+      quantidadePaga: 2,
+      quantidadeParcelas: 5,
+    };
+    vi.mocked(fonte.consultarColecao).mockReturnValue(
+      of({
+        colecao: 'abertas',
+        referencia: referenciaTeste,
+        revisao: '7',
+        vendas: [vendaImportada],
+      }),
+    );
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+
+    const harness = await RouterTestingHarness.create('/vendas');
+    const pagina = harness.routeNativeElement!;
+    const linha = pagina.querySelector('tbody tr')!;
+
+    expect(pagina.textContent).toContain('1 venda encontrada');
+    expect(linha.textContent).toContain('Cliente legado sintético');
+    expect(linha.textContent).toContain('Venda importada');
+    expect(linha.textContent).toContain('2/5');
+    expect(linha.querySelector('a')?.getAttribute('href')).toContain('abertas%2Fvenda%2F1');
+    expect(linha.textContent).not.toContain('52998224725');
+    expect(linha.textContent).not.toContain('11900000001');
+
+    const busca = pagina.querySelector<HTMLInputElement>('#busca-vendas')!;
+    busca.value = '52998224725';
+    busca.dispatchEvent(new Event('input', { bubbles: true }));
+    await harness.fixture.whenStable();
+    expect(pagina.querySelectorAll('tbody tr')).toHaveLength(0);
+    expect(pagina.textContent).toContain('0 vendas encontradas');
+  });
+
   it('expõe carregamento e só apresenta vazio depois da resposta bem-sucedida', async () => {
     const fonte = criarFonteFake({ abertas: 0, quitadas: 0, inativas: 0, prejuizos: 0 });
     const resposta = new Subject<ColecaoVendasLeitura>();
