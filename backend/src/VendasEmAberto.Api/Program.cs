@@ -22,9 +22,17 @@ ConfiguracaoBackend.ValidarAusenciaDeSobrescritaDeEndpoints(
 var porta = ConfiguracaoBackend.ObterPorta(builder.Configuration[ConfiguracaoBackend.ChavePorta]);
 var segredoLocal = ConfiguracaoBackend.ObterSegredoLocal(
     Environment.GetEnvironmentVariable(ConfiguracaoBackend.VariavelSegredoLocal));
+var modoAvaliacao = ConfiguracaoBackend.ObterModoAvaliacao(
+    Environment.GetEnvironmentVariable(ConfiguracaoBackend.VariavelModoAvaliacao));
 var caminhoBanco = ConfiguracaoBackend.ObterCaminhoBanco(
     builder.Configuration[ConfiguracaoBackend.ChaveCaminhoBanco],
     out var caminhoBancoPadrao);
+
+if (modoAvaliacao && caminhoBancoPadrao)
+{
+    throw new InvalidOperationException(
+        "A avaliação exige caminho de banco explícito e não pode usar a base padrão.");
+}
 
 if (caminhoBancoPadrao)
 {
@@ -56,6 +64,8 @@ builder.Services
     .AdicionarAplicacao()
     .AdicionarPersistenciaSqlite(caminhoBanco);
 builder.Services.AddHealthChecks();
+var acessorContextoSessao = new AcessorContextoSessaoLocal();
+builder.Services.AddSingleton(acessorContextoSessao);
 builder.Services.AdicionarAutenticacaoBearerLocal(segredoLocal);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<HandlerExcecaoApi>();
@@ -87,6 +97,26 @@ await using (var escopo = app.Services.CreateAsyncScope())
     {
         app.Logger.LogCritical("A preparação do armazenamento falhou; a API não será iniciada.");
         throw new InvalidOperationException("A API não foi iniciada porque o armazenamento não pôde ser preparado.");
+    }
+
+    if (modoAvaliacao)
+    {
+        try
+        {
+            acessorContextoSessao.Contexto = await LeitorContextoAvaliacaoLocal.LerAsync(
+                caminhoBanco,
+                app.Lifetime.ApplicationStopping);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            app.Logger.LogCritical("O preflight da avaliação falhou; a API não será iniciada.");
+            throw new InvalidOperationException(
+                "A API de avaliação não foi iniciada porque o banco não contém um lote v2 válido para avaliação.");
+        }
     }
 }
 

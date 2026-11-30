@@ -11,6 +11,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
     private readonly string _diretorioTemporario;
     private readonly string? _caminhoAnterior;
     private readonly string? _segredoAnterior;
+    private readonly string? _modoAvaliacaoAnterior;
     private readonly WebApplicationFactory<Program> _factory;
 
     private HostApiFixture(
@@ -18,6 +19,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
         string caminhoBanco,
         string? caminhoAnterior,
         string? segredoAnterior,
+        string? modoAvaliacaoAnterior,
         WebApplicationFactory<Program> factory,
         HttpClient cliente)
     {
@@ -25,6 +27,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
         CaminhoBanco = caminhoBanco;
         _caminhoAnterior = caminhoAnterior;
         _segredoAnterior = segredoAnterior;
+        _modoAvaliacaoAnterior = modoAvaliacaoAnterior;
         _factory = factory;
         Cliente = cliente;
     }
@@ -43,7 +46,8 @@ internal sealed class HostApiFixture : IAsyncDisposable
         string? caminhoBanco = null,
         string? segredoLocal = null,
         bool incluirCaminhoBanco = true,
-        bool incluirSegredoLocal = true)
+        bool incluirSegredoLocal = true,
+        bool modoAvaliacao = false)
     {
         await ExclusaoAmbiente.WaitAsync();
 
@@ -52,6 +56,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
             $"vendas-api-host-{Guid.NewGuid():N}");
         var caminhoAnterior = Environment.GetEnvironmentVariable("Backend__CaminhoBanco");
         var segredoAnterior = Environment.GetEnvironmentVariable("Backend__SegredoLocal");
+        var modoAvaliacaoAnterior = Environment.GetEnvironmentVariable("Backend__ModoAvaliacao");
         WebApplicationFactory<Program>? factory = null;
         HttpClient? cliente = null;
 
@@ -68,6 +73,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
                 incluirSegredoLocal
                     ? segredoLocal ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
                     : null);
+            Environment.SetEnvironmentVariable("Backend__ModoAvaliacao", modoAvaliacao ? "true" : null);
 
             factory = new WebApplicationFactory<Program>()
                 .WithWebHostBuilder(builder =>
@@ -86,6 +92,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
                 caminhoBanco,
                 caminhoAnterior,
                 segredoAnterior,
+                modoAvaliacaoAnterior,
                 factory,
                 cliente);
         }
@@ -102,7 +109,7 @@ internal sealed class HostApiFixture : IAsyncDisposable
             }
             finally
             {
-                RestaurarAmbiente(caminhoAnterior, segredoAnterior);
+                RestaurarAmbiente(caminhoAnterior, segredoAnterior, modoAvaliacaoAnterior);
             }
 
             throw;
@@ -128,18 +135,19 @@ internal sealed class HostApiFixture : IAsyncDisposable
         }
         finally
         {
-            RestaurarAmbiente(_caminhoAnterior, _segredoAnterior);
+            RestaurarAmbiente(_caminhoAnterior, _segredoAnterior, _modoAvaliacaoAnterior);
         }
 
         return ValueTask.CompletedTask;
     }
 
-    private static void RestaurarAmbiente(string? caminho, string? segredo)
+    private static void RestaurarAmbiente(string? caminho, string? segredo, string? modoAvaliacao)
     {
         try
         {
             Environment.SetEnvironmentVariable("Backend__CaminhoBanco", caminho);
             Environment.SetEnvironmentVariable("Backend__SegredoLocal", segredo);
+            Environment.SetEnvironmentVariable("Backend__ModoAvaliacao", modoAvaliacao);
         }
         finally
         {

@@ -3,10 +3,20 @@ param(
     [Parameter(Position = 0)]
     [string]$DatabasePath,
 
-    [switch]$StartFrontend
+    [switch]$StartFrontend,
+
+    [switch]$Evaluation
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Evaluation -and [string]::IsNullOrWhiteSpace($DatabasePath)) {
+    throw 'A avaliação exige -DatabasePath explícito e absoluto.'
+}
+
+if ($Evaluation -and -not $StartFrontend) {
+    throw 'A avaliação exige -StartFrontend.'
+}
 
 if ([string]::IsNullOrWhiteSpace($DatabasePath)) {
     $DatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
@@ -77,6 +87,7 @@ if ($StartFrontend) {
 
 $previousDatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
 $previousLocalSecret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+$previousEvaluationMode = [Environment]::GetEnvironmentVariable('Backend__ModoAvaliacao', 'Process')
 $randomGenerator = $null
 $secretBytes = $null
 $locationPushed = $false
@@ -113,6 +124,11 @@ try {
     else {
         [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePathFull, 'Process')
     }
+
+    [Environment]::SetEnvironmentVariable(
+        'Backend__ModoAvaliacao',
+        $(if ($Evaluation) { 'true' } else { $null }),
+        'Process')
 
     if ($StartFrontend -or [string]::IsNullOrEmpty($previousLocalSecret)) {
         $secretBytes = New-Object byte[] 32
@@ -169,6 +185,7 @@ finally {
 
     [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $previousDatabasePath, 'Process')
     [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $previousLocalSecret, 'Process')
+    [Environment]::SetEnvironmentVariable('Backend__ModoAvaliacao', $previousEvaluationMode, 'Process')
 
     if ($randomGenerator) {
         $randomGenerator.Dispose()

@@ -8,6 +8,7 @@ public static class ConfiguracaoBackend
     public const string ChavePorta = "Backend:Porta";
     public const string ChaveCaminhoBanco = "Backend:CaminhoBanco";
     public const string VariavelSegredoLocal = "Backend__SegredoLocal";
+    public const string VariavelModoAvaliacao = "Backend__ModoAvaliacao";
     public const int PortaPadrao = 5070;
     public const int PortaMinima = 1024;
     public const int PortaMaxima = 65535;
@@ -178,5 +179,21 @@ public static class ConfiguracaoBackend
     private static bool TemValor(IConfiguration configuracao, string chave)
     {
         return !string.IsNullOrWhiteSpace(configuracao[chave]);
+    }
+
+    public static bool ObterModoAvaliacao(string? valor)
+    {
+        if (string.IsNullOrEmpty(valor))
+        {
+            return false;
+        }
+
+        if (bool.TryParse(valor, out var avaliacao))
+        {
+            return avaliacao;
+        }
+
+        throw new InvalidOperationException(
+            "A configuração Backend__ModoAvaliacao deve ser booleana.");
     }
 }
