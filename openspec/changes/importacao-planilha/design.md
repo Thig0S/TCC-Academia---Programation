@@ -4,14 +4,14 @@
 
 Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-079–087,
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
-parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite e
-gravação comercial já têm implementação backend; carga atômica de lote, CLI, backup,
-recuperação e UI seguem pendentes.
+parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite,
+gravação comercial, lease do host e comando CLI de backup verificável já têm implementação
+backend; carga atômica de lote, CLI de validação/aplicação/restauração, recuperação e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
-e composição Angular demo/HTTP. Ainda não existem CLI de carga, backup/restauração ou
-fluxo de gravação do lote. O domínio agora permite ausências apenas no caminho importado;
+e composição Angular demo/HTTP. Ainda não existem CLI de carga/restauração ou fluxo de
+gravação do lote; o comando de backup verificável está implementado. O domínio agora permite ausências apenas no caminho importado;
 SQLite mantém criação nativa completa e a migration nova adiciona proveniência, nulls
 condicionados e tabelas de lote/origem. O gravador comercial persiste snapshots completos
 em transação imediata e não toca nos metadados do lote; chamar esse Save e persistir um
@@ -127,12 +127,12 @@ ordinal pelos demais campos; ignorar apenas o índice físico de linha do XLSX p
 que não é dado financeiro. A prévia é snapshot de coleções defensivas, separa erros de
 avisos e lembra que a cobertura contra a planilha original depende de conferência humana.
 
-API e comandos destrutivos CLI compartilham lease de processo por caminho normalizado.
+API e comandos CLI que abrem ou alteram o banco compartilham lease de processo por caminho normalizado.
 Implementado agora para o host: arquivo lateral estável, derivado de `Path.GetFullPath`,
 aberto com `FileShare.None`, adquirido antes de preparar/migrar o SQLite e mantido até
-`ApplicationStopped`. A classe de Infraestrutura já é referenciada pelo Importador, mas
-nenhum comando destrutivo CLI existe para adquiri-la ainda; backup/restauração devem fazê-lo
-antes de abrir a base. Não substitui locks SQLite nem protege contra programas externos que
+`ApplicationStopped`. O comando `backup` adquire o lease da origem; os futuros comandos de
+carga e restauração também devem fazê-lo antes de abrir ou alterar a base. Não substitui
+locks SQLite nem protege contra programas externos que
 ignorem o protocolo: runbook exige encerrá-los e operações recusam locks OS/SQLite. Validar
 não adquire lease mutável.
 
@@ -156,10 +156,11 @@ sem classificá-las como importadas. CPF/telefone e data/forma tornam-se nullabl
 CHECKs condicionais: contato null só em venda importada; data/forma null só em
 recebimento importado Entrada/HistoricoImportado. O CHECK de origem inclui
 HistoricoImportado; os checks de valores, status, ordem, chaves, FKs e IDs continuam
-ativos. Não se criam registros de lote para vendas nativas existentes. Até existir a CLI
-de backup, a nova versão não deve ser iniciada contra banco operacional: exigir parada
-dos consumidores e backup consistente verificado por versão compatível; cópia simples
-com WAL ativo não satisfaz o requisito. O downgrade é recusado para não converter nulls
+ativos. Não se criam registros de lote para vendas nativas existentes. Até existir backup
+real conferido, a nova versão não deve ser iniciada contra banco operacional: exigir parada
+dos consumidores e backup consistente verificado por versão compatível; a CLI `backup` agora
+preserva schema conhecido sem migrar, mas nenhum banco real foi aberto ou copiado nesta Change.
+Cópia simples com WAL ativo não satisfaz o requisito. O downgrade é recusado para não converter nulls
 em sentinelas, descartar proveniência ou remover registros de lote; retorno exige
 restauração explícita de backup verificado.
 
