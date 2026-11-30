@@ -103,8 +103,20 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                     b.Property<DateOnly>("DataReferencia")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DigestManifestoSha256")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("DigestSha256")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EscopoSelecao")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Finalidade")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HashFonteSha256")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("IdentificadorVersaoOrigem")
@@ -128,9 +140,11 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
 
                             t.HasCheckConstraint("CK_LotesImportacao_LoteId", "length(\"LoteId\") > 0");
 
+                            t.HasCheckConstraint("CK_LotesImportacao_MetadataVersao", "(\"VersaoFormato\" = 1 AND \"Finalidade\" IS NULL AND \"EscopoSelecao\" IS NULL AND \"HashFonteSha256\" IS NULL AND \"DigestManifestoSha256\" IS NULL) OR (\"VersaoFormato\" = 2 AND \"Finalidade\" = 'Avaliacao' AND \"EscopoSelecao\" IN ('Parcial', 'Integral') AND \"HashFonteSha256\" IS NOT NULL AND \"DigestManifestoSha256\" IS NOT NULL AND length(\"HashFonteSha256\") = 64 AND \"HashFonteSha256\" NOT GLOB '*[^0-9a-f]*' AND length(\"DigestManifestoSha256\") = 64 AND \"DigestManifestoSha256\" NOT GLOB '*[^0-9a-f]*')");
+
                             t.HasCheckConstraint("CK_LotesImportacao_RevisaoConfirmada", "\"RevisaoConfirmada\" > 0");
 
-                            t.HasCheckConstraint("CK_LotesImportacao_VersaoFormato", "\"VersaoFormato\" = 1");
+                            t.HasCheckConstraint("CK_LotesImportacao_VersaoFormato", "\"VersaoFormato\" IN (1, 2)");
                         });
                 });
 
@@ -170,6 +184,40 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                             t.HasCheckConstraint("CK_MapeamentosOrigem_LoteId", "length(\"LoteId\") > 0");
 
                             t.HasCheckConstraint("CK_MapeamentosOrigem_TipoRegistro", "\"TipoRegistro\" IN (0, 1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.OrigemFisicaImportacaoV2Linha", b =>
+                {
+                    b.Property<string>("LoteId")
+                        .HasColumnType("TEXT")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("AbaOriginal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LinhaOriginal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Decisao")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("JustificativaCodigo")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("LoteId", "AbaOriginal", "LinhaOriginal")
+                        .HasName("PK_OrigensFisicasImportacaoV2");
+
+                    b.ToTable("OrigensFisicasImportacaoV2", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrigensFisicasImportacaoV2_Aba", "\"AbaOriginal\" IN ('ControlePorFora', 'PrejuizosParaLancamento2026', 'PrejuizosJaLancados', 'JaEncerrados')");
+
+                            t.HasCheckConstraint("CK_OrigensFisicasImportacaoV2_Decisao", "\"Decisao\" IN ('Incluir', 'DuplicataConferida', 'NaoFinanceira')");
+
+                            t.HasCheckConstraint("CK_OrigensFisicasImportacaoV2_Justificativa", "(\"Decisao\" = 'NaoFinanceira' AND \"JustificativaCodigo\" IS NOT NULL AND length(\"JustificativaCodigo\") > 0) OR (\"Decisao\" <> 'NaoFinanceira' AND \"JustificativaCodigo\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_OrigensFisicasImportacaoV2_Linha", "\"LinhaOriginal\" > 0");
                         });
                 });
 
@@ -389,6 +437,57 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.TotalLoteImportacaoV2Linha", b =>
+                {
+                    b.Property<string>("LoteId")
+                        .HasColumnType("TEXT")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("Escopo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodigoEscopo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LinhasOriginaisConferidas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("QuantidadeParcelas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("QuantidadeRecebimentos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("QuantidadeVendas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalAcrescimosCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalBaseCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalRecebidoDatadoCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalRecebidoSemDataCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("LoteId", "Escopo", "CodigoEscopo")
+                        .HasName("PK_TotaisLoteImportacaoV2");
+
+                    b.ToTable("TotaisLoteImportacaoV2", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TotaisLoteImportacaoV2_EscopoCodigo", "(\"Escopo\" = 'Global' AND \"CodigoEscopo\" = 'GLOBAL') OR (\"Escopo\" = 'Aba' AND \"CodigoEscopo\" IN ('ControlePorFora', 'PrejuizosParaLancamento2026', 'PrejuizosJaLancados', 'JaEncerrados')) OR (\"Escopo\" = 'Status' AND \"CodigoEscopo\" IN ('Ativo', 'Prejuizo'))");
+
+                            t.HasCheckConstraint("CK_TotaisLoteImportacaoV2_Linhas", "(\"Escopo\" = 'Aba' AND \"LinhasOriginaisConferidas\" IS NOT NULL AND \"LinhasOriginaisConferidas\" >= 0) OR (\"Escopo\" IN ('Global', 'Status') AND \"LinhasOriginaisConferidas\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_TotaisLoteImportacaoV2_Quantidades", "\"QuantidadeVendas\" BETWEEN 0 AND 100000 AND \"QuantidadeParcelas\" BETWEEN 0 AND 100000 AND \"QuantidadeRecebimentos\" BETWEEN 0 AND 100000");
+
+                            t.HasCheckConstraint("CK_TotaisLoteImportacaoV2_Valores", "\"TotalBaseCentavos\" BETWEEN 0 AND 9007199254740991 AND \"TotalRecebidoDatadoCentavos\" BETWEEN 0 AND 9007199254740991 AND \"TotalRecebidoSemDataCentavos\" BETWEEN 0 AND 9007199254740991 AND \"TotalAcrescimosCentavos\" BETWEEN 0 AND 9007199254740991");
+                        });
+                });
+
             modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.VendaLinha", b =>
                 {
                     b.Property<string>("Id")
@@ -448,6 +547,55 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.VinculoOrigemImportacaoV2Linha", b =>
+                {
+                    b.Property<string>("LoteId")
+                        .HasColumnType("TEXT")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("AbaOriginal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LinhaOriginal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TipoRegistro")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntidadeOrigemId")
+                        .HasColumnType("TEXT")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("Papel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AbaCanonica")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LinhaCanonica")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("LoteId", "AbaOriginal", "LinhaOriginal", "TipoRegistro", "EntidadeOrigemId", "Papel")
+                        .HasName("PK_VinculosOrigensImportacaoV2");
+
+                    b.HasIndex("LoteId", "AbaCanonica", "LinhaCanonica")
+                        .HasDatabaseName("IX_VinculosOrigensImportacaoV2_Canonica");
+
+                    b.ToTable("VinculosOrigensImportacaoV2", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VinculosOrigensImportacaoV2_Abas", "\"AbaOriginal\" IN ('ControlePorFora', 'PrejuizosParaLancamento2026', 'PrejuizosJaLancados', 'JaEncerrados') AND \"AbaCanonica\" IN ('ControlePorFora', 'PrejuizosParaLancamento2026', 'PrejuizosJaLancados', 'JaEncerrados')");
+
+                            t.HasCheckConstraint("CK_VinculosOrigensImportacaoV2_Coordenadas", "\"LinhaOriginal\" > 0 AND \"LinhaCanonica\" > 0");
+
+                            t.HasCheckConstraint("CK_VinculosOrigensImportacaoV2_Entidade", "length(\"EntidadeOrigemId\") > 0");
+
+                            t.HasCheckConstraint("CK_VinculosOrigensImportacaoV2_Papel", "\"Papel\" IN ('Canonica', 'Relacionada', 'Duplicata')");
+
+                            t.HasCheckConstraint("CK_VinculosOrigensImportacaoV2_Tipo", "\"TipoRegistro\" IN ('Venda', 'Parcela', 'Recebimento')");
+                        });
+                });
+
             modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.AlocacaoLinha", b =>
                 {
                     b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.ParcelaLinha", null)
@@ -483,6 +631,16 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_MapeamentosOrigem_Identificadores_IdInterno_TipoRegistro");
+                });
+
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.OrigemFisicaImportacaoV2Linha", b =>
+                {
+                    b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.LoteImportacaoLinha", null)
+                        .WithMany()
+                        .HasForeignKey("LoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_OrigensFisicasImportacaoV2_LotesImportacao");
                 });
 
             modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.OrigemImportacaoLinha", b =>
@@ -539,6 +697,16 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                         .HasConstraintName("FK_TotaisLoteImportacao_LotesImportacao_LoteId");
                 });
 
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.TotalLoteImportacaoV2Linha", b =>
+                {
+                    b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.LoteImportacaoLinha", null)
+                        .WithMany()
+                        .HasForeignKey("LoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_TotaisLoteImportacaoV2_LotesImportacao");
+                });
+
             modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.VendaLinha", b =>
                 {
                     b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.IdentificadorLinha", null)
@@ -547,6 +715,23 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_Vendas_Identificadores_Id");
+                });
+
+            modelBuilder.Entity("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.VinculoOrigemImportacaoV2Linha", b =>
+                {
+                    b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.OrigemFisicaImportacaoV2Linha", null)
+                        .WithMany()
+                        .HasForeignKey("LoteId", "AbaCanonica", "LinhaCanonica")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_VinculosOrigensImportacaoV2_OrigemCanonica");
+
+                    b.HasOne("VendasEmAberto.Infraestrutura.Persistencia.Sqlite.Entidades.OrigemFisicaImportacaoV2Linha", null)
+                        .WithMany()
+                        .HasForeignKey("LoteId", "AbaOriginal", "LinhaOriginal")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_VinculosOrigensImportacaoV2_Origem");
                 });
 #pragma warning restore 612, 618
         }

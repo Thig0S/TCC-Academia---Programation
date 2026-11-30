@@ -34,7 +34,11 @@ public sealed record LoteImportacaoConsultadoSqlite(
     DateOnly DataReferencia,
     string IdentificadorVersaoOrigem,
     long RevisaoConfirmada,
-    IReadOnlyList<TotalResumoLoteImportacaoSqlite> Totais);
+    IReadOnlyList<TotalResumoLoteImportacaoSqlite> Totais,
+    string? Finalidade = null,
+    string? EscopoSelecao = null,
+    string? HashFonteSha256 = null,
+    string? DigestManifestoSha256 = null);
 
 public sealed record ResultadoConsultaLoteImportacaoSqlite(
     CodigoResultadoConsultaLoteImportacaoSqlite Codigo,
