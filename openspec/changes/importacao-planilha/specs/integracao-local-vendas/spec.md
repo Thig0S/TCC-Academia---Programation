@@ -2,6 +2,32 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Proveniência obrigatória antes de encaminhar
+
+O proxy SHALL admitir operações apenas com Host único `127.0.0.1:<porta-da-interface>`
+e `Sec-Fetch-Site: same-origin`. `VendasLocal__PortaInterface` SHALL aceitar somente
+inteiro de 1024 a 65535 e usar 4200 como padrão. Origin presente SHALL corresponder
+exatamente a `http://127.0.0.1:<porta-da-interface>`, obrigatório nos comandos.
+Selecionar outra porta SHALL não admitir hosts/origens externos, wildcard nem alterar
+o destino/endereço da API. Headers duplicados/contraditórios, origem null/externa ou
+Fetch Metadata ausente SHALL ser recusados antes de encaminhar ou injetar credencial.
+Apenas GET, POST e PUT comerciais SHALL ser encaminhados.
+
+#### Scenario: Negar origem web indevida
+- **WHEN** houver Host indevido/duplicado, Origin externo/null/duplicado ou Sec-Fetch-Site ausente, cross-site, same-site ou none
+- **THEN** SHALL recusar com resposta genérica sem encaminhamento nem alteração de revisão
+- **AND** SHALL não aceitar autorização fornecida pelo chamador como bypass da proteção
+
+#### Scenario: Exigir origem em comandos e negar canais alternativos
+- **WHEN** comando não tiver Origin válido, ou houver OPTIONS/upgrade/tentativa de alvo arbitrário
+- **THEN** SHALL não encaminhar a operação à API nem fornecer credencial ou CORS permissivo
+- **AND** recusa SHALL não depender de executar o corpo comercial
+
+#### Scenario: Configurar porta alternativa sem relaxar loopback
+- **WHEN** o listener local e o gate forem configurados com uma porta de interface válida diferente de 4200
+- **THEN** Host e Origin SHALL ser validados exatamente para `127.0.0.1` e a porta configurada
+- **AND** origens externas e valores inválidos SHALL continuar recusados, e o alvo da API SHALL permanecer independente
+
 ### Requirement: Modo local explícito e isolado
 
 A aplicação SHALL oferecer modo local persistido por configuração separada do
