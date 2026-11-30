@@ -8,8 +8,8 @@ parser/preflight, domínio legado, relatório, schema/migration, leitura/reidrat
 gravação comercial, lease do host, backup verificável, restauração offline do backend e unidade
 backend de carga atômica, consulta durável, reconhecimento/replay e cenários transacionais de
 conflito/falha/cancelamento/confirmação incerta já têm implementação e verificação sintética.
-CLI dos sete comandos e testes de processo sintéticos estão implementados. Runbook operacional,
-integração ponta a ponta do produto e UI seguem pendentes.
+CLI dos sete comandos, runbook local offline e testes de processo sintéticos estão implementados.
+Integração ponta a ponta do produto e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback

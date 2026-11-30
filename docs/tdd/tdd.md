@@ -224,6 +224,10 @@ usam somente XLSX/SQLite sintéticos e conferem códigos 0–5, mensagens sem ca
 célula, destino ausente/relativo, alteração após prévia, revisão obsoleta, replay e consulta
 após commit cuja resposta se perdeu. Um harness separado em `tests/` injeta apenas essa perda
 de resposta sobre `CommitAsync` real; a CLI de produção não contém chave/flag de falha de teste.
+O runbook `docs/planilha-loja/README.md` separa criação de banco novo (configuração explícita e
+startup controlado do host), backup de recuperação anterior à migration e backup equivalente
+ao destino já preparado exigido pela carga. Cada etapa CLI documentada foi exercitada com
+arquivos temporários sintéticos; isso não homologa carga nem recuperação em base operacional.
 
 `validar/previa` leem XLSX e calculam candidato em memória sem criar/migrar/alterar banco.
 Prévia contém sete resumos de escopo, erros por coordenada/código, loteId, referência e digest
@@ -409,7 +413,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Concluída para serviços backend; testes SQLite sintéticos verificam migração, unidade atômica, replay, falhas e recuperação; integrações de produto continuam em IMP-04–06 |
-| IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Parcial: CLI de sete comandos e processos sintéticos concluídos na tarefa 5.4; runbook/comandos documentados e verificados seguem na 5.5 |
+| IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Concluída no backend: sete comandos, runbook de preparo/backup/carga/consulta/restauração e processos sintéticos; sem uso de base operacional |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
 
