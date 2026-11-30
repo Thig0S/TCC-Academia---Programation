@@ -14,6 +14,9 @@ internal sealed class RecebimentoConfiguracao : IEntityTypeConfiguration<Recebim
     private const int OrigemEntrada = (int)OrigemRecebimento.Entrada;
     private const int OrigemIndividual = (int)OrigemRecebimento.Individual;
     private const int OrigemHistoricoLote = (int)OrigemRecebimento.HistoricoLote;
+    private const int OrigemHistoricoImportado = (int)OrigemRecebimento.HistoricoImportado;
+    private const int ProvenienciaNativa = (int)ProvenienciaRecebimento.Nativo;
+    private const int ProvenienciaImportada = (int)ProvenienciaRecebimento.Importado;
 
     public void Configure(EntityTypeBuilder<RecebimentoLinha> builder)
     {
@@ -25,7 +28,21 @@ internal sealed class RecebimentoConfiguracao : IEntityTypeConfiguration<Recebim
                 $"\"Forma\" IN ({FormaDinheiro}, {FormaPix}, {FormaCartaoDebito}, {FormaCartaoCredito})");
             tabela.HasCheckConstraint(
                 "CK_Recebimentos_Origem",
-                $"\"Origem\" IN ({OrigemEntrada}, {OrigemIndividual}, {OrigemHistoricoLote})");
+                $"\"Origem\" IN ({OrigemEntrada}, {OrigemIndividual}, {OrigemHistoricoLote}, {OrigemHistoricoImportado})");
+            tabela.HasCheckConstraint(
+                "CK_Recebimentos_Proveniencia",
+                $"\"Proveniencia\" IN ({ProvenienciaNativa}, {ProvenienciaImportada})");
+            tabela.HasCheckConstraint(
+                "CK_Recebimentos_Data_Proveniencia",
+                $"\"Data\" IS NOT NULL OR (\"Proveniencia\" = {ProvenienciaImportada} AND " +
+                $"\"Origem\" IN ({OrigemEntrada}, {OrigemHistoricoImportado}))");
+            tabela.HasCheckConstraint(
+                "CK_Recebimentos_Forma_Proveniencia",
+                $"\"Forma\" IS NOT NULL OR (\"Proveniencia\" = {ProvenienciaImportada} AND " +
+                $"\"Origem\" IN ({OrigemEntrada}, {OrigemHistoricoImportado}))");
+            tabela.HasCheckConstraint(
+                "CK_Recebimentos_HistoricoImportado_Proveniencia",
+                $"\"Origem\" <> {OrigemHistoricoImportado} OR \"Proveniencia\" = {ProvenienciaImportada}");
             tabela.HasCheckConstraint(
                 "CK_Recebimentos_ValorCentavos",
                 "\"ValorCentavos\" BETWEEN 1 AND 9007199254740991");
@@ -57,6 +74,10 @@ internal sealed class RecebimentoConfiguracao : IEntityTypeConfiguration<Recebim
         builder.Property(recebimento => recebimento.Origem)
             .HasConversion<int>()
             .HasColumnType("INTEGER");
+        builder.Property(recebimento => recebimento.Proveniencia)
+            .HasConversion<int>()
+            .HasColumnType("INTEGER")
+            .HasDefaultValue(ProvenienciaRecebimento.Nativo);
         builder.Property(recebimento => recebimento.ValorCentavos).HasColumnType("INTEGER");
         builder.Property(recebimento => recebimento.AcrescimoCentavos).HasColumnType("INTEGER");
         builder.Property(recebimento => recebimento.Observacao).HasColumnType("TEXT");

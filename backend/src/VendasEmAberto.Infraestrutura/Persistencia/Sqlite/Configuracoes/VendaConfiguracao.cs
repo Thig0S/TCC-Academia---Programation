@@ -10,12 +10,23 @@ internal sealed class VendaConfiguracao : IEntityTypeConfiguration<VendaLinha>
     private const int StatusAtivo = (int)StatusAdministrativoVenda.Ativo;
     private const int StatusInativo = (int)StatusAdministrativoVenda.Inativo;
     private const int StatusPrejuizo = (int)StatusAdministrativoVenda.Prejuizo;
+    private const int ProvenienciaNativa = (int)ProvenienciaVenda.Nativa;
+    private const int ProvenienciaImportada = (int)ProvenienciaVenda.Importada;
 
     public void Configure(EntityTypeBuilder<VendaLinha> builder)
     {
         builder.ToTable("Vendas", tabela =>
         {
             tabela.HasCheckConstraint("CK_Vendas_Ordem", "\"Ordem\" >= 0");
+            tabela.HasCheckConstraint(
+                "CK_Vendas_Proveniencia",
+                $"\"Proveniencia\" IN ({ProvenienciaNativa}, {ProvenienciaImportada})");
+            tabela.HasCheckConstraint(
+                "CK_Vendas_ClienteCpf_Proveniencia",
+                $"\"ClienteCpf\" IS NOT NULL OR \"Proveniencia\" = {ProvenienciaImportada}");
+            tabela.HasCheckConstraint(
+                "CK_Vendas_ClienteTelefone_Proveniencia",
+                $"\"ClienteTelefone\" IS NOT NULL OR \"Proveniencia\" = {ProvenienciaImportada}");
             tabela.HasCheckConstraint(
                 "CK_Vendas_StatusAdministrativo",
                 $"\"StatusAdministrativo\" IN ({StatusAtivo}, {StatusInativo}, {StatusPrejuizo})");
@@ -37,9 +48,13 @@ internal sealed class VendaConfiguracao : IEntityTypeConfiguration<VendaLinha>
         builder.Property(venda => venda.StatusAdministrativo)
             .HasConversion<int>()
             .HasColumnType("INTEGER");
+        builder.Property(venda => venda.Proveniencia)
+            .HasConversion<int>()
+            .HasColumnType("INTEGER")
+            .HasDefaultValue(ProvenienciaVenda.Nativa);
         builder.Property(venda => venda.ClienteNome).HasColumnType("TEXT").IsRequired();
-        builder.Property(venda => venda.ClienteCpf).HasColumnType("TEXT").IsRequired();
-        builder.Property(venda => venda.ClienteTelefone).HasColumnType("TEXT").IsRequired();
+        builder.Property(venda => venda.ClienteCpf).HasColumnType("TEXT");
+        builder.Property(venda => venda.ClienteTelefone).HasColumnType("TEXT");
         builder.Property(venda => venda.ClienteDescricao).HasColumnType("TEXT");
         builder.Property(venda => venda.DataVenda).HasColumnType("TEXT");
         builder.Property(venda => venda.ValorTotalBaseCentavos).HasColumnType("INTEGER");

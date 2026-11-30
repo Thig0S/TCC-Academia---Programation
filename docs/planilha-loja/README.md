@@ -8,8 +8,9 @@ TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor e
 preflight, validador semântico, prévia/digest em memória e reconstrução legada — com
 parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
 implementados no domínio/contratos backend; relatório mensal backend já separa seção e
-total não mensais de recebimentos sem data. CLI de prévia, schema/migração SQLite, UI,
-carga e recuperação seguem pendentes. Contato e metadados
+total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
+e tabelas de lote/origem passou em fixtures sintéticas. CLI de carga/backup, reidratação/
+escrita SQLite, UI e recuperação seguem pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.
@@ -37,6 +38,18 @@ executada.
   conferência e carga real ficam para autorização própria.
 - O contrato exato do modelo padronizado está em
   [formato-importacao-v1.md](formato-importacao-v1.md); o gerador cria somente cabeçalhos.
+
+## Salvaguarda antes de uma versão com migration
+
+A API local aplica migrations no startup. Não iniciar a versão com a migration nova
+contra uma base operacional até haver backup compatível verificado. Antes de uma futura
+atualização, encerrar a API e todos os consumidores, criar backup para destino novo usando
+a ferramenta de backup da versão compatível, verificar integridade, FKs, schema e
+reabertura com revisão/IDs preservados, e só então iniciar a versão nova. A CLI de backup
+verificado ainda não foi implementada; portanto, essa atualização operacional permanece
+bloqueada nesta etapa. Cópia simples do arquivo principal com WAL ativo não é backup
+consistente. O downgrade EF é recusado para não substituir desconhecidos por sentinelas ou
+apagar proveniência/lotes; retorno exige restauração offline e explícita do backup verificado.
 
 ## Finalidade e proteção dos dados
 

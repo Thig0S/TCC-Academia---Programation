@@ -10,11 +10,13 @@ internal sealed class VendaLinha
 
     public StatusAdministrativoVenda StatusAdministrativo { get; set; }
 
+    public ProvenienciaVenda Proveniencia { get; set; }
+
     public string ClienteNome { get; set; } = string.Empty;
 
-    public string ClienteCpf { get; set; } = string.Empty;
+    public string? ClienteCpf { get; set; }
 
-    public string ClienteTelefone { get; set; } = string.Empty;
+    public string? ClienteTelefone { get; set; }
 
     public string? ClienteDescricao { get; set; }
 

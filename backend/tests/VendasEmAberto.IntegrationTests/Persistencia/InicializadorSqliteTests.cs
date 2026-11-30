@@ -41,10 +41,11 @@ public sealed class InicializadorSqliteTests
         Assert.AreEqual(0L, await ConsultarEscalarAsync(
             _caminhoBanco,
             "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
-        Assert.AreEqual(6L, await ConsultarEscalarAsync(
+        Assert.AreEqual(10L, await ConsultarEscalarAsync(
             _caminhoBanco,
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +
-            "('EstadoArmazenamento', 'Identificadores', 'Vendas', 'Parcelas', 'Recebimentos', 'Alocacoes');"));
+            "('EstadoArmazenamento', 'Identificadores', 'Vendas', 'Parcelas', 'Recebimentos', 'Alocacoes', " +
+            "'LotesImportacao', 'TotaisLoteImportacao', 'OrigensImportacao', 'MapeamentosOrigem');"));
     }
 
     [TestMethod]
