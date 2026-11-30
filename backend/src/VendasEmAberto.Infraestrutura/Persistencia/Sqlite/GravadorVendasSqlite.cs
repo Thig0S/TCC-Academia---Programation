@@ -114,6 +114,9 @@ internal sealed class GravadorVendasSqlite
                 }
 
                 await MoverOrdensParaFaixaTemporariaAsync(conexao, transacaoSqlite, atual.Conjunto, cancellationToken);
+                // O comando comercial só grava o snapshot de vendas. Lotes, totais,
+                // coordenadas de origem e mapeamentos são imutáveis neste fluxo e
+                // permanecem na mesma transação/banco, referindo os IDs estáveis.
                 await GravarIdentificadoresAsync(conexao, transacaoSqlite, conjunto, cancellationToken);
                 await GravarVendasAsync(conexao, transacaoSqlite, conjunto, cancellationToken);
                 await GravarParcelasAsync(conexao, transacaoSqlite, conjunto, cancellationToken);
@@ -228,6 +231,7 @@ internal sealed class GravadorVendasSqlite
 
             if (vendaCandidata.DataVenda != vendaAtual.DataVenda ||
                 vendaCandidata.ValorTotalBase.Centavos != vendaAtual.ValorTotalBase.Centavos ||
+                vendaCandidata.Proveniencia != vendaAtual.Proveniencia ||
                 !ContratoParcelasIgual(vendaAtual, vendaCandidata))
             {
                 return FalhaHistorico();
@@ -250,10 +254,33 @@ internal sealed class GravadorVendasSqlite
 
             if (vendaCandidata.Recebimentos
                 .Skip(vendaAtual.Recebimentos.Count)
-                .Any(recebimento => recebimento.Origem != OrigemRecebimento.Individual))
+                .Any(recebimento =>
+                    recebimento.Origem != OrigemRecebimento.Individual ||
+                    recebimento.Proveniencia != ProvenienciaRecebimento.Nativo ||
+                    recebimento.Data is null ||
+                    recebimento.Forma is null))
             {
                 return FalhaHistorico();
             }
+        }
+
+        var idsAtuais = atual.Vendas
+            .Select(venda => venda.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var vendasNovas = candidato.Vendas.Where(venda => !idsAtuais.Contains(venda.Id));
+        if (vendasNovas.Any(venda =>
+                venda.Proveniencia != ProvenienciaVenda.Nativa ||
+                venda.Recebimentos.Any(recebimento =>
+                    recebimento.Proveniencia != ProvenienciaRecebimento.Nativo ||
+                    recebimento.Origem is not (OrigemRecebimento.Entrada or
+                        OrigemRecebimento.Individual or OrigemRecebimento.HistoricoLote) ||
+                    recebimento.Data is null ||
+                    recebimento.Forma is null)))
+        {
+            // A criação de vendas importadas exige o fluxo de carga que confirma
+            // venda, proveniência, mapeamentos e lote na mesma transação; novas
+            // vendas nativas também não podem injetar histórico de importação.
+            return FalhaHistorico();
         }
 
         return null;
@@ -288,6 +315,7 @@ internal sealed class GravadorVendasSqlite
     {
         if (!string.Equals(atual.Id, candidato.Id, StringComparison.Ordinal) ||
             atual.Origem != candidato.Origem ||
+            atual.Proveniencia != candidato.Proveniencia ||
             atual.Alocacoes.Count != candidato.Alocacoes.Count)
         {
             return false;
@@ -394,14 +422,14 @@ internal sealed class GravadorVendasSqlite
             await ExecutarAsync(
                 conexao,
                 transacao,
-                "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 0) ON CONFLICT (Id) DO UPDATE SET Tipo = excluded.Tipo;",
+                "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 0) ON CONFLICT (Id) DO NOTHING;",
                 ("$id", venda.Id));
             foreach (var parcela in venda.Parcelas)
             {
                 await ExecutarAsync(
                     conexao,
                     transacao,
-                    "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 1) ON CONFLICT (Id) DO UPDATE SET Tipo = excluded.Tipo;",
+                    "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 1) ON CONFLICT (Id) DO NOTHING;",
                     ("$id", parcela.Id));
             }
 
@@ -410,7 +438,7 @@ internal sealed class GravadorVendasSqlite
                 await ExecutarAsync(
                     conexao,
                     transacao,
-                    "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 2) ON CONFLICT (Id) DO UPDATE SET Tipo = excluded.Tipo;",
+                    "INSERT INTO Identificadores (Id, Tipo) VALUES ($id, 2) ON CONFLICT (Id) DO NOTHING;",
                     ("$id", recebimento.Id));
             }
         }
@@ -431,10 +459,10 @@ internal sealed class GravadorVendasSqlite
                 transacao,
                 """
                 INSERT INTO Vendas
-                    (Id, Ordem, StatusAdministrativo, ClienteNome, ClienteCpf, ClienteTelefone,
+                    (Id, Ordem, StatusAdministrativo, Proveniencia, ClienteNome, ClienteCpf, ClienteTelefone,
                      ClienteDescricao, DataVenda, ValorTotalBaseCentavos)
                 VALUES
-                    ($id, $ordem, $status, $nome, $cpf, $telefone, $descricao, $data, $valorBase)
+                    ($id, $ordem, $status, $proveniencia, $nome, $cpf, $telefone, $descricao, $data, $valorBase)
                 ON CONFLICT (Id) DO UPDATE SET
                     Ordem = excluded.Ordem,
                     StatusAdministrativo = excluded.StatusAdministrativo,
@@ -448,6 +476,7 @@ internal sealed class GravadorVendasSqlite
                 ("$id", venda.Id),
                 ("$ordem", ordem),
                 ("$status", (int)venda.StatusAdministrativo),
+                ("$proveniencia", (int)venda.Proveniencia),
                 ("$nome", venda.Cliente.Nome),
                 ("$cpf", venda.Cliente.Cpf),
                 ("$telefone", venda.Cliente.Telefone),
@@ -506,9 +535,11 @@ internal sealed class GravadorVendasSqlite
                     transacao,
                     """
                     INSERT INTO Recebimentos
-                        (Id, VendaId, Ordem, Data, Forma, Origem, ValorCentavos, AcrescimoCentavos, Observacao)
+                        (Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia,
+                         ValorCentavos, AcrescimoCentavos, Observacao)
                     VALUES
-                        ($id, $vendaId, $ordem, $data, $forma, $origem, $valor, $acrescimo, $observacao)
+                        ($id, $vendaId, $ordem, $data, $forma, $origem, $proveniencia,
+                         $valor, $acrescimo, $observacao)
                     ON CONFLICT (Id) DO UPDATE SET
                         VendaId = excluded.VendaId,
                         Ordem = excluded.Ordem,
@@ -525,6 +556,7 @@ internal sealed class GravadorVendasSqlite
                     ("$data", recebimento.Data is { } data ? FormatarData(data) : DBNull.Value),
                     ("$forma", recebimento.Forma is { } forma ? (int)forma : DBNull.Value),
                     ("$origem", (int)recebimento.Origem),
+                    ("$proveniencia", (int)recebimento.Proveniencia),
                     ("$valor", recebimento.Valor.Centavos),
                     ("$acrescimo", recebimento.Acrescimo.Centavos),
                     ("$observacao", recebimento.Observacao));

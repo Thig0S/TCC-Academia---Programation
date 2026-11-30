@@ -15,8 +15,10 @@ Relatório de domínio, DTOs da Aplicação e contrato/mapeador HTTP também exp
 total não mensal de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
 e tabelas de lote/origem está implementada; leitor reidrata os dois caminhos e rejeita
 proveniência/nulabilidade/enum corrompidos, e a inspeção confere o schema aplicado antes
-de migrar. Escritor de lotes, CLI de prévia/carga/backup, UI coordenada e recuperação
-seguem pendentes. Carga real,
+de migrar. O gravador comercial agora persiste proveniência nos inserts, preserva
+mapeamentos/metadados do lote durante edição/status/baixa/correção e recusa reclassificação
+ou inclusão importada fora da transação de carga. Escritor de lotes, CLI de prévia/carga/
+backup, UI coordenada e recuperação seguem pendentes. Carga real,
 preparação de arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -262,6 +264,17 @@ proveniência é Importado e a origem é Entrada ou HistoricoImportado, e amplia
 de origem para o novo valor. Os CHECKs de enum, valores, ordens, IDs e relações seguem
 ativos; os valores existentes são preservados sem inferir legado. A migration não cria
 linhas de lote/mapeamento para registros nativos preexistentes.
+
+O gravador comercial trabalha sobre snapshot completo e mantém a transação imediata única.
+Proveniência de venda/recebimento existente e identidade/origem/alocações históricas são
+imutáveis; somente recebimento Individual nativo existente admite correção dos campos
+comerciais já autorizados. Novas baixas em venda importada são Individual/Nativo e exigem
+data/forma; nova venda fora do comando de carga deve ser Nativa, com recebimentos nativos
+completos. Inserts gravam explicitamente proveniência; conflitos de ID não reclassificam
+identificadores (`DO NOTHING`). Comandos comerciais não fazem upsert/delete em lotes,
+totais, origens ou mapeamentos: como IDs de domínio são estáveis, esses registros permanecem
+inalterados. Importação de novas vendas precisa de unidade de trabalho própria que grave
+snapshot, mapeamentos e lote juntos; não pode chamar o Save comercial e persistir lote depois.
 
 O downgrade dessa migration não é automático: converter nulls autorizados em sentinelas,
 descartar proveniência ou remover lotes seria perda semântica. Para retornar a uma versão

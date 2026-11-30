@@ -10,8 +10,9 @@ parcelamento/calendário, posições pagas e recebimentos sem data/forma comprov
 implementados no domínio/contratos backend; relatório mensal backend já separa seção e
 total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
 e tabelas de lote/origem passou em fixtures sintéticas; o leitor também reabre legado e
-pagamentos nativos completos em venda importada, recusando corrupções. CLI de carga/backup,
-escrita SQLite, UI e recuperação seguem pendentes. Contato e metadados
+pagamentos nativos completos em venda importada, recusando corrupções. Gravador comercial
+preserva proveniência e metadados do lote em comandos; CLI de carga/backup e gravação atômica
+de novos lotes, UI e recuperação seguem pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.

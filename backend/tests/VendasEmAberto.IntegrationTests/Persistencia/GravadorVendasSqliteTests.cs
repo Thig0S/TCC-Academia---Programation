@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Diagnostics;
+using System.Globalization;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Dominio.Recebimentos;
 using VendasEmAberto.Dominio.Valores;
@@ -367,6 +368,197 @@ public sealed class GravadorVendasSqliteTests
         Assert.AreEqual(2, vendaQuitada.Recebimentos.Count);
         Assert.AreEqual("receb-prejuizo-final", vendaQuitada.Recebimentos[1].Id);
         Assert.AreEqual("prejuizo-parcela-2", vendaQuitada.Recebimentos[1].Alocacoes.Single().ParcelaId);
+    }
+
+    [TestMethod]
+    public async Task Salvar_ComandosComerciaisEmBaseMistaPreservamProvenienciaIdsDeOrigemELote()
+    {
+        await PrepararFixtureImportadoAsync();
+        var metadadosAntes = await CapturarMetadadosImportacaoAsync();
+        var inicial = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        Assert.AreEqual(1L, inicial.Revisao);
+
+        var importada = inicial.Conjunto.Vendas.Single(venda => venda.Id == "venda-importada-gravador");
+        Assert.AreEqual(ProvenienciaVenda.Importada, importada.Proveniencia);
+        Assert.IsNotNull(importada.Cliente.Cpf);
+        Assert.IsNull(importada.Cliente.Telefone);
+        Assert.IsNull(importada.Recebimentos.Single().Data);
+        Assert.IsNull(importada.Recebimentos.Single().Forma);
+
+        var editada = ExigirVenda(importada.EditarCliente(
+            "Cliente legado editado",
+            cpf: null,
+            telefone: null,
+            "descrição atualizada"));
+        var emPrejuizo = ExigirVenda(editada.AlterarStatusAdministrativo(StatusAdministrativoVenda.Prejuizo));
+        var candidatoEdicao = inicial.Conjunto.Vendas
+            .Select(venda => venda.Id == importada.Id ? emPrejuizo : venda)
+            .ToArray();
+
+        Assert.AreEqual(2L, ExigirRevisaoSalva(await _armazenamento.SalvarAsync(
+            _caminhoFixture,
+            candidatoEdicao,
+            inicial.Revisao,
+            Referencia)));
+        var aposEdicao = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        var importadaAposEdicao = aposEdicao.Conjunto.Vendas.Single(venda => venda.Id == importada.Id);
+        Assert.AreEqual(ProvenienciaVenda.Importada, importadaAposEdicao.Proveniencia);
+        Assert.AreEqual(StatusAdministrativoVenda.Prejuizo, importadaAposEdicao.StatusAdministrativo);
+        Assert.AreEqual("52998224725", importadaAposEdicao.Cliente.Cpf);
+        Assert.IsNull(importadaAposEdicao.Cliente.Telefone);
+        Assert.AreEqual("Cliente legado editado", importadaAposEdicao.Cliente.Nome);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, importadaAposEdicao.Recebimentos[0].Proveniencia);
+        Assert.IsNull(importadaAposEdicao.Recebimentos[0].Data);
+        Assert.IsNull(importadaAposEdicao.Recebimentos[0].Forma);
+        CollectionAssert.AreEqual(metadadosAntes["Lotes"], await CapturarTabelaAsync(
+            "SELECT LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada " +
+            "FROM LotesImportacao ORDER BY LoteId;"));
+        await AssertMetadadosImportacaoIguaisAsync(metadadosAntes);
+
+        var reativada = ExigirVenda(importadaAposEdicao.AlterarStatusAdministrativo(StatusAdministrativoVenda.Ativo));
+        var comBaixa = ExigirVenda(reativada.RegistrarPagamento(
+            "recebimento-individual-importado-novo",
+            "parcela-importada-gravador-2",
+            CriarDinheiro(10_000),
+            new DateOnly(2027, 3, 20),
+            FormaPagamento.Pix,
+            Referencia));
+        var candidatoBaixa = aposEdicao.Conjunto.Vendas
+            .Select(venda => venda.Id == importada.Id ? comBaixa : venda)
+            .ToArray();
+
+        Assert.AreEqual(3L, ExigirRevisaoSalva(await _armazenamento.SalvarAsync(
+            _caminhoFixture,
+            candidatoBaixa,
+            aposEdicao.Revisao,
+            Referencia)));
+        var aposBaixa = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        var importadaAposBaixa = aposBaixa.Conjunto.Vendas.Single(venda => venda.Id == importada.Id);
+        Assert.AreEqual(ProvenienciaVenda.Importada, importadaAposBaixa.Proveniencia);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, importadaAposBaixa.Recebimentos[0].Proveniencia);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, importadaAposBaixa.Recebimentos[1].Proveniencia);
+        Assert.AreEqual(OrigemRecebimento.Individual, importadaAposBaixa.Recebimentos[1].Origem);
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(
+            "SELECT Proveniencia FROM Recebimentos WHERE Id = 'recebimento-individual-importado-novo';")));
+        await AssertMetadadosImportacaoIguaisAsync(metadadosAntes);
+
+        var corrigida = ExigirVenda(importadaAposBaixa.CorrigirPagamento(
+            "recebimento-individual-importado-novo",
+            CriarDinheiro(10_500),
+            new DateOnly(2027, 4, 10),
+            FormaPagamento.CartaoCredito,
+            Referencia,
+            aposBaixa.Conjunto.Vendas,
+            "corrigido"));
+        var candidatoCorrecao = aposBaixa.Conjunto.Vendas
+            .Select(venda => venda.Id == importada.Id ? corrigida : venda)
+            .ToArray();
+
+        Assert.AreEqual(4L, ExigirRevisaoSalva(await _armazenamento.SalvarAsync(
+            _caminhoFixture,
+            candidatoCorrecao,
+            aposBaixa.Revisao,
+            Referencia)));
+        var aposCorrecao = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        var importadaAposCorrecao = aposCorrecao.Conjunto.Vendas.Single(venda => venda.Id == importada.Id);
+        Assert.AreEqual(ProvenienciaVenda.Importada, importadaAposCorrecao.Proveniencia);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, importadaAposCorrecao.Recebimentos[0].Proveniencia);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, importadaAposCorrecao.Recebimentos[1].Proveniencia);
+        Assert.AreEqual(10_500L, importadaAposCorrecao.Recebimentos[1].Valor.Centavos);
+        Assert.AreEqual(500L, importadaAposCorrecao.Recebimentos[1].Acrescimo.Centavos);
+        Assert.AreEqual("corrigido", importadaAposCorrecao.Recebimentos[1].Observacao);
+        await AssertMetadadosImportacaoIguaisAsync(metadadosAntes);
+    }
+
+    [TestMethod]
+    public async Task Salvar_RecusaCriarVendaImportadaForaDoFluxoAtomicoDeCarga()
+    {
+        await PrepararFixtureComHistoricoAsync();
+        var inicial = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        var cliente = Assert.IsInstanceOfType<ResultadoDominio<DadosClienteVenda>.Sucesso>(
+            DadosClienteVenda.CriarImportado("Venda importada avulsa", null, null, null)).Valor;
+        var importada = ExigirVenda(Venda.ReconstruirLegado(
+            new DadosReconstrucaoVenda(
+                "venda-importada-fora-do-lote",
+                StatusAdministrativoVenda.Ativo,
+                cliente,
+                new DateOnly(2027, 1, 15),
+                CriarDinheiro(10_000),
+                [
+                    new DadosReconstrucaoParcela("parcela-importada-avulsa-1", 1, CriarDinheiro(5_000), new DateOnly(2027, 1, 15)),
+                    new DadosReconstrucaoParcela("parcela-importada-avulsa-2", 2, CriarDinheiro(5_000), new DateOnly(2027, 2, 15))
+                ],
+                []),
+            Referencia));
+
+        var resultado = await _armazenamento.SalvarAsync(
+            _caminhoFixture,
+            inicial.Conjunto.Vendas.Append(importada),
+            inicial.Revisao,
+            Referencia);
+
+        ExigirErro(resultado, CodigosErroArmazenamento.AlteracaoHistoricoNaoPermitida);
+        var aposRecusa = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        Assert.AreEqual(inicial.Revisao, aposRecusa.Revisao);
+        AssertConjuntosIguais(inicial.Conjunto, aposRecusa.Conjunto);
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(
+            "SELECT COUNT(*) FROM LotesImportacao;")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(
+            "SELECT COUNT(*) FROM Vendas WHERE Id = 'venda-importada-fora-do-lote';")));
+    }
+
+    [TestMethod]
+    public async Task Salvar_RecusaReclassificarVendaImportadaComoNativa()
+    {
+        await PrepararFixtureImportadoAsync();
+        var metadadosAntes = await CapturarMetadadosImportacaoAsync();
+        var inicial = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        var importada = inicial.Conjunto.Vendas.Single(venda => venda.Id == "venda-importada-gravador");
+        var clienteNativo = Assert.IsInstanceOfType<ResultadoDominio<DadosClienteVenda>.Sucesso>(
+            DadosClienteVenda.Criar(
+                importada.Cliente.Nome,
+                importada.Cliente.Cpf,
+                "1198765432",
+                importada.Cliente.Descricao)).Valor;
+        var recebimentoEntrada = importada.Recebimentos.Single();
+        var vendaReclassificada = ExigirVenda(Venda.Reconstruir(
+            new DadosReconstrucaoVenda(
+                importada.Id,
+                importada.StatusAdministrativo,
+                clienteNativo,
+                importada.DataVenda,
+                importada.ValorTotalBase,
+                importada.Parcelas.Select(parcela => new DadosReconstrucaoParcela(
+                    parcela.Id,
+                    parcela.Numero,
+                    parcela.ValorBase,
+                    parcela.Vencimento)).ToArray(),
+                [new DadosReconstrucaoRecebimento(
+                    recebimentoEntrada.Id,
+                    importada.DataVenda,
+                    FormaPagamento.Dinheiro,
+                    recebimentoEntrada.Valor,
+                    OrigemRecebimento.Entrada,
+                    recebimentoEntrada.Acrescimo,
+                    recebimentoEntrada.Observacao,
+                    recebimentoEntrada.Alocacoes.Select(alocacao => new DadosReconstrucaoAlocacao(
+                        alocacao.ParcelaId,
+                        alocacao.Valor)).ToArray())]),
+            Referencia));
+
+        var resultado = await _armazenamento.SalvarAsync(
+            _caminhoFixture,
+            inicial.Conjunto.Vendas
+                .Select(venda => venda.Id == importada.Id ? vendaReclassificada : venda)
+                .ToArray(),
+            inicial.Revisao,
+            Referencia);
+
+        ExigirErro(resultado, CodigosErroArmazenamento.AlteracaoHistoricoNaoPermitida);
+        var aposRecusa = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoFixture, Referencia));
+        Assert.AreEqual(inicial.Revisao, aposRecusa.Revisao);
+        AssertConjuntosIguais(inicial.Conjunto, aposRecusa.Conjunto);
+        await AssertMetadadosImportacaoIguaisAsync(metadadosAntes);
     }
 
     [TestMethod]
@@ -737,6 +929,148 @@ public sealed class GravadorVendasSqliteTests
             """);
     }
 
+    private async Task PrepararFixtureImportadoAsync()
+    {
+        await PrepararFixtureComHistoricoAsync();
+        await ExecutarSqlAsync("""
+            UPDATE EstadoArmazenamento SET Revisao = 1 WHERE Id = 1;
+
+            INSERT INTO Identificadores (Id, Tipo) VALUES
+                ('venda-importada-gravador', 0),
+                ('parcela-importada-gravador-1', 1),
+                ('parcela-importada-gravador-2', 1),
+                ('parcela-importada-gravador-3', 1),
+                ('recebimento-importado-gravador-entrada', 2);
+
+            INSERT INTO Vendas
+                (Id, Ordem, StatusAdministrativo, Proveniencia, ClienteNome, ClienteCpf, ClienteTelefone,
+                 ClienteDescricao, DataVenda, ValorTotalBaseCentavos)
+            VALUES
+                ('venda-importada-gravador', 4, 0, 1, 'Cliente legado', '52998224725', NULL,
+                 'Contrato importado sintético', '2027-01-15', 30000);
+
+            INSERT INTO Parcelas (Id, VendaId, Numero, ValorBaseCentavos, Vencimento) VALUES
+                ('parcela-importada-gravador-1', 'venda-importada-gravador', 1, 10000, '2027-01-15'),
+                ('parcela-importada-gravador-2', 'venda-importada-gravador', 2, 10000, '2027-02-15'),
+                ('parcela-importada-gravador-3', 'venda-importada-gravador', 3, 10000, '2027-03-15');
+
+            INSERT INTO Recebimentos
+                (Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia,
+                 ValorCentavos, AcrescimoCentavos, Observacao)
+            VALUES
+                ('recebimento-importado-gravador-entrada', 'venda-importada-gravador', 0,
+                 NULL, NULL, 0, 1, 10000, 0, '');
+
+            INSERT INTO Alocacoes (RecebimentoId, Ordem, VendaId, ParcelaId, ValorCentavos)
+            VALUES ('recebimento-importado-gravador-entrada', 0, 'venda-importada-gravador',
+                    'parcela-importada-gravador-1', 10000);
+
+            INSERT INTO LotesImportacao
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada)
+            VALUES
+                ('lote-gravador-sintetico', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+                 1, '2027-04-30', 'planilha-sintetica-v1', 1);
+
+            INSERT INTO TotaisLoteImportacao
+                (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                 QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                 TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES
+                ('lote-gravador-sintetico', 'Global', 'GLOBAL', NULL, 1, 3, 1, 30000, 0, 10000, 0),
+                ('lote-gravador-sintetico', 'Aba', 'ControlePorFora', 5, 1, 3, 1, 30000, 0, 10000, 0),
+                ('lote-gravador-sintetico', 'Aba', 'PrejuizosParaLancamento2026', 1, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-gravador-sintetico', 'Aba', 'PrejuizosJaLancados', 1, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-gravador-sintetico', 'Aba', 'JaEncerrados', 1, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-gravador-sintetico', 'Status', 'Ativo', NULL, 1, 3, 1, 30000, 0, 10000, 0),
+                ('lote-gravador-sintetico', 'Status', 'Prejuizo', NULL, 0, 0, 0, 0, 0, 0, 0);
+
+            INSERT INTO OrigensImportacao
+                (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, VendaOrigemId, ParcelaOrigemId,
+                 RecebimentoOrigemId, Decisao, AbaCanonica, LinhaCanonica, JustificativaCodigo)
+            VALUES
+                ('lote-gravador-sintetico', 'ControlePorFora', 2, 'Venda',
+                 'venda-origem-gravador', NULL, NULL, 'Incluir', 'ControlePorFora', 2, NULL),
+                ('lote-gravador-sintetico', 'ControlePorFora', 3, 'Parcela',
+                 'venda-origem-gravador', 'parcela-origem-gravador-1', NULL,
+                 'Incluir', 'ControlePorFora', 3, NULL),
+                ('lote-gravador-sintetico', 'ControlePorFora', 4, 'Parcela',
+                 'venda-origem-gravador', 'parcela-origem-gravador-2', NULL,
+                 'Incluir', 'ControlePorFora', 4, NULL),
+                ('lote-gravador-sintetico', 'ControlePorFora', 5, 'Parcela',
+                 'venda-origem-gravador', 'parcela-origem-gravador-3', NULL,
+                 'Incluir', 'ControlePorFora', 5, NULL),
+                ('lote-gravador-sintetico', 'ControlePorFora', 6, 'Recebimento',
+                 'venda-origem-gravador', 'parcela-origem-gravador-1', 'recebimento-origem-gravador-entrada',
+                 'Incluir', 'ControlePorFora', 6, NULL);
+
+            INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno) VALUES
+                ('lote-gravador-sintetico', 'venda-origem-gravador', 0, 'venda-importada-gravador'),
+                ('lote-gravador-sintetico', 'parcela-origem-gravador-1', 1, 'parcela-importada-gravador-1'),
+                ('lote-gravador-sintetico', 'parcela-origem-gravador-2', 1, 'parcela-importada-gravador-2'),
+                ('lote-gravador-sintetico', 'parcela-origem-gravador-3', 1, 'parcela-importada-gravador-3'),
+                ('lote-gravador-sintetico', 'recebimento-origem-gravador-entrada', 2,
+                 'recebimento-importado-gravador-entrada');
+            """);
+    }
+
+    private async Task<Dictionary<string, string[]>> CapturarMetadadosImportacaoAsync() =>
+        new(StringComparer.Ordinal)
+        {
+            ["Lotes"] = await CapturarTabelaAsync(
+                "SELECT LoteId, DigestSha256, VersaoFormato, DataReferencia, " +
+                "IdentificadorVersaoOrigem, RevisaoConfirmada FROM LotesImportacao ORDER BY LoteId;"),
+            ["Totais"] = await CapturarTabelaAsync(
+                "SELECT LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas, " +
+                "QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos, " +
+                "TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos " +
+                "FROM TotaisLoteImportacao ORDER BY LoteId, Escopo, CodigoEscopo;"),
+            ["Origens"] = await CapturarTabelaAsync(
+                "SELECT LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, VendaOrigemId, ParcelaOrigemId, " +
+                "RecebimentoOrigemId, Decisao, AbaCanonica, LinhaCanonica, JustificativaCodigo " +
+                "FROM OrigensImportacao ORDER BY LoteId, AbaOriginal, LinhaOriginal;"),
+            ["Mapeamentos"] = await CapturarTabelaAsync(
+                "SELECT LoteId, IdOrigem, TipoRegistro, IdInterno " +
+                "FROM MapeamentosOrigem ORDER BY LoteId, IdOrigem;")
+        };
+
+    private async Task AssertMetadadosImportacaoIguaisAsync(IReadOnlyDictionary<string, string[]> esperados)
+    {
+        var atuais = await CapturarMetadadosImportacaoAsync();
+        foreach (var (tabela, linhas) in esperados)
+        {
+            CollectionAssert.AreEqual(linhas, atuais[tabela], $"A gravação comercial alterou {tabela}.");
+        }
+    }
+
+    private async Task<string[]> CapturarTabelaAsync(string sql)
+    {
+        await using var conexao = CriarConexaoSqlite(_caminhoFixture);
+        await conexao.OpenAsync();
+        await using var comando = conexao.CreateCommand();
+        comando.CommandText = sql;
+        await using var leitor = await comando.ExecuteReaderAsync();
+        var linhas = new List<string>();
+        while (await leitor.ReadAsync())
+        {
+            var valores = Enumerable.Range(0, leitor.FieldCount)
+                .Select(indice => leitor.IsDBNull(indice)
+                    ? "<null>"
+                    : $"{leitor.GetDataTypeName(indice)}:{Convert.ToString(leitor.GetValue(indice), CultureInfo.InvariantCulture)}");
+            linhas.Add(string.Join("\u001f", valores));
+        }
+
+        return linhas.ToArray();
+    }
+
+    private async Task<object?> ConsultarEscalarAsync(string sql)
+    {
+        await using var conexao = CriarConexaoSqlite(_caminhoFixture);
+        await conexao.OpenAsync();
+        await using var comando = conexao.CreateCommand();
+        comando.CommandText = sql;
+        return await comando.ExecuteScalarAsync();
+    }
+
     private async Task ExecutarSqlAsync(string sql)
     {
         await using var conexao = CriarConexaoSqlite(_caminhoFixture);
@@ -941,6 +1275,7 @@ public sealed class GravadorVendasSqliteTests
     {
         Assert.AreEqual(esperada.Id, atual.Id);
         Assert.AreEqual(esperada.StatusAdministrativo, atual.StatusAdministrativo);
+        Assert.AreEqual(esperada.Proveniencia, atual.Proveniencia);
         Assert.AreEqual(esperada.Cliente.Nome, atual.Cliente.Nome);
         Assert.AreEqual(esperada.Cliente.Cpf, atual.Cliente.Cpf);
         Assert.AreEqual(esperada.Cliente.Telefone, atual.Cliente.Telefone);
@@ -969,6 +1304,7 @@ public sealed class GravadorVendasSqliteTests
             Assert.AreEqual(recebimentoEsperado.Forma, recebimentoAtual.Forma);
             Assert.AreEqual(recebimentoEsperado.Valor.Centavos, recebimentoAtual.Valor.Centavos);
             Assert.AreEqual(recebimentoEsperado.Origem, recebimentoAtual.Origem);
+            Assert.AreEqual(recebimentoEsperado.Proveniencia, recebimentoAtual.Proveniencia);
             Assert.AreEqual(recebimentoEsperado.Acrescimo.Centavos, recebimentoAtual.Acrescimo.Centavos);
             Assert.AreEqual(recebimentoEsperado.Observacao, recebimentoAtual.Observacao);
             Assert.AreEqual(recebimentoEsperado.Alocacoes.Count, recebimentoAtual.Alocacoes.Count);
