@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -334,6 +335,49 @@ public sealed class LeitorHistoricoImportadoVendasSqliteTests
         Assert.IsFalse(jsonCompleto.Contains("lote-sintetico", StringComparison.Ordinal));
         Assert.IsFalse(jsonCompleto.Contains("origem-sintetica-v1", StringComparison.Ordinal));
         Assert.IsFalse(jsonCompleto.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+
+        using (var correcao = new HttpRequestMessage(HttpMethod.Put, "/api/v1/recebimentos")
+        {
+            Content = new StringContent("""
+                {
+                  "vendaId":"venda-importada",
+                  "recebimentoId":"recebimento-importado-sem-data",
+                  "valorRecebidoCentavos":14000,
+                  "data":"2027-04-10",
+                  "forma":"Pix",
+                  "referencia":"2027-04-30",
+                  "revisaoEsperada":"9007199254740993"
+                }
+                """, Encoding.UTF8, "application/json")
+        })
+        {
+            correcao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", segredo);
+            using var resposta = await fixture.Cliente.SendAsync(correcao);
+            Assert.AreEqual(HttpStatusCode.UnprocessableEntity, resposta.StatusCode);
+            Assert.AreEqual("no-store", resposta.Headers.CacheControl?.ToString());
+            using var problema = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync());
+            Assert.AreEqual(
+                "recebimento-historico-nao-editavel",
+                problema.RootElement.GetProperty("codigo").GetString());
+            Assert.AreEqual("recebimentoId", problema.RootElement.GetProperty("campo").GetString());
+        }
+
+        using (var detalheAposRecusa = await EnviarApiAsync(
+            fixture.Cliente,
+            segredo,
+            $"/api/v1/vendas/detalhe?vendaId={Uri.EscapeDataString("venda-importada")}&referencia={Referencia:yyyy-MM-dd}"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, detalheAposRecusa.StatusCode);
+            using var documentoAposRecusa = JsonDocument.Parse(await detalheAposRecusa.Content.ReadAsStringAsync());
+            var detalheAposRecusaJson = documentoAposRecusa.RootElement;
+            Assert.AreEqual(
+                revisaoAcimaDaPrecisaoJavaScript.ToString(),
+                detalheAposRecusaJson.GetProperty("resumo").GetProperty("revisao").GetString());
+            var recebimentoImutavel = detalheAposRecusaJson.GetProperty("recebimentos")[1];
+            Assert.AreEqual("recebimento-importado-sem-data", recebimentoImutavel.GetProperty("id").GetString());
+            Assert.AreEqual(13_000L, recebimentoImutavel.GetProperty("valorCentavos").GetInt64());
+            Assert.AreEqual(JsonValueKind.Null, recebimentoImutavel.GetProperty("data").ValueKind);
+        }
     }
 
     [TestMethod]
