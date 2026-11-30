@@ -51,6 +51,8 @@ public sealed class VendaCorrecaoPagamentoTests
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, corrigidaNovamente.StatusAdministrativo);
         Assert.AreEqual("recebimento-1", recebimentoCorrigido.Id);
         Assert.AreEqual(OrigemRecebimento.Individual, recebimentoCorrigido.Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, recebimentoCorrigido.Proveniencia);
+        Assert.AreEqual(ProvenienciaVenda.Nativa, corrigidaNovamente.Proveniencia);
         Assert.AreEqual("venda-correcao-parcela-1", recebimentoCorrigido.Alocacoes.Single().ParcelaId);
         Assert.AreEqual(10_500, recebimentoCorrigido.Valor.Centavos);
         Assert.AreEqual(10_500, recebimentoCorrigido.Alocacoes.Single().Valor.Centavos);

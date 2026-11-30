@@ -24,6 +24,8 @@ public sealed class VendaPagamentoTests
         Assert.AreEqual(1, vendaAtualizada.Recebimentos.Count);
         Assert.AreEqual("recebimento-novo", vendaAtualizada.Recebimentos[0].Id);
         Assert.AreEqual(OrigemRecebimento.Individual, vendaAtualizada.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, vendaAtualizada.Recebimentos[0].Proveniencia);
+        Assert.AreEqual(ProvenienciaVenda.Nativa, vendaAtualizada.Proveniencia);
         Assert.AreEqual(forma, vendaAtualizada.Recebimentos[0].Forma);
         Assert.AreEqual(10_000, vendaAtualizada.Recebimentos[0].Valor.Centavos);
         Assert.AreEqual(0, vendaAtualizada.Recebimentos[0].Acrescimo.Centavos);

@@ -22,6 +22,7 @@ public sealed class VendaStatusAdministrativoTests
         var reaberta = ObterSucesso(prejuizo.AlterarStatusAdministrativo(StatusAdministrativoVenda.Ativo));
 
         Assert.AreEqual(StatusAdministrativoVenda.Inativo, inativa.StatusAdministrativo);
+        Assert.AreEqual(ProvenienciaVenda.Nativa, inativa.Proveniencia);
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, reativada.StatusAdministrativo);
         Assert.AreEqual(StatusAdministrativoVenda.Prejuizo, prejuizo.StatusAdministrativo);
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, reaberta.StatusAdministrativo);
@@ -32,6 +33,7 @@ public sealed class VendaStatusAdministrativoTests
         Assert.AreEqual(2, reaberta.Recebimentos.Count);
         Assert.AreEqual(OrigemRecebimento.Entrada, reaberta.Recebimentos[0].Origem);
         Assert.AreEqual(OrigemRecebimento.Individual, reaberta.Recebimentos[1].Origem);
+        Assert.IsTrue(reaberta.Recebimentos.All(recebimento => recebimento.Proveniencia == ProvenienciaRecebimento.Nativo));
         Assert.AreEqual(0, outraVenda.Recebimentos.Count);
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, outraVenda.StatusAdministrativo);
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, original.StatusAdministrativo);

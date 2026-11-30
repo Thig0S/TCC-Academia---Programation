@@ -10,7 +10,9 @@ public sealed partial class Venda
         string? telefone,
         string? descricao)
     {
-        var clienteResult = DadosClienteVenda.Criar(nome, cpf, telefone, descricao);
+        var clienteResult = Proveniencia == ProvenienciaVenda.Importada
+            ? Cliente.EditarImportado(nome, cpf, telefone, descricao)
+            : DadosClienteVenda.Criar(nome, cpf, telefone, descricao);
         if (clienteResult is not ResultadoDominio<DadosClienteVenda>.Sucesso clienteValido)
         {
             return ResultadoDominio<Venda>.CriarFalha(
@@ -20,6 +22,7 @@ public sealed partial class Venda
         return ResultadoDominio<Venda>.CriarSucesso(new Venda(
             Id,
             StatusAdministrativo,
+            Proveniencia,
             clienteValido.Valor,
             DataVenda,
             ValorTotalBase,

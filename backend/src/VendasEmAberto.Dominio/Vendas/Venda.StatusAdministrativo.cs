@@ -42,6 +42,7 @@ public sealed partial class Venda
         return ResultadoDominio<Venda>.CriarSucesso(new Venda(
             Id,
             novoStatus,
+            Proveniencia,
             Cliente,
             DataVenda,
             ValorTotalBase,

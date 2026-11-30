@@ -128,6 +128,7 @@ public sealed partial class Venda
             forma,
             valorRecebido,
             OrigemRecebimento.Individual,
+            ProvenienciaRecebimento.Nativo,
             acrescimoValido.Valor,
             observacaoNormalizada,
             [new AlocacaoPagamento(parcela.Id, valorRecebido)]);
@@ -135,6 +136,7 @@ public sealed partial class Venda
         return ResultadoDominio<Venda>.CriarSucesso(new Venda(
             Id,
             StatusAdministrativo,
+            Proveniencia,
             Cliente,
             DataVenda,
             ValorTotalBase,
