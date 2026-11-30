@@ -25,6 +25,14 @@ public sealed partial class Venda
                 "cliente");
         }
 
+        if (dados.Cliente.Cpf is null || dados.Cliente.Telefone is null)
+        {
+            return FalhaReconstrucao(
+                "historico-invalido",
+                "A reconstrução nativa exige CPF e telefone; use a reconstrução legada para ausências explícitas.",
+                dados.Cliente.Cpf is null ? "cliente.cpf" : "cliente.telefone");
+        }
+
         if (dados.StatusAdministrativo is not (StatusAdministrativoVenda.Ativo or
             StatusAdministrativoVenda.Inativo or StatusAdministrativoVenda.Prejuizo))
         {
@@ -280,6 +288,7 @@ public sealed partial class Venda
                 recebimento.Forma,
                 recebimento.Valor,
                 recebimento.Origem,
+                ProvenienciaRecebimento.Nativo,
                 recebimento.Acrescimo,
                 observacao,
                 alocacoes);
@@ -309,6 +318,7 @@ public sealed partial class Venda
         return ResultadoDominio<Venda>.CriarSucesso(new Venda(
             dados.Id,
             dados.StatusAdministrativo,
+            ProvenienciaVenda.Nativa,
             dados.Cliente,
             dados.DataVenda,
             dados.ValorTotalBase,

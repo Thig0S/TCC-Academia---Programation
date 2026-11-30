@@ -14,6 +14,7 @@ public sealed class VendaCadastroTests
 
         Assert.AreEqual("venda-1", venda.Id);
         Assert.AreEqual(StatusAdministrativoVenda.Ativo, venda.StatusAdministrativo);
+        Assert.AreEqual(ProvenienciaVenda.Nativa, venda.Proveniencia);
         Assert.AreEqual(1, venda.ValorTotalBase.Centavos);
         Assert.AreEqual(1, venda.Parcelas.Count);
         Assert.AreEqual(1, venda.Parcelas[0].ValorBase.Centavos);
@@ -62,6 +63,22 @@ public sealed class VendaCadastroTests
 
         Assert.AreEqual("data-invalida", falha.Erro.Codigo);
         Assert.AreEqual("dataVenda", falha.Erro.Campo);
+    }
+
+    [TestMethod]
+    public void Cadastrar_RejeitaAusenciaDeContatoMesmoSeClienteFoiCriadoParaImportacao()
+    {
+        var semCpf = ObterSucesso(DadosClienteVenda.CriarImportado("Cliente", null, "11987654321", null));
+        var semTelefone = ObterSucesso(DadosClienteVenda.CriarImportado("Cliente", "12345678909", null, null));
+        var valor = ObterSucesso(Dinheiro.Criar(10_000));
+
+        var cpfAusente = ObterFalha(Venda.Cadastrar(
+            "venda-sem-cpf", semCpf, new DateOnly(2027, 1, 15), valor, 1, ["parcela-1"], new DateOnly(2027, 1, 15)));
+        var telefoneAusente = ObterFalha(Venda.Cadastrar(
+            "venda-sem-telefone", semTelefone, new DateOnly(2027, 1, 15), valor, 1, ["parcela-2"], new DateOnly(2027, 1, 15)));
+
+        Assert.AreEqual("cpf", cpfAusente.Erro.Campo);
+        Assert.AreEqual("telefone", telefoneAusente.Erro.Campo);
     }
 
     [TestMethod]
@@ -119,6 +136,7 @@ public sealed class VendaCadastroTests
         var recebimento = venda.Recebimentos.Single();
         Assert.AreEqual("recebimento-entrada", recebimento.Id);
         Assert.AreEqual(OrigemRecebimento.Entrada, recebimento.Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, recebimento.Proveniencia);
         Assert.AreEqual(50_000, recebimento.Valor.Centavos);
         Assert.AreEqual(1, recebimento.Alocacoes.Count);
         Assert.AreEqual(venda.Parcelas[0].Id, recebimento.Alocacoes[0].ParcelaId);

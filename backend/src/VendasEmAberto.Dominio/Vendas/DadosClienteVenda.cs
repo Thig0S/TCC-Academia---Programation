@@ -7,13 +7,13 @@ public sealed class DadosClienteVenda
 {
     public string Nome { get; }
 
-    public string Cpf { get; }
+    public string? Cpf { get; }
 
-    public string Telefone { get; }
+    public string? Telefone { get; }
 
     public string? Descricao { get; }
 
-    private DadosClienteVenda(string nome, string cpf, string telefone, string? descricao)
+    private DadosClienteVenda(string nome, string? cpf, string? telefone, string? descricao)
     {
         Nome = nome;
         Cpf = cpf;
@@ -25,7 +25,29 @@ public sealed class DadosClienteVenda
         string? nome,
         string? cpf,
         string? telefone,
-        string? descricao)
+        string? descricao) =>
+        CriarInterno(nome, cpf, telefone, descricao, permitirAusencias: false);
+
+    public static ResultadoDominio<DadosClienteVenda> CriarImportado(
+        string? nome,
+        string? cpf,
+        string? telefone,
+        string? descricao) =>
+        CriarInterno(nome, cpf, telefone, descricao, permitirAusencias: true);
+
+    public ResultadoDominio<DadosClienteVenda> EditarImportado(
+        string? nome,
+        string? cpf,
+        string? telefone,
+        string? descricao) =>
+        CriarImportado(nome, cpf ?? Cpf, telefone ?? Telefone, descricao);
+
+    private static ResultadoDominio<DadosClienteVenda> CriarInterno(
+        string? nome,
+        string? cpf,
+        string? telefone,
+        string? descricao,
+        bool permitirAusencias)
     {
         var nomeNormalizado = nome?.Trim();
         if (string.IsNullOrEmpty(nomeNormalizado))
@@ -33,7 +55,13 @@ public sealed class DadosClienteVenda
             return Falha("identificacao-obrigatoria", "Informe o nome do cliente.", "nome");
         }
 
-        if (!TentarNormalizarCpf(cpf, out var cpfNormalizado) || !CpfValido(cpfNormalizado))
+        string? cpfNormalizado = null;
+        if (cpf is null && !permitirAusencias)
+        {
+            return Falha("cpf-invalido", "Informe CPF com 11 dígitos e verificadores válidos, sem sequência repetida.", "cpf");
+        }
+
+        if (cpf is not null && (!TentarNormalizarCpf(cpf, out cpfNormalizado) || !CpfValido(cpfNormalizado)))
         {
             return Falha(
                 "cpf-invalido",
@@ -41,7 +69,13 @@ public sealed class DadosClienteVenda
                 "cpf");
         }
 
-        if (!TentarNormalizarTelefone(telefone, out var telefoneNormalizado))
+        string? telefoneNormalizado = null;
+        if (telefone is null && !permitirAusencias)
+        {
+            return Falha("telefone-invalido", "Informe telefone com 10 ou 11 dígitos, sem código internacional.", "telefone");
+        }
+
+        if (telefone is not null && !TentarNormalizarTelefone(telefone, out telefoneNormalizado))
         {
             return Falha(
                 "telefone-invalido",

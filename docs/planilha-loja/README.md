@@ -6,7 +6,9 @@ As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As 
 atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
 TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor estrutural,
 preflight, validador semântico e prévia/digest em memória estão implementados; CLI de
-prévia, carga e recuperação seguem pendentes. Nenhuma carga real foi autorizada ou executada.
+prévia, migração/persistência, carga e recuperação seguem pendentes. O domínio admite
+contato explicitamente desconhecido somente no caminho importado. Nenhuma carga real foi
+autorizada ou executada.
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.
   `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.

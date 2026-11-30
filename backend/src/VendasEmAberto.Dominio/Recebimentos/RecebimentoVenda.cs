@@ -14,6 +14,8 @@ public sealed class RecebimentoVenda
 
     public OrigemRecebimento Origem { get; }
 
+    public ProvenienciaRecebimento Proveniencia { get; }
+
     public Dinheiro Acrescimo { get; }
 
     public string Observacao { get; }
@@ -26,6 +28,7 @@ public sealed class RecebimentoVenda
         FormaPagamento forma,
         Dinheiro valor,
         OrigemRecebimento origem,
+        ProvenienciaRecebimento proveniencia,
         Dinheiro acrescimo,
         string observacao,
         IEnumerable<AlocacaoPagamento> alocacoes)
@@ -35,6 +38,7 @@ public sealed class RecebimentoVenda
         Forma = forma;
         Valor = valor;
         Origem = origem;
+        Proveniencia = proveniencia;
         Acrescimo = acrescimo;
         Observacao = observacao;
         Alocacoes = Array.AsReadOnly(alocacoes.ToArray());

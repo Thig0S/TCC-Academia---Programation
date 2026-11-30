@@ -9,6 +9,8 @@ public sealed partial class Venda
 
     public StatusAdministrativoVenda StatusAdministrativo { get; }
 
+    public ProvenienciaVenda Proveniencia { get; }
+
     public DadosClienteVenda Cliente { get; }
 
     public DateOnly DataVenda { get; }
@@ -22,6 +24,7 @@ public sealed partial class Venda
     private Venda(
         string id,
         StatusAdministrativoVenda statusAdministrativo,
+        ProvenienciaVenda proveniencia,
         DadosClienteVenda cliente,
         DateOnly dataVenda,
         Dinheiro valorTotalBase,
@@ -30,6 +33,7 @@ public sealed partial class Venda
     {
         Id = id;
         StatusAdministrativo = statusAdministrativo;
+        Proveniencia = proveniencia;
         Cliente = cliente;
         DataVenda = dataVenda;
         ValorTotalBase = valorTotalBase;
@@ -55,6 +59,16 @@ public sealed partial class Venda
         if (cliente is null)
         {
             return Falha("identificacao-obrigatoria", "Informe os dados do cliente.", "cliente");
+        }
+
+        if (cliente.Cpf is null)
+        {
+            return Falha("cpf-invalido", "Informe CPF com 11 dígitos e verificadores válidos, sem sequência repetida.", "cpf");
+        }
+
+        if (cliente.Telefone is null)
+        {
+            return Falha("telefone-invalido", "Informe telefone com 10 ou 11 dígitos, sem código internacional.", "telefone");
         }
 
         if (valorTotal.Centavos <= 0)
@@ -203,6 +217,7 @@ public sealed partial class Venda
                     entrada.Forma,
                     entrada.Valor,
                     OrigemRecebimento.Entrada,
+                    ProvenienciaRecebimento.Nativo,
                     default,
                     "",
                     [new AlocacaoPagamento(idsParcelas[0], entrada.Valor)])
@@ -212,6 +227,7 @@ public sealed partial class Venda
         return ResultadoDominio<Venda>.CriarSucesso(new Venda(
             id,
             StatusAdministrativoVenda.Ativo,
+            ProvenienciaVenda.Nativa,
             cliente,
             dataVenda,
             valorTotal,

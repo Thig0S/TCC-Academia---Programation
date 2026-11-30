@@ -40,7 +40,7 @@ public sealed record VendaResumoApiResposta(
     RevisaoApi Revisao,
     DateOnly Referencia);
 
-public sealed record ClienteApiResposta(string Nome, string Cpf, string Telefone, string? Descricao);
+public sealed record ClienteApiResposta(string Nome, string? Cpf, string? Telefone, string? Descricao);
 
 public sealed record ParcelaDetalheApiResposta(
     string Id,

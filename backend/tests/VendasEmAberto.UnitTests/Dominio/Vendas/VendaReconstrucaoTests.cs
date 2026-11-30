@@ -18,10 +18,25 @@ public sealed class VendaReconstrucaoTests
         var venda = ObterSucesso(Venda.Reconstruir(dados, Referencia));
 
         Assert.AreEqual(3, venda.Parcelas.Count);
+        Assert.AreEqual(ProvenienciaVenda.Nativa, venda.Proveniencia);
         Assert.AreEqual(1, venda.Recebimentos.Count);
         Assert.AreEqual(OrigemRecebimento.HistoricoLote, venda.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, venda.Recebimentos[0].Proveniencia);
         Assert.AreEqual(10_000, venda.Recebimentos[0].Valor.Centavos);
         Assert.AreEqual("parcela-1", venda.Recebimentos[0].Alocacoes[0].ParcelaId);
+    }
+
+    [TestMethod]
+    public void Reconstruir_NativaRejeitaContatoAusenteMesmoQuandoValidadoComoImportado()
+    {
+        var clienteLegado = ObterSucesso(
+            DadosClienteVenda.CriarImportado("Cliente legado", null, "11987654321", null));
+        var dados = CriarDadosSemEntrada() with { Cliente = clienteLegado };
+
+        var falha = ObterFalha(Venda.Reconstruir(dados, Referencia));
+
+        Assert.AreEqual("historico-invalido", falha.Erro.Codigo);
+        Assert.AreEqual("cliente.cpf", falha.Erro.Campo);
     }
 
     [TestMethod]
