@@ -245,7 +245,11 @@ public static class LeitorOriginalPlanilha
                 linhas.Add(new LinhaOriginalPlanilha(numeroLinha, celulas.AsReadOnly()));
             }
 
-            abas.Add(new AbaOriginalPlanilha(nome, linhas.AsReadOnly(), Array.AsReadOnly(merges)));
+            abas.Add(new AbaOriginalPlanilha(
+                nome,
+                linhas.AsReadOnly(),
+                Array.AsReadOnly(merges),
+                worksheet.Elements<ConditionalFormatting>().Any()));
         }
 
         if (erros.Count > 0)
@@ -253,7 +257,8 @@ public static class LeitorOriginalPlanilha
             return ResultadoLeituraOriginalPlanilha.CriarFalha(erros.AsReadOnly());
         }
 
-        return ResultadoLeituraOriginalPlanilha.CriarSucesso(abas.AsReadOnly(), totalLinhasConteudo);
+        var usaData1904 = workbook.WorkbookProperties?.Date1904?.Value ?? false;
+        return ResultadoLeituraOriginalPlanilha.CriarSucesso(abas.AsReadOnly(), totalLinhasConteudo, usaData1904);
     }
 
     private static string? LerTextoBruto(Cell celula, IReadOnlyList<string> sharedStrings, out bool erro)
@@ -290,11 +295,13 @@ public sealed class ResultadoLeituraOriginalPlanilha
     private ResultadoLeituraOriginalPlanilha(
         IReadOnlyList<AbaOriginalPlanilha> abas,
         IReadOnlyList<DiagnosticoOriginalPlanilha> erros,
-        int totalLinhasConteudo)
+        int totalLinhasConteudo,
+        bool usaData1904)
     {
         Abas = abas;
         Erros = erros;
         TotalLinhasConteudo = totalLinhasConteudo;
+        UsaData1904 = usaData1904;
     }
 
     public IReadOnlyList<AbaOriginalPlanilha> Abas { get; }
@@ -303,22 +310,26 @@ public sealed class ResultadoLeituraOriginalPlanilha
 
     public int TotalLinhasConteudo { get; }
 
+    public bool UsaData1904 { get; }
+
     public bool Sucesso => Erros.Count == 0 && Abas.Count == 4;
 
     internal static ResultadoLeituraOriginalPlanilha CriarSucesso(
         IReadOnlyList<AbaOriginalPlanilha> abas,
-        int totalLinhasConteudo) =>
-        new(abas, Array.Empty<DiagnosticoOriginalPlanilha>(), totalLinhasConteudo);
+        int totalLinhasConteudo,
+        bool usaData1904) =>
+        new(abas, Array.Empty<DiagnosticoOriginalPlanilha>(), totalLinhasConteudo, usaData1904);
 
     internal static ResultadoLeituraOriginalPlanilha CriarFalha(
         IReadOnlyList<DiagnosticoOriginalPlanilha> erros) =>
-        new(Array.Empty<AbaOriginalPlanilha>(), erros, 0);
+        new(Array.Empty<AbaOriginalPlanilha>(), erros, 0, false);
 }
 
 public sealed record AbaOriginalPlanilha(
     string Nome,
     IReadOnlyList<LinhaOriginalPlanilha> Linhas,
-    IReadOnlyList<string> Mesclagens);
+    IReadOnlyList<string> Mesclagens,
+    bool PossuiFormatacaoCondicional);
 
 public sealed record LinhaOriginalPlanilha(int Numero, IReadOnlyList<CelulaOriginalPlanilha> Celulas);
 

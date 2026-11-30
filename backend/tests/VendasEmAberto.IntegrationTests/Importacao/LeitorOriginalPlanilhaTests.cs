@@ -144,6 +144,24 @@ public sealed class LeitorOriginalPlanilhaTests
         Assert.IsFalse(diagnosticos.Contains(caminho, StringComparison.OrdinalIgnoreCase));
     }
 
+    [TestMethod]
+    public void Ler_PreservaSistemaDeDatas1904DoWorkbook()
+    {
+        var caminho = CriarFonte("sistema-1904.xlsx");
+        using (var documento = SpreadsheetDocument.Open(caminho, isEditable: true))
+        {
+            var workbook = documento.WorkbookPart!.Workbook!;
+            workbook.WorkbookProperties ??= new WorkbookProperties();
+            workbook.WorkbookProperties.Date1904 = true;
+            workbook.Save();
+        }
+
+        var resultado = LeitorOriginalPlanilha.Ler(caminho);
+
+        Assert.IsTrue(resultado.Sucesso);
+        Assert.IsTrue(resultado.UsaData1904);
+    }
+
     private string CriarFonte(string nome = "fonte.xlsx") =>
         FixturePlanilhaOriginalSintetica.Criar(Path.Combine(_diretorioTemporario, nome));
 
