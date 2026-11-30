@@ -198,7 +198,7 @@ public sealed class BackupBancoSqlite
         }
     }
 
-    private static async Task<CodigoResultadoBackupSqlite> VerificarArquivoSeguroAsync(
+    internal static async Task<CodigoResultadoBackupSqlite> VerificarArquivoSeguroAsync(
         string caminho,
         bool backup,
         CancellationToken cancellationToken)
@@ -298,7 +298,7 @@ public sealed class BackupBancoSqlite
         return CodigoResultadoBackupSqlite.Verificado;
     }
 
-    private static async Task CopiarBancoAsync(
+    internal static async Task CopiarBancoAsync(
         string origem,
         string destino,
         CancellationToken cancellationToken)
@@ -314,7 +314,7 @@ public sealed class BackupBancoSqlite
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private static async Task<bool> ConteudoEquivalenteAsync(
+    internal static async Task<bool> ConteudoEquivalenteAsync(
         string origem,
         string backup,
         CancellationToken cancellationToken)
@@ -514,7 +514,7 @@ public sealed class BackupBancoSqlite
             segundo,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    private static void ExcluirTemporariosProprios(string caminho)
+    internal static void ExcluirTemporariosProprios(string caminho)
     {
         foreach (var sufixo in new[] { "", "-journal", "-wal", "-shm" })
         {

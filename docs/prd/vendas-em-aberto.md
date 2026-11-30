@@ -15,8 +15,9 @@ leitor SQLite reidrata registros nativos/importados e rejeita metadados corrompi
 gravador comercial preserva proveniência e metadados de lote em edição/status/baixa/correção;
 lease lateral exclusivo agora é mantido pelo host e usado pelo comando `backup`; CLI de backup
 verifica integridade, FKs, schema e reabertura, aceitando schema antigo conhecido sem migrar.
-CLI de prévia/carga, gravação atômica de lotes, restauração e seção visual permanecem
-pendentes, sem backup operacional ou carga real autorizada/executada.
+O serviço backend de restauração offline exige confirmação, salvaguarda e publicação
+recuperável; CLI de prévia/carga/restauração, gravação atômica de lotes e seção visual
+permanecem pendentes, sem backup/restauração operacional ou carga real autorizada/executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

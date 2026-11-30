@@ -6,7 +6,8 @@ Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-0
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
 parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite,
 gravação comercial, lease do host e comando CLI de backup verificável já têm implementação
-backend; carga atômica de lote, CLI de validação/aplicação/restauração, recuperação e UI seguem pendentes.
+backend; o serviço backend de restauração offline também foi implementado. Carga atômica de
+lote, CLI de validação/aplicação/restauração, integração operacional e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
@@ -184,14 +185,17 @@ Registro do lote deve sobreviver aos Saves comerciais que atualizam snapshots.
 
 Backup consistente via BackupDatabase, sem cópia ingênua do arquivo com WAL. API atual
 aplica migrations em startup: runbook exige backup compatível antes da atualização e
-primeira execução nova; CLI de backup precisa ler schema antigo sem migrar por efeito
-colateral. Verificar integridade/FKs/schema/reabertura/revisão/mapeamentos.
+primeira execução nova. A CLI de backup aceita schema antigo sem migrar e verifica
+integridade/FKs/schema/revisão/reabertura/igualdade de objetos e linhas.
 
-Restore sob lease offline: verificar backup e criar candidato temporário no volume do
-destino; preservar salvaguarda do destino, fechar conexões/pools, verificar e publicar
-de forma recuperável. Não sobrescrever fonte/backup nem apagar arquivos auxiliares
-arbitrariamente. Não restaurar automaticamente após commit incerto. Testes precisam
-exercitar falha/interrupção de publicação e estado WAL, não apenas cópia feliz.
+`RestauradorBancoSqlite` implementa restore sob lease offline, somente sobre destino
+existente e compatível, após confirmação explícita. Cria e confere candidato e salvaguarda
+com `BackupDatabase` no mesmo volume; preserva o nome identificável da salvaguarda após
+sucesso/falha, tenta checkpoint/retorno de WAL e recusa locks/auxiliares remanescentes
+sem removê-los. A publicação usa `File.Replace` e o backup fonte nunca é consumido.
+Testes sintéticos exercitam identidade/lote/revisão, WAL/SHM ativo, destino incompatível,
+lease, falha antes da substituição e resposta perdida depois dela. O comando CLI e
+verificação por processo seguem para a tarefa 5.4; nenhuma restauração operacional foi feita.
 
 ### 6. API, UI e relatórios
 
