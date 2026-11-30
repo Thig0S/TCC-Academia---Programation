@@ -91,6 +91,7 @@ public sealed record RecebimentoMensalResposta(
     string Id,
     VendaResumoResposta Venda,
     OrigemRecebimentoResposta Origem,
+    ProvenienciaRecebimentoResposta Proveniencia,
     DateOnly Data,
     FormaPagamentoResposta? Forma,
     long ValorCentavos);
@@ -99,6 +100,7 @@ public sealed record RecebimentoSemDataResposta(
     string Id,
     VendaResumoResposta Venda,
     OrigemRecebimentoResposta Origem,
+    ProvenienciaRecebimentoResposta Proveniencia,
     FormaPagamentoResposta? Forma,
     long ValorCentavos);
 

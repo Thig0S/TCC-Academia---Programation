@@ -11,18 +11,16 @@ Contrato/modelo v1, leitor estrutural read-only, validador semântico, prévia/d
 imutáveis em memória e reconstrução financeira legada com proveniência/contato ausente
 e recebimentos com data/forma ausentes estão implementados no domínio; baixa nativa segue
 sequencial em importadas e correção continua limitada a recebimento Individual nativo.
-Relatório de domínio, DTOs da Aplicação e contrato/mapeador HTTP também expõem coleção e
-total não mensal de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
-e tabelas de lote/origem está implementada; leitor reidrata os dois caminhos e rejeita
-proveniência/nulabilidade/enum corrompidos, e a inspeção confere o schema aplicado antes
-de migrar. O gravador comercial agora persiste proveniência nos inserts, preserva
+Relatório e DTOs da Aplicação transportam coleção/total não mensal e proveniência de vendas
+e recebimentos; as respostas HTTP ainda serão evoluídas coordenadamente na tarefa 6.2.
+Migration SQLite de proveniência/nulabilidade e tabelas de lote/origem está implementada;
+leitor reidrata os dois caminhos e rejeita proveniência/nulabilidade/enum corrompidos, e a
+inspeção confere o schema aplicado antes de migrar. O gravador comercial preserva
 mapeamentos/metadados do lote durante edição/status/baixa/correção e recusa reclassificação
-ou inclusão importada fora da transação de carga. CLI `backup` cria somente destino novo,
-valida integrity/FKs/schema/revisão e compara conteúdo após reabertura, inclusive schema
-Inicial conhecido sem migration implícita. Restaurador offline backend também está pronto;
-escritor de lotes e CLI de prévia/carga/restauração, UI coordenada e integração operacional
-seguem pendentes. Carga real,
-preparação de arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
+ou inclusão importada fora da transação de carga. Aplicador atômico, consulta/replay,
+backup/restauração backend, CLI dos sete comandos e runbook local offline estão exercitados
+com dados e arquivos sintéticos. Integração HTTP/UI coordenada permanece pendente; não houve
+preparação ou carga real, Tauri ou publicação cloud.
 
 ### 2. Contexto, objetivos e limites
 
@@ -410,11 +408,11 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
-| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
-| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
+| IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Concluída: tarefas 1.1–1.6 implementadas e verificadas com fixtures sintéticas |
+| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Concluída no domínio/Aplicação: tarefas 2.1–2.5 implementadas; persistência e UI são fases próprias |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Concluída para serviços backend; testes SQLite sintéticos verificam migração, unidade atômica, replay, falhas e recuperação; integrações de produto continuam em IMP-04–06 |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Concluída no backend: sete comandos, runbook de preparo/backup/carga/consulta/restauração e processos sintéticos; sem uso de base operacional |
-| IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
+| IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mappers de Aplicação com proveniência, nulabilidade e seção sem data concluídos nas tarefas 2.5/6.1; HTTP coordenado, UI e E2E pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
 
 Qualidade acompanha cada fase. IMP-01/02 podem evoluir após contrato coerente; não

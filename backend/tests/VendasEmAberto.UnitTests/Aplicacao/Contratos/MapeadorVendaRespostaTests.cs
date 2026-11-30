@@ -19,6 +19,7 @@ public sealed class MapeadorVendaRespostaTests
         var resposta = MapeadorVendaResposta.MapearDetalhe(venda, projecao, 7, referencia);
 
         Assert.AreEqual("venda-1", resposta.Resumo.Id);
+        Assert.AreEqual(ProvenienciaVendaResposta.Nativa, resposta.Resumo.Proveniencia);
         Assert.AreEqual("Ana da Silva", resposta.Resumo.Cliente.Nome);
         Assert.AreEqual("52998224725", resposta.Resumo.Cliente.Cpf);
         Assert.AreEqual("11987654321", resposta.Resumo.Cliente.Telefone);
@@ -56,10 +57,12 @@ public sealed class MapeadorVendaRespostaTests
         var listaRecebimentos = new List<RecebimentoDetalheResposta>
         {
             new("r1", new DateOnly(2027, 1, 15), FormaPagamentoResposta.Pix,
-                OrigemRecebimentoResposta.Entrada, 100, 0, "", listaAlocacoes)
+                OrigemRecebimentoResposta.Entrada, ProvenienciaRecebimentoResposta.Nativo,
+                100, 0, "", listaAlocacoes)
         };
         var resumo = new VendaResumoResposta(
-            "v1", new ClienteResposta("Nome", "cpf", "telefone", null), new DateOnly(2027, 1, 15),
+            "v1", ProvenienciaVendaResposta.Nativa, new ClienteResposta("Nome", "cpf", "telefone", null),
+            new DateOnly(2027, 1, 15),
             StatusAdministrativoResposta.Ativo, SituacaoVendaResposta.EmAberto,
             100, 0, 100, 0, 100, 0, 1, null, 1, new DateOnly(2027, 1, 15));
         var detalhe = new VendaDetalheResposta(resumo, listaParcelas, listaRecebimentos);
@@ -110,9 +113,11 @@ public sealed class MapeadorVendaRespostaTests
         var detalhe = MapeadorVendaResposta.MapearDetalhe(venda, projecao, 4, referencia);
         var recebimento = detalhe.Recebimentos.Single();
 
+        Assert.AreEqual(ProvenienciaVendaResposta.Importada, detalhe.Resumo.Proveniencia);
         Assert.IsNull(recebimento.Data);
         Assert.IsNull(recebimento.Forma);
         Assert.AreEqual(OrigemRecebimentoResposta.HistoricoImportado, recebimento.Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, recebimento.Proveniencia);
         Assert.AreEqual(11_000, recebimento.ValorCentavos);
         Assert.AreEqual(1_000, recebimento.AcrescimoCentavos);
 
@@ -157,7 +162,8 @@ public sealed class MapeadorVendaRespostaTests
         var tipos = new[]
         {
             typeof(ClienteResposta), typeof(VendaResumoResposta), typeof(VendaDetalheResposta),
-            typeof(ParcelaDetalheResposta), typeof(RecebimentoDetalheResposta), typeof(AlocacaoResposta)
+            typeof(ParcelaDetalheResposta), typeof(RecebimentoDetalheResposta), typeof(AlocacaoResposta),
+            typeof(RecebimentoMensalResposta), typeof(RecebimentoSemDataResposta)
         };
 
         foreach (var tipo in tipos)

@@ -2,6 +2,7 @@ namespace VendasEmAberto.Aplicacao.Contratos;
 
 public sealed record VendaResumoResposta(
     string Id,
+    ProvenienciaVendaResposta Proveniencia,
     ClienteResposta Cliente,
     DateOnly DataVenda,
     StatusAdministrativoResposta StatusAdministrativo,

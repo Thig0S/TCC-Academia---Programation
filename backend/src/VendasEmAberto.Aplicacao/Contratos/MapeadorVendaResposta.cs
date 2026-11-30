@@ -21,6 +21,7 @@ public static class MapeadorVendaResposta
 
         return new VendaResumoResposta(
             venda.Id,
+            Mapear(venda.Proveniencia),
             new ClienteResposta(
                 venda.Cliente.Nome,
                 venda.Cliente.Cpf,
@@ -77,6 +78,7 @@ public static class MapeadorVendaResposta
             recebimento.Data,
             recebimento.Forma is { } forma ? Mapear(forma) : null,
             Mapear(recebimento.Origem),
+            Mapear(recebimento.Proveniencia),
             recebimento.Valor.Centavos,
             recebimento.Acrescimo.Centavos,
             recebimento.Observacao,
@@ -145,5 +147,19 @@ public static class MapeadorVendaResposta
         OrigemRecebimento.HistoricoLote => OrigemRecebimentoResposta.HistoricoLote,
         OrigemRecebimento.HistoricoImportado => OrigemRecebimentoResposta.HistoricoImportado,
         _ => throw new InvalidOperationException("Origem de recebimento não reconhecida.")
+    };
+
+    internal static ProvenienciaVendaResposta Mapear(ProvenienciaVenda proveniencia) => proveniencia switch
+    {
+        ProvenienciaVenda.Nativa => ProvenienciaVendaResposta.Nativa,
+        ProvenienciaVenda.Importada => ProvenienciaVendaResposta.Importada,
+        _ => throw new InvalidOperationException("Proveniência da venda não reconhecida.")
+    };
+
+    internal static ProvenienciaRecebimentoResposta Mapear(ProvenienciaRecebimento proveniencia) => proveniencia switch
+    {
+        ProvenienciaRecebimento.Nativo => ProvenienciaRecebimentoResposta.Nativo,
+        ProvenienciaRecebimento.Importado => ProvenienciaRecebimentoResposta.Importado,
+        _ => throw new InvalidOperationException("Proveniência do recebimento não reconhecida.")
     };
 }
