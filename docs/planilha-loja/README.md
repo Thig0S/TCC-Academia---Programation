@@ -9,7 +9,8 @@ preflight, validador semântico, prévia/digest em memória e reconstrução leg
 parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
 implementados no domínio/contratos backend. CLI de prévia, schema/migração SQLite, seção
 de relatório não datado, UI, carga e recuperação seguem pendentes. Contato e metadados
-desconhecidos são restritos ao caminho importado. Nenhuma carga real foi autorizada ou
+desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
+recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.

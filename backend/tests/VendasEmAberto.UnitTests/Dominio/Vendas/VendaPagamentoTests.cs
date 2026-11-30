@@ -102,6 +102,64 @@ public sealed class VendaPagamentoTests
     }
 
     [TestMethod]
+    public void RegistrarPagamento_EmVendaImportadaMantemAlvoSequencialEHistoricoImutavel()
+    {
+        var vendaImportada = FixtureVendaImportada.CriarComEntradaEPagamentoForaDeOrdem();
+        var primeiroPendente = ObterSucesso(Registrar(
+            vendaImportada,
+            recebimentoId: "recebimento-nativo-apos-importacao",
+            parcelaId: "venda-importada-p2",
+            valor: 3_000,
+            data: FixtureVendaImportada.Referencia,
+            referencia: FixtureVendaImportada.Referencia));
+        var salto = ObterFalha(Registrar(
+            vendaImportada,
+            recebimentoId: "recebimento-tentativa-salto",
+            parcelaId: "venda-importada-p3",
+            data: FixtureVendaImportada.Referencia,
+            referencia: FixtureVendaImportada.Referencia));
+
+        Assert.AreEqual("selecao-nao-sequencial", salto.Erro.Codigo);
+        Assert.AreEqual(ProvenienciaVenda.Importada, primeiroPendente.Proveniencia);
+        Assert.AreEqual(3, primeiroPendente.Recebimentos.Count);
+        Assert.AreEqual(OrigemRecebimento.Entrada, primeiroPendente.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, primeiroPendente.Recebimentos[0].Proveniencia);
+        Assert.IsNull(primeiroPendente.Recebimentos[1].Data);
+        Assert.IsNull(primeiroPendente.Recebimentos[1].Forma);
+        Assert.AreEqual("venda-importada-p3", primeiroPendente.Recebimentos[1].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual(OrigemRecebimento.Individual, primeiroPendente.Recebimentos[2].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, primeiroPendente.Recebimentos[2].Proveniencia);
+        Assert.AreEqual("venda-importada-p2", primeiroPendente.Recebimentos[2].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual(3, ObterSucesso(primeiroPendente.Projetar(FixtureVendaImportada.Referencia)).QuantidadePaga);
+        Assert.AreEqual(2, vendaImportada.Recebimentos.Count);
+    }
+
+    [TestMethod]
+    public void RegistrarPagamento_EmVendaImportadaContinuaRejeitandoDataEFormaInvalidas()
+    {
+        var venda = FixtureVendaImportada.CriarComEntradaEPagamentoForaDeOrdem();
+        var dataInvalida = ObterFalha(Registrar(
+            venda,
+            recebimentoId: "recebimento-data-invalida",
+            parcelaId: "venda-importada-p2",
+            data: FixtureVendaImportada.DataVenda.AddDays(-1),
+            referencia: FixtureVendaImportada.Referencia));
+        var formaInvalida = ObterFalha(Registrar(
+            venda,
+            recebimentoId: "recebimento-forma-invalida",
+            parcelaId: "venda-importada-p2",
+            forma: (FormaPagamento)999,
+            data: FixtureVendaImportada.Referencia,
+            referencia: FixtureVendaImportada.Referencia));
+
+        Assert.AreEqual("dados-recebimento-invalidos", dataInvalida.Erro.Codigo);
+        Assert.AreEqual("data", dataInvalida.Erro.Campo);
+        Assert.AreEqual("dados-recebimento-invalidos", formaInvalida.Erro.Codigo);
+        Assert.AreEqual("forma", formaInvalida.Erro.Campo);
+        Assert.AreEqual(2, venda.Recebimentos.Count);
+    }
+
+    [TestMethod]
     [DataRow(StatusAdministrativoVenda.Inativo)]
     [DataRow(StatusAdministrativoVenda.Prejuizo)]
     public void RegistrarPagamento_RejeitaVendaNaoAtiva(StatusAdministrativoVenda status)
@@ -247,6 +305,9 @@ public sealed class VendaPagamentoTests
 
     private static Venda ObterSucesso(ResultadoDominio<Venda> resultado) =>
         Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(resultado).Valor;
+
+    private static T ObterSucesso<T>(ResultadoDominio<T> resultado) =>
+        Assert.IsInstanceOfType<ResultadoDominio<T>.Sucesso>(resultado).Valor;
 
     private static ResultadoDominio<Venda>.Falha ObterFalha(ResultadoDominio<Venda> resultado) =>
         Assert.IsInstanceOfType<ResultadoDominio<Venda>.Falha>(resultado);

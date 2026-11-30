@@ -209,6 +209,67 @@ public sealed class VendaCorrecaoPagamentoTests
     }
 
     [TestMethod]
+    public void CorrigirPagamento_EmVendaImportadaProtegeEntradaEHistoricoEPermiteCorrigirBaixaNativa()
+    {
+        var importada = FixtureVendaImportada.CriarComEntradaEPagamentoForaDeOrdem();
+        var falhaEntrada = ObterFalha(Corrigir(
+            importada,
+            "recebimento-importado-entrada",
+            2_000));
+        var falhaHistorico = ObterFalha(Corrigir(
+            importada,
+            "recebimento-importado-historico",
+            5_000));
+        var comBaixaNativa = ObterSucesso(Registrar(
+            importada,
+            "recebimento-nativo-importacao",
+            "venda-importada-p2",
+            3_000,
+            new DateOnly(2027, 2, 20),
+            FormaPagamento.Pix,
+            "nova baixa"));
+        var falhaData = ObterFalha(Corrigir(
+            comBaixaNativa,
+            "recebimento-nativo-importacao",
+            3_000,
+            data: DataVenda.AddDays(-1)));
+        var falhaForma = ObterFalha(Corrigir(
+            comBaixaNativa,
+            "recebimento-nativo-importacao",
+            3_000,
+            forma: (FormaPagamento)999));
+        var corrigida = ObterSucesso(Corrigir(
+            comBaixaNativa,
+            "recebimento-nativo-importacao",
+            3_500,
+            data: new DateOnly(2027, 2, 25),
+            forma: FormaPagamento.CartaoCredito,
+            observacao: "ajuste nativo"));
+
+        Assert.AreEqual("recebimento-historico-nao-editavel", falhaEntrada.Erro.Codigo);
+        Assert.AreEqual("recebimento-historico-nao-editavel", falhaHistorico.Erro.Codigo);
+        Assert.AreEqual("dados-recebimento-invalidos", falhaData.Erro.Codigo);
+        Assert.AreEqual("data", falhaData.Erro.Campo);
+        Assert.AreEqual("dados-recebimento-invalidos", falhaForma.Erro.Codigo);
+        Assert.AreEqual("forma", falhaForma.Erro.Campo);
+        Assert.AreEqual(ProvenienciaVenda.Importada, corrigida.Proveniencia);
+        Assert.AreEqual(OrigemRecebimento.Entrada, corrigida.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, corrigida.Recebimentos[0].Proveniencia);
+        Assert.AreEqual("recebimento-importado-historico", corrigida.Recebimentos[1].Id);
+        Assert.IsNull(corrigida.Recebimentos[1].Data);
+        Assert.IsNull(corrigida.Recebimentos[1].Forma);
+        Assert.AreEqual("venda-importada-p3", corrigida.Recebimentos[1].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual("recebimento-nativo-importacao", corrigida.Recebimentos[2].Id);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, corrigida.Recebimentos[2].Proveniencia);
+        Assert.AreEqual("venda-importada-p2", corrigida.Recebimentos[2].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual(500, corrigida.Recebimentos[2].Acrescimo.Centavos);
+        Assert.AreEqual(10_500, ObterSucesso(corrigida.Projetar(Referencia)).TotalRecebido.Centavos);
+        Assert.AreEqual(2, importada.Recebimentos.Count);
+        Assert.AreEqual(3_000, comBaixaNativa.Recebimentos[2].Valor.Centavos);
+        Assert.AreEqual(0, comBaixaNativa.Recebimentos[2].Acrescimo.Centavos);
+    }
+
+    [TestMethod]
     public void CorrigirPagamento_DistingueRecebimentoInexistenteEDaOutraVenda()
     {
         var vendaAlvo = CriarVenda("venda-alvo");
@@ -386,6 +447,9 @@ public sealed class VendaCorrecaoPagamentoTests
 
     private static Venda ObterSucesso(ResultadoDominio<Venda> resultado) =>
         Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(resultado).Valor;
+
+    private static T ObterSucesso<T>(ResultadoDominio<T> resultado) =>
+        Assert.IsInstanceOfType<ResultadoDominio<T>.Sucesso>(resultado).Valor;
 
     private static ResultadoDominio<Venda>.Falha ObterFalha(ResultadoDominio<Venda> resultado) =>
         Assert.IsInstanceOfType<ResultadoDominio<Venda>.Falha>(resultado);
