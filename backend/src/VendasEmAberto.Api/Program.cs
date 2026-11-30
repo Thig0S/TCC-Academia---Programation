@@ -6,6 +6,7 @@ using VendasEmAberto.Api.Seguranca;
 using VendasEmAberto.Aplicacao.Composicao;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Infraestrutura.Composicao;
+using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -44,6 +45,12 @@ if (caminhoBancoPadrao)
     }
 }
 
+var leaseBanco = LeaseBancoSqlite.TentarAdquirir(caminhoBanco)
+    ?? throw new InvalidOperationException(
+        "O armazenamento está em uso por outra operação ou o lease não está disponível.");
+await using var liberacaoLeaseFallback = leaseBanco;
+builder.Services.AddSingleton(leaseBanco);
+
 builder.WebHost.ConfigureKestrel(opcoes => opcoes.Listen(IPAddress.Loopback, porta));
 builder.Services
     .AdicionarAplicacao()
@@ -56,6 +63,7 @@ builder.Services.Configure<RouteHandlerOptions>(opcoes => opcoes.ThrowOnBadReque
 builder.Services.ConfigureHttpJsonOptions(opcoes =>
     ContratoApiJson.Configurar(opcoes.SerializerOptions));
 var app = builder.Build();
+using var liberacaoNoEncerramento = app.Lifetime.ApplicationStopped.Register(leaseBanco.Dispose);
 
 await using (var escopo = app.Services.CreateAsyncScope())
 {
@@ -109,6 +117,6 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 });
 app.MapGrupoComercial().MapVendasEndpoints();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program { }

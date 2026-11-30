@@ -127,10 +127,14 @@ ordinal pelos demais campos; ignorar apenas o índice físico de linha do XLSX p
 que não é dado financeiro. A prévia é snapshot de coleções defensivas, separa erros de
 avisos e lembra que a cobertura contra a planilha original depende de conferência humana.
 
-API e comandos destrutivos CLI compartilham lease de processo por caminho normalizado;
-host mantém lease enquanto usa a base e CLI recusa API ativa. Não substitui locks
-SQLite nem protege contra programas externos que ignorem o protocolo: runbook exige
-encerrá-los e operação recusa locks OS/SQLite. Validar não adquire lease mutável.
+API e comandos destrutivos CLI compartilham lease de processo por caminho normalizado.
+Implementado agora para o host: arquivo lateral estável, derivado de `Path.GetFullPath`,
+aberto com `FileShare.None`, adquirido antes de preparar/migrar o SQLite e mantido até
+`ApplicationStopped`. A classe de Infraestrutura já é referenciada pelo Importador, mas
+nenhum comando destrutivo CLI existe para adquiri-la ainda; backup/restauração devem fazê-lo
+antes de abrir a base. Não substitui locks SQLite nem protege contra programas externos que
+ignorem o protocolo: runbook exige encerrá-los e operações recusam locks OS/SQLite. Validar
+não adquire lease mutável.
 
 Sequência: lease → inspeção/backup consistente verificado → preparação de schema quando
 explicitamente necessária → transação imediata → conferir lote/revisão/vazio → gravar
