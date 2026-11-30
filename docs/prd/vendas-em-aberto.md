@@ -1,5 +1,91 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Dados da planilha para validação privada — 30/11/2026
+
+### Situação, fontes e objetivo
+
+Planejamento da Change `dados-planilha`, sem autorização de implementação ou execução
+real. FON-051: entrevista Harness nesta conversa. Decisões confirmadas: somente equipe
+da ótica; identificação original; considerar as quatro abas; conversão assistida;
+separar contratos pendentes; alterações da demonstração descartáveis; solicitante
+prepara e equipe aprova; revisão em planilha e CLI local; referência da interface no
+dia de abertura; formato v2 com leitura v1 preservada.
+
+Complemento confirmado na revisão desta Change: demonstração privada ponta a ponta,
+com dados aprovados no SQLite isolado, regras e persistência no backend e interface
+via API no frontend. Não usar a carteira real codificada em fontes, assets ou bundle
+Angular. “Descartáveis” significa que as simulações não são operação real e podem ser
+abandonadas ao escolher outra base; não significa apagá-las ao recarregar ou reiniciar.
+
+A importação `importacao-planilha` e a stack local estão implementadas na versão-base
+desta Change, com evidências sintéticas nas respectivas Changes arquivadas. Trechos
+anteriores que dizem integração pendente são históricos. Nada disso comprova carga
+real, autorização da equipe, completude da carteira ou validação de usabilidade.
+
+Objetivo: permitir reconhecer e conferir contratos reais numa base local isolada de
+avaliação, sem usar GitHub Pages, alterar original/banco operacional ou confundir
+simulação com recebimento efetivo. Uma seleção parcial aprovada é aceitável; não se
+alegará migração completa nem representatividade automática.
+
+### Escopo e requisitos
+
+| ID | Comportamento e aceite |
+| --- | --- |
+| RF-051 | Oferecer conversão assistida local e somente leitura da cópia das quatro abas originais para arquivo de trabalho privado. Propor agrupamentos/vínculos e apontar ambiguidades por origem; não fundir contratos por nome/CPF/data, inferir valor pago por cor ou preencher histórico fictício. CA-088/089. |
+| RF-052 | Solicitante revisa candidatos em planilha; equipe confirma seleção, exclusões e totais antes da carga. Excluir contrato inteiro pendente, nunca parcelas isoladas; manter manifesto privado cobrindo todas as linhas não vazias das quatro abas, inclusive auxiliares e não resolvidas. Seleção parcial exige aviso explícito e aprovação do escopo. CA-089/090. |
+| RF-053 | Suportar formato v2 com linha física única e múltiplos vínculos de entidades por linha, sem coordenadas inventadas, preservando leitura, digest/replay e origem dos lotes v1. Carga continua integral/atômica para o lote selecionado, em banco vazio; nenhuma mesclagem. CA-091. |
+| RF-054 | Demonstrar ponta a ponta somente em stack local loopback, com SQLite explicitamente escolhido fora do repositório. Backend executa regras, consultas e persistência; frontend exibe e envia comandos pela API, sem carteira real codificada em código/assets/bundle ou fallback para dados fixos. Edições e pagamentos simulados persistem no mesmo banco após reload/reinício, sem alterar a operação. Nova seleção gera outro banco vazio e novo lote por escolha explícita, preservando o anterior; não aplicar ao banco padrão implicitamente. UI usa o dia de abertura para atrasos; vencimentos e datas comprovadas não são deslocados. CA-092/093. |
+| RF-055 | Definir roteiro privado de consulta, edição, pagamento, relatório, reinício e recuperação, com conferência entre lote e base inicial. Produzir evidências públicas somente sintéticas/sanitizadas e distinguir resultado técnico, aceite de dados e avaliação humana. CA-093/094. |
+
+### Regras e critérios de aceite
+
+- **RN-032:** candidatos não são dados aprovados. Valor recebido desconhecido,
+  vínculo ambíguo, data-base ausente ou duplicidade não resolvida excluem o contrato
+  inteiro do lote selecionado, com motivo explícito; não autorizam inventar valores.
+  Contatos e data/forma histórica podem ser desconhecidos somente nos limites RN-030/031.
+- **RN-033:** a carga parcial é parcial em relação à carteira original, nunca em
+  relação ao lote aprovado. Complementação recria outro banco de validação; simulações
+  anteriores não são mescladas nem tratadas como pagamentos reais.
+- **CA-088:** com original sintético, conversor preserva bytes-fonte, trata quatro abas
+  e gera candidatos/pendências sem abrir SQLite, executar fórmulas ou publicar células.
+- **CA-089:** contratos repetidos, PC reiniciada, cor sem montante, textos ambíguos,
+  mesclagens e auxiliares não produzem contrato confirmado por dedução; revisão consegue
+  aprovar/corrigir ou excluir o contrato com suas dependências.
+- **CA-090:** manifesto cobre linhas das quatro abas sem lacunas silenciosas, identifica
+  incluídas, duplicatas conferidas, não financeiras e exclusões/pendências. Total
+  importável e saldo reconciliam só o subconjunto aprovado; valores desconhecidos dos
+  excluídos não viram zero nem totais globais supostamente completos. Equipe aprova
+  versão/digest, seleção e totais antes de qualquer carga privada.
+- **CA-091:** mesma linha física pode sustentar venda/parcela/recebimento com vínculos
+  verificáveis; sem duplicação financeira; v1 continua válido e reconhece lotes antigos;
+  v2 preserva origem, IDs e metadados em migration/backup/restauração/reabertura.
+- **CA-092:** demonstração usa banco isolado explícito e aviso de avaliação com escopo
+  parcial; simular/reabrir conserva mudanças apenas nessa base; renovar seleção não
+  altera banco anterior, original ou operação. Leituras e comandos passam pela API;
+  sucesso de escrita exige confirmação do backend, e API indisponível não ativa dados
+  fixos nem simulação exclusivamente no browser. Demo pública permanece sintética.
+- **CA-093:** testes usam somente fixtures sintéticas e cobrem conversão → revisão →
+  v2 → aplicação → consulta web → simulação → reinício/recuperação e regressão v1/demo.
+  Fluxo conclusivo usa API/SQLite reais de teste, sem mocks de sucesso financeiro;
+  confere pelo backend os mesmos IDs, valores e revisão após reload/reinício. Auditar
+  fontes, assets e bundle para impedir carteira real embutida na interface.
+- **CA-094:** execução privada depende de autorização posterior própria, destino e
+  aprovação da equipe vinculados à versão exata. Registros de aceite ficam privados;
+  relatório versionado não contém nomes, contatos, dados por cliente, capturas reais
+  ou manifesto preenchido. Nenhum aceite financeiro/contábil é presumido.
+
+### Limites e dependências
+
+Fora: publicação pública de dados reais, upload web, instalador/Tauri, importação
+incremental, corte operacional, pagamento real, conversão sem revisão e execução de
+carga privada durante propose/apply de desenvolvimento. Local de armazenamento,
+instante de corte da cópia, representante da equipe e datas da avaliação serão
+confirmados no gate privado, não inventados como decisões de implementação.
+
+RNF de privacidade/precisão e RF-044–050 continuam, com a exceção explícita de RF-051
+para um conversor separado do importador estrito. Rastreabilidade: FON-051 →
+RF-051–055/RN-032–033/CA-088–094 → TDD/DEC-046 → Change `dados-planilha`.
+
 ## Importação inicial da planilha — planejamento de 29/11/2026
 
 ### 1. Identificação e resumo executivo

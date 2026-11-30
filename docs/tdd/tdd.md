@@ -1,5 +1,113 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
+
+### Estado e origem
+
+Desenho proposto, não implementado: PRD/FON-051/RF-051–055/RN-032–033/CA-088–094,
+Change `dados-planilha`. Base observada: CLI em `ExecutorImportador` com sete comandos,
+leitor/validador v1, aplicador transacional, lease/backup/restauração SQLite e fonte
+HTTP Angular. A documentação histórica DEC-045 não substitui as evidências de sua
+Change arquivada. Nenhuma leitura de células reais ou carga foi feita nesta proposta.
+
+### Decisões e arquitetura
+
+1. Adicionar preparação assistida no importador console existente; Infraestrutura
+   lê XLSX usando a dependência OpenXML já presente. Reutilizar regras financeiras do
+   domínio; não usar Excel COM, serviço cloud, upload HTTP nem novo motor no browser.
+   Adaptador do original é separado do leitor estrito de formato padronizado.
+2. Fonte preservada somente leitura. Um pacote de trabalho privado contém cópia
+   imutável identificada por hash, XLSX revisável e manifesto de cobertura/pendências.
+   IDs opacos estáveis por versão/aba/linha/candidato, sem nome/CPF como chave.
+   Alteração da fonte invalida revisão; saída é sempre nova, sem overwrite.
+3. Leitura tipada de A:G e inventário de conteúdo auxiliar/mesclagens. Decodificar
+   datas numéricas apenas com sistema de datas Excel conhecido e valor integral
+   válido (1900/1904; serial 60 do sistema 1900 é inválido); datas textuais somente
+   ISO ou dd/MM/yyyy inequívocas. Dinheiro usa decimal e centavos exatos, sem
+   arredondar; texto misto, número/data inválidos ou identificação ambígua são
+   pendências. Estilo/cor é evidência, nunca montante recebido. PC/bloco sugere
+   fronteira; nenhum agrupamento ou extração de contato é considerado aprovado.
+   Fórmulas/macros/links externos/DTD e pacotes inseguros são recusados; mesclagens
+   do original são inventariadas sem copiar valores automaticamente entre células.
+4. Revisão em arquivo local de trabalho: decisões por candidato/linha e preenchimento
+   explícito de dados comprovados. Exportar seleção aceita somente contratos inteiros
+   completos, sem referências cruzadas aos excluídos; qualquer erro no lote exportado
+   bloqueia toda aplicação. Manifesto privado registra cada linha não vazia, motivos,
+   candidatos, inclusão/exclusão e totais conhecidos; não marca exclusão financeira
+   como linha não financeira para passar o validador.
+5. **Formato v2:** manter abas financeiras e sete resumos do v1. `Origens` passa a
+   representar linhas físicas únicas com classificação/decisão; nova aba
+   `VinculosOrigens` relaciona muitas entidades à mesma linha. Uma origem canônica
+   por entidade; duplicatas apontam para vínculo canônico tipado. Linhas excluídas
+   ficam no manifesto de seleção, ligado ao lote por digest; não são finanças do
+   lote. O importador continua consumindo apenas padronizado validado; conversão e
+   exportação são explícitas. v1 permanece com sua semântica/canonicalização original.
+6. Evoluir persistência por migration nova: manter tabela de origem física v1 existente
+   e adicionar origens/vínculos v2 em tabelas próprias, formato/metadados de seleção no lote. Não reinterpretar
+   ou recalcular digest v1; vínculos v1 existentes conservam semântica. Validar schema,
+   FK/constraints, leitura, consulta de lote e equivalência de backup para os dois
+   formatos. Migração exige backup pré-startup de base existente, mesmo sintética.
+7. Criar suporte explícito de sessão de avaliação no launcher local: exigir caminho
+   absoluto de SQLite, impedir fallback ao padrão e sinalizar simulações descartáveis
+   e escopo parcial na UI. Identidade/escopo sanitizados vêm de metadados do lote,
+   não do manifesto com dados privados. Esse sinalizador não afrouxa auth, gate ou
+   validações; modo local comum e demo pública preservados. Referência da UI continua
+   dia de abertura; referência de conferência do lote é explícita e independente.
+8. Testar desenvolvimento só com fixtures; execução privada posterior tem gate
+   próprio. Solicitante prepara; equipe aprova seleção e digest. Armazenamento fora
+   do repo com acesso restrito; não ativar trace/screenshot/video sobre dados reais.
+   Reinicialização conserva simulações; reiniciar avaliação/complementar carteira
+    usa outro banco vazio, sem restauração ou descarte automáticos.
+
+### Complemento — responsabilidades ponta a ponta
+
+SQLite isolado é a fonte persistente da sessão de avaliação. Backend mantém regras,
+validações, consultas e escritas confirmadas; Angular usa a fonte HTTP existente
+para apresentar os dados e enviar comandos, sem motor financeiro alternativo nem
+carteira real em TypeScript, JSON estático, assets, seed ou bundle. O browser recebe
+somente os dados necessários à interface pelas respostas da API local autenticada;
+isso não significa que dados exibidos sejam invisíveis às ferramentas do navegador.
+
+Edições e pagamentos são simulações quanto ao uso de negócio, mas gravações reais no
+SQLite isolado: reload e reinício não os apagam. Descartar/recomeçar exige escolher
+outra base vazia explicitamente, sem mesclar ou modificar a anterior. Indisponibilidade
+da API não ativa fonte fixa/demo nem anuncia escrita concluída. Verificar o fluxo
+conclusivo com API e SQLite de teste reais; doubles ficam nos testes unitários e nas
+interceptações de falha, nunca substituem confirmação persistida no E2E conclusivo.
+
+Carga real segue posterior, com revisão do solicitante, aprovação da equipe e
+autorização do destino; esta revisão não implementa nem executa carga. Auditoria
+de fontes/assets/bundle é parte da verificação sintética, sem copiar a carteira real
+para o build ou usá-la como fixture de teste.
+
+### Alternativas, riscos e limites
+
+- Somente preparação manual reduziria código, mas conversão assistida foi escolhida.
+- Alterar v1 em lugar de versionar quebraria rastreabilidade/replay; rejeitado.
+- Mesclagem incremental aumentaria conflitos com simulações; rejeitada pelo usuário.
+- Carteira parcial exige aviso e cobertura verificável. Não é aceite da carteira
+  completa; totais desconhecidos dos excluídos nunca entram como zero.
+- Reconhecimento de texto livre/cores não prova fatos. Casos não suportados vão para
+  revisão/exclusão; não implementar heurísticas que confirmem pagamentos sozinhas.
+- Acesso local sem login humano depende da proteção do Windows e autorização da loja;
+  ignore não é criptografia. Não disponibilizar a cópia real no GitHub Pages.
+
+### Roadmap obrigatório e verificação
+
+| Fase | Entrega | Dependência | Verificação |
+| --- | --- | --- | --- |
+| DAD-01 | Contratos v2/trabalho/manifesto e fixtures | PRD/DEC-046/specs revisados | esquema exato documentado, exemplos somente sintéticos, limites/decisões testáveis |
+| DAD-02 | Leitor original seguro e candidatos | DAD-01 | quatro abas, tipos/datas/estilos, bytes intactos, nenhum SQLite/log pessoal |
+| DAD-03 | Revisão/seleção/exportação e manifesto | DAD-01/02 | contrato completo, cobertura, exclusões, mudanças invalidam confirmação |
+| DAD-04 | v2, migration, replay/backup/restauração e CLI | DAD-01/03 | regressão v1, origem compartilhada, FK/IDs/digest, carga atômica/indeterminada |
+| DAD-05 | Sessão isolada de avaliação e aviso UI | DAD-04 | destino explícito, sem fallback, loopback/segredo, escopo e reinício |
+| DAD-06 | Ensaio sintético e runbook privado | DAD-02–05 | .NET, Angular, proxy/E2E, recuperação e auditoria de privacidade |
+| Gate posterior | Preparação/conferência/carga/avaliação privadas | ferramenta entregue + autorização própria + equipe aprova | original preservado, seleção/digest/totais conferidos, resultado e aceite sem publicação pessoal |
+
+Planejamento não autoriza apply. Apply técnico não autoriza gate privado. Destino real,
+representante da equipe e corte/referência do arquivo são pré-condições operacionais
+posteriores, não regras a inventar. Nenhum benchmark/aceite humano foi executado.
+
 ## DEC-045 — Importação inicial padronizada e legado explícito (29/11/2026)
 
 ### 1. Identificação e situação
