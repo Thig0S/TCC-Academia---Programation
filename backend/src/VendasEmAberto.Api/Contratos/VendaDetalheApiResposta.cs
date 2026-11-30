@@ -59,9 +59,9 @@ public sealed class RecebimentoDetalheApiResposta
 {
     public string Id { get; }
 
-    public DateOnly Data { get; }
+    public DateOnly? Data { get; }
 
-    public FormaPagamentoApi Forma { get; }
+    public FormaPagamentoApi? Forma { get; }
 
     public OrigemRecebimentoApi Origem { get; }
 
@@ -75,8 +75,8 @@ public sealed class RecebimentoDetalheApiResposta
 
     public RecebimentoDetalheApiResposta(
         string id,
-        DateOnly data,
-        FormaPagamentoApi forma,
+        DateOnly? data,
+        FormaPagamentoApi? forma,
         OrigemRecebimentoApi origem,
         long valorCentavos,
         long acrescimoCentavos,
@@ -133,5 +133,6 @@ public enum OrigemRecebimentoApi
 {
     Entrada,
     Individual,
-    HistoricoLote
+    HistoricoLote,
+    HistoricoImportado
 }

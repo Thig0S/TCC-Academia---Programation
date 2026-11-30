@@ -40,9 +40,9 @@ public sealed class RecebimentoDetalheResposta
 {
     public string Id { get; }
 
-    public DateOnly Data { get; }
+    public DateOnly? Data { get; }
 
-    public FormaPagamentoResposta Forma { get; }
+    public FormaPagamentoResposta? Forma { get; }
 
     public OrigemRecebimentoResposta Origem { get; }
 
@@ -56,8 +56,8 @@ public sealed class RecebimentoDetalheResposta
 
     public RecebimentoDetalheResposta(
         string id,
-        DateOnly data,
-        FormaPagamentoResposta forma,
+        DateOnly? data,
+        FormaPagamentoResposta? forma,
         OrigemRecebimentoResposta origem,
         long valorCentavos,
         long acrescimoCentavos,

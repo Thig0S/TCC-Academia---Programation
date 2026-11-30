@@ -1,4 +1,6 @@
 using VendasEmAberto.Aplicacao.Contratos;
+using VendasEmAberto.Api.Contratos;
+using VendasEmAberto.Dominio.Recebimentos;
 using VendasEmAberto.Dominio.Valores;
 using VendasEmAberto.Dominio.Vendas;
 
@@ -75,6 +77,49 @@ public sealed class MapeadorVendaRespostaTests
             ((IList<RecebimentoDetalheResposta>)detalhe.Recebimentos).Clear());
         Assert.ThrowsExactly<NotSupportedException>(() =>
             ((IList<AlocacaoResposta>)detalhe.Recebimentos[0].Alocacoes).Clear());
+    }
+
+    [TestMethod]
+    public void MapearDetalhe_PreservaDataEFormaAusentesEOrigemImportada()
+    {
+        var referencia = new DateOnly(2027, 3, 20);
+        var cliente = Sucesso(DadosClienteVenda.CriarImportado("Cliente legado", null, null, null));
+        var valorBase = Sucesso(Dinheiro.Criar(15_000));
+        var dados = new DadosReconstrucaoVenda(
+            "venda-legada",
+            StatusAdministrativoVenda.Ativo,
+            cliente,
+            new DateOnly(2027, 1, 15),
+            valorBase,
+            [
+                new("parcela-legada-1", 1, Sucesso(Dinheiro.Criar(10_000)), new DateOnly(2027, 2, 15)),
+                new("parcela-legada-2", 2, Sucesso(Dinheiro.Criar(5_000)), new DateOnly(2027, 3, 15))
+            ],
+            [new(
+                "recebimento-legado",
+                null,
+                null,
+                Sucesso(Dinheiro.Criar(11_000)),
+                OrigemRecebimento.HistoricoImportado,
+                Sucesso(Dinheiro.Criar(1_000)),
+                null,
+                [new("parcela-legada-1", Sucesso(Dinheiro.Criar(11_000)))])]);
+        var venda = Sucesso(Venda.ReconstruirLegado(dados, referencia));
+        var projecao = Sucesso(venda.Projetar(referencia));
+
+        var detalhe = MapeadorVendaResposta.MapearDetalhe(venda, projecao, 4, referencia);
+        var recebimento = detalhe.Recebimentos.Single();
+
+        Assert.IsNull(recebimento.Data);
+        Assert.IsNull(recebimento.Forma);
+        Assert.AreEqual(OrigemRecebimentoResposta.HistoricoImportado, recebimento.Origem);
+        Assert.AreEqual(11_000, recebimento.ValorCentavos);
+        Assert.AreEqual(1_000, recebimento.AcrescimoCentavos);
+
+        var api = MapeadorVendaDetalheApi.Mapear(detalhe);
+        Assert.IsNull(api.Recebimentos.Single().Data);
+        Assert.IsNull(api.Recebimentos.Single().Forma);
+        Assert.AreEqual(OrigemRecebimentoApi.HistoricoImportado, api.Recebimentos.Single().Origem);
     }
 
     [TestMethod]

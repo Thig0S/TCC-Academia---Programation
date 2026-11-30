@@ -35,7 +35,7 @@ public sealed partial class ConjuntoVendas
         {
             foreach (var recebimento in venda.Recebimentos)
             {
-                if (recebimento.Data < inicioMes || recebimento.Data > fimMes)
+                if (recebimento.Data is not { } data || data < inicioMes || data > fimMes)
                 {
                     continue;
                 }
@@ -45,18 +45,18 @@ public sealed partial class ConjuntoVendas
                     return FalhaLimiteRelatorio("A soma dos recebimentos mensais excede o limite seguro de centavos.");
                 }
 
-                var totalDoDia = totaisPorDia.GetValueOrDefault(recebimento.Data);
+                var totalDoDia = totaisPorDia.GetValueOrDefault(data);
                 if (!TentarSomar(totalDoDia, recebimento.Valor.Centavos, out totalDoDia))
                 {
                     return FalhaLimiteRelatorio("A soma diária dos recebimentos excede o limite seguro de centavos.");
                 }
 
-                totaisPorDia[recebimento.Data] = totalDoDia;
+                totaisPorDia[data] = totalDoDia;
                 recebimentos.Add(new RecebimentoRelatorio(
                     recebimento.Id,
                     vendasPorId[venda.Id],
                     recebimento.Origem,
-                    recebimento.Data,
+                    data,
                     recebimento.Forma,
                     recebimento.Valor));
             }

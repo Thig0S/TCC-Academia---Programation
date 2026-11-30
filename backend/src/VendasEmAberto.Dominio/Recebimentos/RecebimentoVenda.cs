@@ -6,9 +6,9 @@ public sealed class RecebimentoVenda
 {
     public string Id { get; }
 
-    public DateOnly Data { get; }
+    public DateOnly? Data { get; }
 
-    public FormaPagamento Forma { get; }
+    public FormaPagamento? Forma { get; }
 
     public Dinheiro Valor { get; }
 
@@ -24,8 +24,8 @@ public sealed class RecebimentoVenda
 
     internal RecebimentoVenda(
         string id,
-        DateOnly data,
-        FormaPagamento forma,
+        DateOnly? data,
+        FormaPagamento? forma,
         Dinheiro valor,
         OrigemRecebimento origem,
         ProvenienciaRecebimento proveniencia,

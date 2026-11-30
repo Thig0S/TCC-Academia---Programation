@@ -70,8 +70,8 @@ public sealed partial class Venda
         foreach (var parcela in Parcelas)
         {
             var paga = alocacoesPorParcela.TryGetValue(parcela.Id, out var pagamento);
-            var acrescimoCentavos = paga && pagamento.Recebimento.Origem == OrigemRecebimento.Individual
-                ? pagamento.Recebimento.Acrescimo.Centavos
+            var acrescimoCentavos = paga
+                ? pagamento.Alocacao.Valor.Centavos - parcela.ValorBase.Centavos
                 : 0;
             var valorRecebidoCentavos = paga ? pagamento.Alocacao.Valor.Centavos : 0;
             var saldoParcela = paga ? 0 : parcela.ValorBase.Centavos;

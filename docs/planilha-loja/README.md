@@ -5,11 +5,12 @@
 As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As decisões
 atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
 TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor estrutural,
-preflight, validador semântico, prévia/digest em memória e reconstrução legada com
-parcelamento/calendário e posições pagas comprovadas estão implementados; CLI de prévia,
-recebimentos sem data/forma, migração/persistência, carga e recuperação seguem pendentes.
-O domínio admite contato explicitamente desconhecido somente no caminho importado.
-Nenhuma carga real foi autorizada ou executada.
+preflight, validador semântico, prévia/digest em memória e reconstrução legada — com
+parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
+implementados no domínio/contratos backend. CLI de prévia, schema/migração SQLite, seção
+de relatório não datado, UI, carga e recuperação seguem pendentes. Contato e metadados
+desconhecidos são restritos ao caminho importado. Nenhuma carga real foi autorizada ou
+executada.
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.
   `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.

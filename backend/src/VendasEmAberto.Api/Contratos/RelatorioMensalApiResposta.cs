@@ -83,7 +83,7 @@ public sealed record RecebimentoMensalApiResposta(
     VendaResumoApiResposta Venda,
     OrigemRecebimentoApi Origem,
     DateOnly Data,
-    FormaPagamentoApi Forma,
+    FormaPagamentoApi? Forma,
     long ValorCentavos);
 
 public sealed record RecebimentoDiarioApiResposta(DateOnly Data, long TotalCentavos);

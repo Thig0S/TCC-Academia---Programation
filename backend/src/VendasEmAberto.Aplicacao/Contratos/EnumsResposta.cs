@@ -35,5 +35,6 @@ public enum OrigemRecebimentoResposta
 {
     Entrada,
     Individual,
-    HistoricoLote
+    HistoricoLote,
+    HistoricoImportado
 }

@@ -8,7 +8,7 @@ public sealed record RecebimentoRelatorio(
     ProjecaoVenda Venda,
     OrigemRecebimento Origem,
     DateOnly Data,
-    FormaPagamento Forma,
+    FormaPagamento? Forma,
     Dinheiro Valor);
 
 public sealed record RecebimentoDiarioRelatorio(DateOnly Data, Dinheiro Total);
