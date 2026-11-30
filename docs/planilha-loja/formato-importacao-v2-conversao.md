@@ -1,0 +1,155 @@
+# Formato de importação v2 e pacote de conversão
+
+Especificação técnica versionada da Change `dados-planilha`. Todos os nomes e
+conteúdos de exemplo abaixo são sintéticos. Este contrato não declara dados da
+carteira conferidos, não aprova uma seleção e não autoriza carga real.
+
+## Contrato padronizado v2
+
+XLSX normal, sem macro, links externos, fórmulas ou células mescladas. Cabeçalhos,
+ordem, tipos e regras das abas financeiras `Vendas`, `Parcelas`, `Recebimentos` e
+`Alocacoes` são os mesmos do [v1](formato-importacao-v1.md). `Lote` mantém as 14
+colunas v1 na ordem existente e acrescenta as quatro colunas abaixo. `Origens` v2
+descreve somente coordenadas físicas selecionadas; `VinculosOrigens` permite vários
+vínculos tipados por coordenada.
+
+### `Lote` — campos adicionais ao v1
+
+| Ordem após as colunas v1 | Cabeçalho | Tipo e regra |
+| ---: | --- | --- |
+| 15 | `finalidade` | Texto exato `Avaliacao` |
+| 16 | `escopoSelecao` | Texto exato `Parcial` ou `Integral`, aprovado separadamente |
+| 17 | `hashFonteSha256` | Texto hexadecimal SHA-256 da cópia-fonte |
+| 18 | `digestManifestoSha256` | Texto hexadecimal SHA-256 do manifesto fechado |
+
+Todas as linhas repetem os mesmos metadados e `versaoFormato` é texto exato `2`.
+Continuam existindo exatamente sete escopos, nesta ordem: `Global/GLOBAL`,
+`Aba/ControlePorFora`, `Aba/PrejuizosParaLancamento2026`,
+`Aba/PrejuizosJaLancados`, `Aba/JaEncerrados`, `Status/Ativo` e
+`Status/Prejuizo`. As quatro linhas `Aba` são obrigatórias mesmo quando uma aba não
+tem venda selecionada; nessa situação, contagens/totais da aba são zero e
+`linhasOriginaisConferidas` também pode ser zero. Esse campo conta coordenadas
+distintas presentes em `Origens`, não vínculos.
+
+O lote de avaliação precisa conter ao menos uma venda selecionada no escopo global.
+Zero vendas globais não é uma carteira vazia válida para abrir avaliação. Uma seleção
+parcial pode ter zero vendas numa aba específica. Totais dos sete resumos incluem
+somente entidades aprovadas no lote; cobertura e exclusões ficam no manifesto privado,
+nunca são representadas por zero financeiro presumido.
+
+### `Origens`
+
+Uma linha por coordenada física do lote selecionado, chave `(abaOriginal,
+linhaOriginal)`. Cabeçalhos:
+
+| Ordem | Cabeçalho | Tipo e regra |
+| ---: | --- | --- |
+| 1 | `abaOriginal` | Código de uma das quatro abas do v1 |
+| 2 | `linhaOriginal` | Inteiro positivo, coordenada física |
+| 3 | `decisao` | `Incluir`, `DuplicataConferida` ou `NaoFinanceira` |
+| 4 | `justificativaCodigo` | Código permitido ou vazio |
+
+Exclusões/pendências financeiras permanecem apenas no manifesto de seleção; não
+podem ser rotuladas `NaoFinanceira` para acomodar a seleção. Linhas não financeiras
+exigem decisão e justificativa conferidas. Coordenada selecionada aparece uma vez,
+mesmo que suporte diversas entidades.
+
+### `VinculosOrigens`
+
+Cada vínculo refere uma coordenada existente em `Origens`. Colunas exatas:
+
+| Ordem | Cabeçalho | Tipo e regra |
+| ---: | --- | --- |
+| 1 | `abaOriginal` | Código de uma das quatro abas |
+| 2 | `linhaOriginal` | Inteiro positivo |
+| 3 | `tipoRegistro` | `Venda`, `Parcela` ou `Recebimento` |
+| 4 | `entidadeOrigemId` | Texto opaco, não vazio |
+| 5 | `papel` | `Canonica`, `Relacionada` ou `Duplicata` |
+| 6 | `abaCanonica` | Aba do vínculo canônico |
+| 7 | `linhaCanonica` | Linha física do vínculo canônico |
+
+Cada entidade incluída tem exatamente um vínculo `Canonica`. `Relacionada` associa
+outra entidade da mesma linha sem duplicar seu valor. `Duplicata` aponta para o vínculo
+canônico do mesmo tipo e ID. Unicidade do vínculo: `(abaOriginal, linhaOriginal,
+tipoRegistro, entidadeOrigemId, papel)`; uma linha física pode assim sustentar, por
+exemplo, venda, parcela e recebimento diferentes. Contagens de linhas usam
+coordenadas distintas `(abaOriginal, linhaOriginal)`, não a quantidade de vínculos.
+
+## Pacote de revisão `trabalho-v1`
+
+O comando de preparação cria um diretório novo e privado, sem SQLite:
+
+```text
+<pacote>/fonte.xlsx       cópia byte a byte da entrada
+<pacote>/trabalho.xlsx    arquivo revisável local
+<pacote>/manifesto.json   inventário/propostas inicial, não autoridade de aprovação
+```
+
+`trabalho.xlsx` contém abas `Controle`, `Candidatos`, `Vendas`, `Parcelas`,
+`Recebimentos`, `Alocacoes`, `Linhas` e `Vinculos`. As cinco abas financeiras seguem
+os cabeçalhos do modelo correspondente, mas podem estar incompletas no rascunho. A
+exportação reconstrói e valida um manifesto fechado; não confia em JSON editável em
+paralelo.
+
+| Aba | Campos de revisão (ordem) |
+| --- | --- |
+| `Controle` | `versaoTrabalho`, `hashFonteSha256`, `dataReferencia`, `pacoteId` |
+| `Candidatos` | `candidatoId`, `decisao` (`Revisar`/`Incluir`/`Excluir`), `motivoCodigo`, `vendaOrigemId` |
+| `Linhas` | `abaOriginal`, `linhaOriginal`, `classificacao`, `candidatoId`, `motivoCodigo` |
+| `Vinculos` | `abaOriginal`, `linhaOriginal`, `tipoRegistro`, `entidadeOrigemId`, `papel`, `abaCanonica`, `linhaCanonica` |
+
+IDs são opacos e não derivados de nome/CPF/telefone. A revisão pode conter dados
+pessoais e deve permanecer fora do Git, do bundle frontend, de logs e de evidências
+públicas. Células textuais são serializadas como texto, nunca fórmulas.
+
+O manifesto fechado `ManifestoSelecaoPlanilhaV1` registra hash da fonte, data civil
+de referência, mapa de todas as linhas não vazias das quatro abas, decisão/motivo,
+candidatos e vínculos, sete resumos e digest canônico. `Classificacao` distingue
+`Incluir`, `DuplicataConferida`, `NaoFinanceira` e `ExcluirPendente`; as últimas
+mantêm motivo e não viram linhas financeiras. Campos públicos tipados correspondem a
+`LinhaManifestoSelecaoPlanilhaV1` e `ResumoManifestoSelecaoPlanilhaV1` no backend.
+
+Exemplo sintético ilustrativo (não representa uma entrada aprovada):
+
+```json
+{
+  "hashFonteSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "dataReferencia": "2026-11-30",
+  "linhas": [
+    { "abaOriginal": "ControlePorFora", "linhaOriginal": 7, "classificacao": "Incluir", "candidatoId": "cand-sintetico-01", "motivoCodigo": null },
+    { "abaOriginal": "ControlePorFora", "linhaOriginal": 8, "classificacao": "ExcluirPendente", "candidatoId": "cand-sintetico-02", "motivoCodigo": "pagamento-sem-comprovacao" }
+  ],
+  "resumos": [],
+  "digestManifestoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+```
+
+No arquivo final, `resumos` contém os sete itens na ordem definida acima; o exemplo
+usa lista vazia apenas para não insinuar totais aprovados. Digest real é calculado
+canonicamente, não copiado dos valores ilustrativos.
+
+## Comandos previstos
+
+Executar em cópia sintética durante desenvolvimento. Caminhos são absolutos e cada
+destino deve ser novo; preparação/exportação não iniciam API nem acessam SQLite.
+
+```text
+VendasEmAberto.Importador preparar-original <origem.xlsx> <diretorio-novo> <referencia-ISO>
+VendasEmAberto.Importador exportar-selecao <diretorio-trabalho> <diretorio-novo>
+VendasEmAberto.Importador modelo <destino.xlsx> --versao 2
+```
+
+`modelo <destino.xlsx>` sem `--versao` continua produzindo v1. `validar`, `previa`,
+`aplicar` e `consultar-lote` selecionam contrato pela versão do arquivo; v1 não muda
+seu digest/canonicalização. Carga v2 exigirá manifesto correspondente e autorização
+posterior separada. Os comandos acima são a gramática planejada; nenhum comando de
+preparação real está autorizado por este documento.
+
+## Limites e aceite
+
+Leitura do original é separada da leitura padronizada: não modifica a fonte, não
+executa fórmulas, não infere valores de pagamento por cor e não funde contratos por
+nome/CPF/data. Casos ambíguos exigem revisão ou exclusão integral do contrato.
+Solicitante revisa candidatos; equipe aprova hash da fonte, digest do manifesto/lote,
+seleção e totais antes de qualquer carga. Testes e exemplos são sintéticos; validação
+estrita do lote não constitui aceite financeiro/contábil nem autorização de dados reais.
