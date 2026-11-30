@@ -14,6 +14,13 @@ public static class LeitorPlanilhaImportacaoV1
     internal static ResultadoLeituraPlanilhaImportacaoV1 Ler(
         string caminhoAbsoluto,
         LimitesLeituraPlanilhaImportacaoV1 limites)
+        => Ler(caminhoAbsoluto, limites, ContratoPlanilhaImportacaoV1.Abas, ContratoPlanilhaImportacaoV1.Versao);
+
+    internal static ResultadoLeituraPlanilhaImportacaoV1 Ler(
+        string caminhoAbsoluto,
+        LimitesLeituraPlanilhaImportacaoV1 limites,
+        IReadOnlyList<AbaPlanilhaImportacao> contrato,
+        string versaoEsperada)
     {
         if (string.IsNullOrWhiteSpace(caminhoAbsoluto) || !Path.IsPathFullyQualified(caminhoAbsoluto))
         {
@@ -67,7 +74,7 @@ public static class LeitorPlanilhaImportacaoV1
                 AutoSave = false,
                 MaxCharactersInPart = limites.BytesDescomprimidos
             });
-            return Ler(documento, limites);
+            return Ler(documento, limites, contrato, versaoEsperada);
         }
         catch (Exception excecao) when (
             excecao is OpenXmlPackageException or XmlException or InvalidDataException or
@@ -87,7 +94,9 @@ public static class LeitorPlanilhaImportacaoV1
 
     private static ResultadoLeituraPlanilhaImportacaoV1 Ler(
         SpreadsheetDocument documento,
-        LimitesLeituraPlanilhaImportacaoV1 limites)
+        LimitesLeituraPlanilhaImportacaoV1 limites,
+        IReadOnlyList<AbaPlanilhaImportacao> contrato,
+        string versaoEsperada)
     {
         var erros = new List<DiagnosticoPlanilhaImportacaoV1>();
         var workbookPart = documento.WorkbookPart;
@@ -108,12 +117,12 @@ public static class LeitorPlanilhaImportacaoV1
         }
 
         foreach (var nome in nomes.Where(nome =>
-                     !ContratoPlanilhaImportacaoV1.Abas.Any(aba => string.Equals(aba.Nome, nome, StringComparison.Ordinal))))
+                      !contrato.Any(aba => string.Equals(aba.Nome, nome, StringComparison.Ordinal))))
         {
             erros.Add(new DiagnosticoPlanilhaImportacaoV1("aba-desconhecida"));
         }
 
-        foreach (var definicao in ContratoPlanilhaImportacaoV1.Abas)
+        foreach (var definicao in contrato)
         {
             if (!nomes.Contains(definicao.Nome, StringComparer.Ordinal))
             {
@@ -139,7 +148,7 @@ public static class LeitorPlanilhaImportacaoV1
             .ToArray() ?? [];
         var abasLidas = new Dictionary<string, IReadOnlyList<LinhaPlanilhaImportacaoV1>>(StringComparer.Ordinal);
 
-        foreach (var definicao in ContratoPlanilhaImportacaoV1.Abas)
+        foreach (var definicao in contrato)
         {
             var aba = sheets.Single(item => string.Equals(item.Name?.Value, definicao.Nome, StringComparison.Ordinal));
             var idParte = aba.Id?.Value;
@@ -206,7 +215,7 @@ public static class LeitorPlanilhaImportacaoV1
 
             if (string.Equals(definicao.Nome, "Lote", StringComparison.Ordinal))
             {
-                ValidarVersao(linhasDados, definicao.Nome, erros);
+                ValidarVersao(linhasDados, definicao.Nome, versaoEsperada, erros);
             }
 
             abasLidas[definicao.Nome] = linhasDados.AsReadOnly();
@@ -594,6 +603,7 @@ public static class LeitorPlanilhaImportacaoV1
     private static void ValidarVersao(
         IReadOnlyList<LinhaPlanilhaImportacaoV1> linhas,
         string nomeAba,
+        string versaoEsperada,
         ICollection<DiagnosticoPlanilhaImportacaoV1> erros)
     {
         if (linhas.Count == 0)
@@ -605,7 +615,7 @@ public static class LeitorPlanilhaImportacaoV1
         foreach (var linha in linhas)
         {
             if (linha.Campos.TryGetValue("versaoFormato", out var valor) &&
-                string.Equals(valor as string, ContratoPlanilhaImportacaoV1.Versao, StringComparison.Ordinal))
+                string.Equals(valor as string, versaoEsperada, StringComparison.Ordinal))
             {
                 continue;
             }

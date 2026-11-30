@@ -1,8 +1,9 @@
 # Tasks
 
-Planejamento somente. Não há apply autorizado ou implementação comprovada nesta
-Change. Referências: PRD/FON-051/RF-051–055/RN-032–033/CA-088–094, TDD/DEC-046,
-`proposal.md`, `design.md` e três deltas em `specs/`.
+Apply autorizado pelo usuário para continuar esta Change até sua conclusão. O trabalho
+ocorre na feature branch `feature/dados-planilha`, usa exclusivamente fixtures
+sintéticas e registra verificações reais por tarefa. Referências: PRD/FON-051/RF-051–055/
+RN-032–033/CA-088–094, TDD/DEC-046, `proposal.md`, `design.md` e três deltas em `specs/`.
 
 Todos os testes/ensaios abaixo usam somente fixtures sintéticas e diretórios próprios.
 Cada funcionalidade deve incluir seus testes/documentação e commit coerente na mesma
@@ -31,7 +32,7 @@ escolha explícita de outra base permite recomeçar, sem reset automático da an
 
 ## 4. DAD-04 — Importação v2 e persistência
 
-- [ ] 4.1 Implementar modelo/leitor/validador/canonicalizador v2 e dispatch versionado de modelo/validar/prévia, sem relaxar v1. Testar mesma linha com venda/parcela/recebimento, vínculos tipados/canônicos/duplicatas, origens inventadas contra manifesto, ausência/zero em aba selecionada e versão desconhecida/mista; comparar digests v1 de referência. Documentar modelo v2 e mensagens seguras (CA-091).
+- [x] 4.1 Implementar modelo/leitor/validador/canonicalizador v2 e dispatch versionado de modelo/validar/prévia, sem relaxar v1. Testar mesma linha com venda/parcela/recebimento, vínculos tipados/canônicos/duplicatas, origens inventadas contra manifesto, ausência/zero em aba selecionada e versão desconhecida/mista; comparar digests v1 de referência. Documentar modelo v2 e mensagens seguras (CA-091). Verificação: 17 testes focados de leitura/prévia/canonicalização v1, exportação/leitura/manifesto v2 e CLI aprovados; build Release do Importador sem avisos; `openspec validate dados-planilha --strict` e `git diff --check` aprovados. Aplicação v2 continua intencionalmente indisponível nesta tarefa.
 - [ ] 4.2 Adicionar migration nova, tabelas de origens/vínculos v2 e metadados versionados do lote; atualizar snapshot/inspetor/reidratação e consulta. Testar SQLite real v1 antes/depois com IDs/digest/revisão intactos, constraints/FKs, nulabilidade/proveniência inválida e schema futuro/alheio recusados. Documentar backup pré-startup e rollback sem downgrade (CA-091).
 - [ ] 4.3 Estender aplicação/CLI para validar manifesto vinculado e confirmar v2 integralmente na transação existente. Testar lease/backup/revisão, manifesto ausente/divergente, banco populado, falha intermediária/cancelamento, concorrência, replay v1/v2 e resposta perdida depois do commit; consultar lote sem repetir a escrita. Documentar `--manifesto`, códigos e limite de autorização humana (CA-090/091).
 - [ ] 4.4 Atualizar backup/restauração e preservação de vínculos nas escritas comerciais. Testar reabertura, IDs/digests/origens/metadados novos após editar/pagar/corrigir/status, backup consistente, restauração e salvaguarda, sem perda das tabelas novas e sem mudar lotes v1; exercitar comandos do guia em base sintética (CA-091/093).
@@ -50,8 +51,8 @@ escolha explícita de outra base permite recomeçar, sem reset automático da an
 
 ## Workflow follow-up
 
-- Revisar artefatos antes de solicitar `/opsx-apply dados-planilha`; proposta pronta
-  não autoriza implementar nem executar o gate privado.
+- A implementação técnica está autorizada; essa autorização não inclui preparar ou
+  aplicar a fonte real, abrir PR antes do término, ou mesclar.
 - Após todo apply técnico autorizado e verificações concluídas: sincronizar specs,
   arquivar Change e conferir archive; abrir um único PR para `main` com template padrão,
   referências e limites. Não arquivar nem abrir PR antecipadamente por planejamento.

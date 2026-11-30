@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security;
+using System.Text.Json;
 using VendasEmAberto.Infraestrutura.Importacao;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 
@@ -48,7 +49,12 @@ internal sealed class ExecutorImportador
     {
         if (argumentos.Length == 2 && Igual(argumentos[0], "modelo"))
         {
-            return GerarModelo(argumentos[1]);
+            return GerarModelo(argumentos[1], v2: false);
+        }
+
+        if (argumentos.Length == 2 && Igual(argumentos[0], "modelo-v2"))
+        {
+            return GerarModelo(argumentos[1], v2: true);
         }
 
         if (argumentos.Length == 4 && Igual(argumentos[0], "preparar-original"))
@@ -97,11 +103,15 @@ internal sealed class ExecutorImportador
     }
 
     private static int GerarModelo(string destino)
+        => GerarModelo(destino, v2: false);
+
+    private static int GerarModelo(string destino, bool v2)
     {
         try
         {
-            GeradorModeloPlanilhaImportacao.Gerar(destino);
-            Console.WriteLine("Modelo XLSX v1 criado.");
+            if (v2) GeradorModeloPlanilhaImportacao.GerarV2(destino);
+            else GeradorModeloPlanilhaImportacao.Gerar(destino);
+            Console.WriteLine($"Modelo XLSX v{(v2 ? "2" : "1")} criado.");
             return 0;
         }
         catch (ArgumentException)
@@ -175,7 +185,7 @@ internal sealed class ExecutorImportador
 
     private static int ValidarPlanilha(string caminho)
     {
-        if (!TentarCriarPrevia(caminho, out _, out _))
+        if (!TentarCriarPreviaVersionada(caminho, out _, out _, out _))
         {
             return 2;
         }
@@ -186,16 +196,21 @@ internal sealed class ExecutorImportador
 
     private static int MostrarPrevia(string caminho)
     {
-        if (!TentarCriarPrevia(caminho, out var previa, out _))
+        if (!TentarCriarPreviaVersionada(caminho, out var previa, out var previaV2, out var versao))
         {
             return 2;
         }
 
         Console.WriteLine("Prévia válida; confirme estes dados antes de aplicar:");
-        Console.WriteLine($"LoteId: {previa!.LoteId}");
-        Console.WriteLine($"Referência: {previa.DataReferencia!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
-        Console.WriteLine($"Digest SHA-256: {previa.DigestSha256}");
-        foreach (var resumo in previa.Resumos)
+        var loteId = versao == "2" ? previaV2!.LoteId : previa!.LoteId;
+        var dataReferencia = versao == "2" ? previaV2!.DataReferencia : previa!.DataReferencia;
+        var digest = versao == "2" ? previaV2!.DigestSha256 : previa!.DigestSha256;
+        var resumos = versao == "2" ? previaV2!.Resumos : previa!.Resumos;
+        Console.WriteLine($"Versão: {versao}");
+        Console.WriteLine($"LoteId: {loteId}");
+        Console.WriteLine($"Referência: {dataReferencia!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"Digest SHA-256: {digest}");
+        foreach (var resumo in resumos)
         {
             var totais = resumo.Totais;
             Console.WriteLine(
@@ -207,7 +222,7 @@ internal sealed class ExecutorImportador
                 $"acrescimos-centavos={Formatar(totais.TotalAcrescimosCentavos)}");
         }
 
-        foreach (var aviso in previa.Avisos)
+        foreach (var aviso in versao == "2" ? previaV2!.Avisos : previa!.Avisos)
         {
             Console.WriteLine($"Aviso: {aviso.Codigo}");
         }
@@ -386,6 +401,76 @@ internal sealed class ExecutorImportador
         return true;
     }
 
+    private static bool TentarCriarPreviaVersionada(
+        string caminho,
+        out PreviaPlanilhaImportacaoV1? previaV1,
+        out PreviaPlanilhaImportacaoV2? previaV2,
+        out string? versao)
+    {
+        previaV1 = null;
+        previaV2 = null;
+        versao = null;
+        var leituraV2 = LeitorPlanilhaImportacaoV2.Ler(caminho);
+        if (leituraV2.Sucesso && leituraV2.Planilha is not null)
+        {
+            versao = ContratoPlanilhaImportacaoV2.Versao;
+            if (!TentarLerManifestoV2(caminho, out var manifesto))
+            {
+                EscreverDiagnosticos([new DiagnosticoPlanilhaImportacaoV1("manifesto-selecao-ausente")]);
+                return false;
+            }
+
+            previaV2 = CriadorPreviaPlanilhaImportacaoV2.Criar(leituraV2.Planilha, manifesto!);
+            if (!previaV2.PodeAplicar)
+            {
+                EscreverDiagnosticos(previaV2.Erros);
+                return false;
+            }
+
+            return true;
+        }
+
+        if (leituraV2.Erros.Any(erro => erro.Codigo == "versao-ausente"))
+        {
+            versao = ContratoPlanilhaImportacaoV2.Versao;
+            EscreverDiagnosticos(leituraV2.Erros);
+            return false;
+        }
+
+        var leituraV1 = LeitorPlanilhaImportacaoV1.Ler(caminho);
+        if (!leituraV1.Sucesso || leituraV1.Planilha is null)
+        {
+            EscreverDiagnosticos(leituraV1.Erros.Count > 0 ? leituraV1.Erros : leituraV2.Erros);
+            return false;
+        }
+
+        versao = ContratoPlanilhaImportacaoV1.Versao;
+        previaV1 = CriadorPreviaPlanilhaImportacaoV1.Criar(leituraV1.Planilha);
+        if (!previaV1.PodeAplicar)
+        {
+            EscreverDiagnosticos(previaV1.Erros);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TentarLerManifestoV2(string caminhoPlanilha, out ManifestoSelecaoPlanilhaV1? manifesto)
+    {
+        manifesto = null;
+        try
+        {
+            var arquivo = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(caminhoPlanilha))!, "manifesto.json");
+            if (!File.Exists(arquivo)) return false;
+            manifesto = JsonSerializer.Deserialize<ManifestoSelecaoPlanilhaV1>(File.ReadAllText(arquivo), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return manifesto is not null;
+        }
+        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     private static void EscreverDiagnosticos(IEnumerable<DiagnosticoPlanilhaImportacaoV1> diagnosticos)
     {
         foreach (var diagnostico in diagnosticos)
@@ -448,7 +533,7 @@ internal sealed class ExecutorImportador
         string.Equals(primeiro, segundo, StringComparison.Ordinal);
 
     private static void EscreverUso() => Console.Error.WriteLine(
-        "Uso: modelo <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | exportar-selecao <diretorio-trabalho> <diretorio-novo> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
+        "Uso: modelo <xlsx-absoluto> | modelo-v2 <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | exportar-selecao <diretorio-trabalho> <diretorio-novo> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
         "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> | " +
         "consultar-lote <banco-absoluto> <loteId> | backup <origem-absoluta> <destino-novo-absoluto> | " +
         "restaurar <backup-absoluto> <destino-absoluto> --confirmar-destino <mesmo-destino-absoluto>");

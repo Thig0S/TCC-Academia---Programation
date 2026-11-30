@@ -191,6 +191,22 @@ public sealed class ExecutorImportadorProcessTests
     }
 
     [TestMethod]
+    public async Task Cli_ModeloV2EPreviaVersionadaRecusamModeloSemVersaoDeLote()
+    {
+        var modelo = Path.Combine(_diretorioTemporario, "modelo-v2-sintetico.xlsx");
+        var gerar = await ExecutarCliAsync("modelo-v2", modelo);
+        Assert.AreEqual(0, gerar.CodigoSaida, gerar.SaidaCompleta);
+        var leitura = LeitorPlanilhaImportacaoV2.Ler(modelo);
+        Assert.IsFalse(leitura.Sucesso);
+        CollectionAssert.Contains(leitura.Erros.Select(erro => erro.Codigo).ToArray(), "versao-ausente");
+
+        var previa = await ExecutarCliAsync("previa", modelo);
+        Assert.AreEqual(2, previa.CodigoSaida);
+        StringAssert.Contains(previa.SaidaCompleta, "versao-ausente");
+        Assert.IsFalse(previa.SaidaCompleta.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
     public async Task Cli_AplicarExigeCaminhosAbsolutosERecusaConteudoAlteradoAposPrevia()
     {
         var planilha = CriarPlanilhaAplicavel("planilha-alterada.xlsx");

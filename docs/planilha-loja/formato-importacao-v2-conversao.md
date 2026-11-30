@@ -146,16 +146,26 @@ destino deve ser novo; preparação/exportação não iniciam API nem acessam SQ
 ```text
 VendasEmAberto.Importador preparar-original <origem.xlsx> <diretorio-novo> <referencia-ISO>
 VendasEmAberto.Importador exportar-selecao <diretorio-trabalho> <diretorio-novo>
-VendasEmAberto.Importador modelo <destino.xlsx> --versao 2
+VendasEmAberto.Importador modelo-v2 <destino.xlsx>
 ```
 
-`modelo <destino.xlsx>` sem `--versao` continua produzindo v1. `validar`, `previa`,
-`aplicar` e `consultar-lote` selecionam contrato pela versão do arquivo; v1 não muda
-seu digest/canonicalização. Carga v2 exigirá manifesto correspondente e autorização
-posterior separada. `preparar-original` está ligado à CLI. Seu código zero significa
+`modelo <destino.xlsx>` continua produzindo v1. `validar` e `previa` selecionam o
+contrato estrutural pela versão; v2 exige `manifesto.json` ao lado do XLSX e valida
+origens/vínculos contra esse manifesto. `aplicar` continua restrito a v1 até concluir
+a tarefa de aplicação v2; v1 não muda seu digest/canonicalização. Carga v2 exigirá
+manifesto correspondente e autorização posterior separada. `preparar-original` está ligado à CLI. Seu código zero significa
 apenas que o pacote privado foi criado; decisões continuam `Revisar`, sem aprovação
 de equipe, criação de lote, aplicação ou acesso ao SQLite. Não executar contra a fonte
 real sem autorização específica para essa etapa.
+
+O leitor v2 usa o mesmo limite/proteção de pacote do leitor v1, mas valida cabeçalhos
+e tipos contra `ContratoPlanilhaImportacaoV2` e exige a versão textual `2` em todas
+as linhas de lote. A semântica valida exatamente sete resumos, inclusive abas com
+zero coordenadas, coordenadas físicas únicas, entidades existentes, vínculos tipados,
+uma origem canônica e alvos relacionados/duplicados coerentes. O manifesto adjacente
+é verificado pelo digest canônico, hash-fonte, digest financeiro e igualdade de
+coordenadas/vínculos exportados. O canonicalizador v2 é separado; nenhum código
+reescreve o digest v1.
 
 `exportar-selecao <diretorio-trabalho> <diretorio-novo>` valida as decisões e regras
 financeiras selecionadas, grava `lote-v2.xlsx` e o manifesto fechado em destino novo,

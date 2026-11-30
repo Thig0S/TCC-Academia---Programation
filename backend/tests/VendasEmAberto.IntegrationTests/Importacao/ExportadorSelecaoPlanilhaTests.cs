@@ -101,6 +101,18 @@ public sealed class ExportadorSelecaoPlanilhaTests
         var vinculos = LerTabela(xlsx, sheets["VinculosOrigens"]);
         Assert.AreEqual(3, vinculos.Count);
         Assert.AreEqual(1, vinculos.Select(row => (row["abaOriginal"], row["linhaOriginal"])).Distinct().Count());
+
+        var leituraV2 = LeitorPlanilhaImportacaoV2.Ler(Path.Combine(destino, "lote-v2.xlsx"));
+        Assert.IsTrue(leituraV2.Sucesso, string.Join(',', leituraV2.Erros.Select(erro => $"{erro.Codigo}:{erro.Aba}:{erro.Linha}:{erro.Coluna}")));
+        var manifestoV2 = JsonSerializer.Deserialize<ManifestoSelecaoPlanilhaV1>(
+            File.ReadAllText(Path.Combine(destino, "manifesto.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.IsNotNull(manifestoV2);
+        var previaV2 = CriadorPreviaPlanilhaImportacaoV2.Criar(leituraV2.Planilha!, manifestoV2!);
+        Assert.IsTrue(previaV2.PodeAplicar, string.Join(',', previaV2.Erros.Select(erro => erro.Codigo)));
+        Assert.AreEqual(resultado.DigestManifestoSha256,
+            leituraV2.Planilha!.Abas["Lote"][0].Campos["digestManifestoSha256"]);
+        Assert.AreEqual(CanonicalizadorPlanilhaImportacaoV2.CalcularDigest(leituraV2.Planilha),
+            previaV2.DigestSha256);
     }
 
     [TestMethod]
@@ -149,6 +161,55 @@ public sealed class ExportadorSelecaoPlanilhaTests
         Assert.IsFalse(resultadoColisao.Exportada);
         Assert.AreEqual("sintético", File.ReadAllText(Path.Combine(colisao, "preservar.txt")));
         Assert.IsFalse(Directory.EnumerateFiles(_diretorioTemporario, "*.sqlite", SearchOption.AllDirectories).Any());
+    }
+
+    [TestMethod]
+    public void LeitorV2_RejeitaVinculoInventadoEVersaoMistaContraManifesto()
+    {
+        var destino = Path.Combine(_diretorioTemporario, "exportacao-validacao-v2");
+        Assert.IsTrue(ExportadorSelecaoPlanilha.Exportar(_pacote, destino).Exportada);
+        var xlsx = Path.Combine(destino, "lote-v2.xlsx");
+        var manifesto = JsonSerializer.Deserialize<ManifestoSelecaoPlanilhaV1>(
+            File.ReadAllText(Path.Combine(destino, "manifesto.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.IsNotNull(manifesto);
+
+        DefinirCelulaXlsx(xlsx, "VinculosOrigens", "D2", "id-inventado-sintetico");
+        var leitura = LeitorPlanilhaImportacaoV2.Ler(xlsx);
+        Assert.IsTrue(leitura.Sucesso, string.Join(',', leitura.Erros.Select(erro => erro.Codigo)));
+        var erros = ValidadorSemanticoPlanilhaImportacaoV2.Validar(leitura.Planilha!, manifesto!);
+        CollectionAssert.Contains(erros.Select(erro => erro.Codigo).ToArray(), "origem-entidade-inexistente");
+        CollectionAssert.Contains(erros.Select(erro => erro.Codigo).ToArray(), "vinculos-divergentes-do-manifesto");
+
+        DefinirCelulaXlsx(xlsx, "VinculosOrigens", "D2", "v-sintetica-1");
+        DefinirCelulaXlsx(xlsx, "VinculosOrigens", "E2", "Duplicata");
+        var papelDuplicataIncompativel = LeitorPlanilhaImportacaoV2.Ler(xlsx);
+        Assert.IsTrue(papelDuplicataIncompativel.Sucesso);
+        var errosDuplicata = ValidadorSemanticoPlanilhaImportacaoV2.Validar(papelDuplicataIncompativel.Planilha!, manifesto!);
+        CollectionAssert.Contains(errosDuplicata.Select(erro => erro.Codigo).ToArray(), "origem-decisao-vinculo-divergente");
+
+        DefinirCelulaXlsx(xlsx, "Lote", "A3", "1");
+        var versaoMistaV2 = LeitorPlanilhaImportacaoV2.Ler(xlsx);
+        Assert.IsFalse(versaoMistaV2.Sucesso);
+        CollectionAssert.Contains(versaoMistaV2.Erros.Select(erro => erro.Codigo).ToArray(), "versao-incompativel");
+        Assert.IsFalse(LeitorPlanilhaImportacaoV1.Ler(xlsx).Sucesso);
+    }
+
+    [TestMethod]
+    public void CanonicalizadorV2_PermaneceEstavelAoReempacotarXlsx()
+    {
+        var destino = Path.Combine(_diretorioTemporario, "exportacao-reempacotamento-v2");
+        Assert.IsTrue(ExportadorSelecaoPlanilha.Exportar(_pacote, destino).Exportada);
+        var caminho = Path.Combine(destino, "lote-v2.xlsx");
+        var primeiraLeitura = LeitorPlanilhaImportacaoV2.Ler(caminho);
+        Assert.IsTrue(primeiraLeitura.Sucesso);
+        var primeiroDigest = CanonicalizadorPlanilhaImportacaoV2.CalcularDigest(primeiraLeitura.Planilha!);
+
+        using (var documento = SpreadsheetDocument.Open(caminho, isEditable: true))
+            documento.WorkbookPart!.Workbook!.Save();
+
+        var segundaLeitura = LeitorPlanilhaImportacaoV2.Ler(caminho);
+        Assert.IsTrue(segundaLeitura.Sucesso);
+        Assert.AreEqual(primeiroDigest, CanonicalizadorPlanilhaImportacaoV2.CalcularDigest(segundaLeitura.Planilha!));
     }
 
     private ResultadoExportacaoSelecaoPlanilha Exportar(string nome)
@@ -231,6 +292,17 @@ public sealed class ExportadorSelecaoPlanilhaTests
         var row = worksheet.GetFirstChild<SheetData>()!.Elements<Row>().Single(item => item.RowIndex?.Value == rowNumber);
         var coluna = new string(referencia.TakeWhile(char.IsAsciiLetter).ToArray());
         DefinirValor(row, coluna, valor, numero);
+        worksheet.Save();
+    }
+
+    private static void DefinirCelulaXlsx(string caminho, string aba, string referencia, string valor)
+    {
+        using var documento = SpreadsheetDocument.Open(caminho, isEditable: true);
+        var worksheet = ObterWorksheet(documento, aba);
+        var rowNumber = uint.Parse(new string(referencia.Where(char.IsAsciiDigit).ToArray()), CultureInfo.InvariantCulture);
+        var row = worksheet.GetFirstChild<SheetData>()!.Elements<Row>().Single(item => item.RowIndex?.Value == rowNumber);
+        var coluna = new string(referencia.TakeWhile(char.IsAsciiLetter).ToArray());
+        DefinirValor(row, coluna, valor);
         worksheet.Save();
     }
 
