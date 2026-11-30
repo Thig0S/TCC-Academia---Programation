@@ -36,6 +36,12 @@ Origens. Texto explícito para IDs/CPF/telefone e datas ISO; centavos inteiros. 
 confere blocos/reinício PC e cobertura das quatro abas. Importador não prova que o mapa
 manual contém todos os registros originais: exigir conferência humana documentada.
 Reaparição entre abas requer decisão canônica explícita, sem deduplicação por nome.
+Em `Origens`, `tipoRegistro` define a entidade incluída canonicamente; IDs relacionados
+adicionais são referências e precisam resolver para a mesma venda. Resumos por aba
+agrupam todas as finanças segundo a origem administrativa da venda; a linha canônica da
+venda deve vir dessa aba. Status textual é conferido contra alocação e `dataReferencia`:
+Paga requer liquidação integral; sem liquidação, vencimento anterior é Atrasada e
+vencimento na referência ou posterior é Pendente.
 
 Biblioteca implementada: DocumentFormat.OpenXml 3.5.1/MIT somente na Infraestrutura,
 com asset net10.0; restore locked/build Release/auditoria transitiva registrados na
@@ -79,8 +85,9 @@ Reconstrução legada preserva bases/calendário e posições pagas comprovadas;
 continua usando factories atuais. Bases positivas, números 1..N, IDs únicos, soma das
 bases, alocações integrais sem dupla liquidação e reconciliação continuam obrigatórios.
 Recebido efetivo alocado deve ser >= base; excesso explícito vira acréscimo. Soma das
-alocações efetivas é o valor do recebimento. Entrada PC 1 é paga uma vez pela própria
-base. Datas-base são obrigatórias; data de recebimento conhecida é validada no intervalo
+alocações efetivas é o valor do recebimento. `temEntrada=true` exige exatamente um
+recebimento Entrada exclusivo da parcela 1 pela própria base, sem acréscimo; data conhecida
+coincide com `dataVenda`. Datas-base são obrigatórias; data de recebimento conhecida é validada no intervalo
 venda..referência; entrada datada coincide com a venda. Ausência nunca vira data da venda.
 
 Leitor deve selecionar reconstrução adequada pela proveniência persistida e validar

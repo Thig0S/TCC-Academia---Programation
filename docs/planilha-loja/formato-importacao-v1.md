@@ -90,6 +90,9 @@ linhas não vazias revisadas e mapeadas na aba original; será comparada ao mapa
 O estado é evidência conferida da origem: verde→`Paga`, vermelho→`Atrasada`, branco
 ou sem cor→`Pendente`. Ele não substitui pagamentos/alocações comprovados e não fixa
 a situação futura, calculada pelo vencimento e pela referência atual da aplicação.
+Na validação do lote, `Paga` exige alocação integral; sem alocação, `Atrasada` exige
+vencimento anterior a `dataReferencia`, enquanto `Pendente` exige vencimento na
+referência ou posterior. A regra confere o texto preparado e não infere recebimentos.
 
 ### `Recebimentos`
 
@@ -103,8 +106,9 @@ a situação futura, calculada pelo vencimento e pela referência atual da aplic
 | 6 | `data` | Data ISO ou vazio se não comprovada |
 | 7 | `forma` | `Dinheiro`, `Pix`, `CartaoDebito`, `CartaoCredito` ou vazio se não comprovada |
 
-Entrada é a primeira parcela e seu recebimento deve liquidar exatamente a base dessa
-parcela. Histórico pode alocar uma ou mais parcelas. Cada valor total deve corresponder
+Quando `temEntrada=true`, deve existir exatamente um recebimento `Entrada`, alocado
+exclusivamente à parcela 1 e liquidando exatamente sua base; data conhecida deve
+coincidir com `dataVenda`. Histórico pode alocar uma ou mais parcelas. Cada valor total deve corresponder
 às alocações efetivas; valor sem comprovação bloqueia a carga. Ausência de data ou
 forma não cria valor, data sentinela ou meio presumido.
 
@@ -140,10 +144,19 @@ abre o XLSX original.
 | 9 | `linhaCanonica` | Inteiro positivo, obrigatório somente para duplicata |
 | 10 | `justificativaCodigo` | `Cabecalho`, `Anotacao`, `LinhaAuxiliar`, `LinhaVazia`, `Outro` ou vazio |
 
-`Incluir` aponta para IDs canônicos do registro. `DuplicataConferida` aponta para a
-linha `Incluir` canônica e não gera venda/recebimento adicional. `NaoFinanceira` não
-possui IDs financeiros e exige justificativa. Nomes/data/CPF nunca identificam ou
+`tipoRegistro` determina o ID principal canônico da linha `Incluir` (`Venda` usa vendaId,
+`Parcela` usa parcelaId e vendaId, `Recebimento` usa recebimentoId e vendaId). Outros IDs
+financeiros preenchidos são referências relacionadas, devem existir e apontar para a
+mesma venda, mas não criam outra inclusão canônica. `DuplicataConferida` aponta para a
+linha `Incluir` canônica do mesmo tipo/ID e não gera registro adicional. `NaoFinanceira`
+não possui IDs financeiros e exige justificativa. Nomes/data/CPF nunca identificam ou
 fundem vendas automaticamente.
+
+A inclusão canônica de uma venda deve estar na aba indicada em `origemAdministrativa`.
+Totais por aba agrupam venda, parcelas, recebimentos e acréscimos por essa origem da
+venda; a origem física de uma linha de parcela/recebimento pode estar em outra aba.
+Para conferência, cada coordenada física `(abaOriginal, linhaOriginal)` aparece uma vez;
+`linhasOriginaisConferidas` é comparado à quantidade de coordenadas do mapa daquela aba.
 
 ## Códigos das abas originais
 
@@ -179,3 +192,18 @@ fundem vendas automaticamente.
 O número de linhas declaradas e as somas são controles cruzados do lote preparado, não
 prova automática de completude contra a fonte. Casos ambíguos permanecem bloqueados
 até decisão/conferência local. Carga de dados reais precisa de autorização separada.
+
+## Diagnósticos semânticos sintéticos
+
+O validador informa códigos, aba/linha/coluna da cópia padronizada e não inclui valores
+de célula nem caminhos pessoais. Exemplos gerados apenas com fixtures sintéticas:
+
+| Código | Localização ilustrativa | Significado |
+| --- | --- | --- |
+| `venda-origem-inexistente` | `Parcelas`, linha 2, `vendaOrigemId` | parcela aponta para venda ausente |
+| `origem-inclusao-ausente` | `Recebimentos`, linha 2, `recebimentoOrigemId` | entidade não tem inclusão canônica em `Origens` |
+| `situacao-conferida-divergente` | `Parcelas`, linha 2, `situacaoConferidaOrigem` | situação textual não coincide com alocação/referência |
+| `total-conferencia-divergente` | `Lote`, linha 1, `totalBaseCentavos` | total declarado difere das entidades vinculadas |
+
+Esses exemplos descrevem o validador interno; não indicam que a CLI de validação/prévia
+ou qualquer carga esteja disponível.
