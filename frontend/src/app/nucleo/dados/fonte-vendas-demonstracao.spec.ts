@@ -40,6 +40,7 @@ describe('Adaptador assíncrono da demonstração', () => {
     expect(abertas).toMatchObject({ colecao: 'abertas', referencia, revisao: null });
     expect(abertas.vendas.map((venda) => venda.id)).toEqual(esperadas.map((venda) => venda.id));
     expect(abertas.vendas[0]).toMatchObject({
+      proveniencia: 'Nativa',
       referencia,
       revisao: null,
       valorTotalCentavos: esperadas[0].valorTotalCentavos,
@@ -55,6 +56,9 @@ describe('Adaptador assíncrono da demonstração', () => {
     expect(detalhe.parcelas).toHaveLength(esperadas[0].parcelas.length);
     expect(detalhe.recebimentos.length).toBeGreaterThan(0);
     expect(detalhe.recebimentos[0]).toHaveProperty('origem');
+    expect(detalhe.recebimentos.every((recebimento) => recebimento.proveniencia === 'Nativo')).toBe(
+      true,
+    );
     expect(detalhe).not.toHaveProperty('statusAdministrativo');
 
     const inexistente = await firstValueFrom(fonte.consultarVenda('id/ausente'));
@@ -89,6 +93,8 @@ describe('Adaptador assíncrono da demonstração', () => {
       totalRecebidoCentavos: demonstracao.resumo().recebidoNoMesCentavos,
     });
     expect(relatorio.recebimentosDiarios).toHaveLength(31);
+    expect(relatorio.recebimentosSemData).toEqual([]);
+    expect(relatorio.totalRecebidoSemDataCentavos).toBe(0);
     expect(
       relatorio.recebimentosDiarios.reduce((total, item) => total + item.totalCentavos, 0),
     ).toBe(relatorio.totalRecebidoCentavos);

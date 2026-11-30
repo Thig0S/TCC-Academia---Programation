@@ -32,6 +32,7 @@ function resumo(
 ): VendaResumoLeitura {
   return {
     id: idVenda,
+    proveniencia: 'Nativa',
     cliente: {
       nome: 'Cliente local sintético',
       cpf: '90000000175',
@@ -122,6 +123,7 @@ function detalhe(
       data: '2027-01-02',
       forma: 'Dinheiro',
       origem: 'Entrada',
+      proveniencia: 'Nativo',
       valorCentavos: 2000,
       acrescimoCentavos: 0,
       observacao: '',
@@ -134,6 +136,7 @@ function detalhe(
       data: pagamento.data ?? referencia,
       forma: pagamento.forma ?? 'Pix',
       origem: 'Individual',
+      proveniencia: 'Nativo',
       valorCentavos: pagamento.valorCentavos,
       acrescimoCentavos: Math.max(
         0,

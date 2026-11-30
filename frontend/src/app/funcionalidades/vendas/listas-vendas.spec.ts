@@ -20,6 +20,7 @@ const referenciaTeste = '2026-01-31';
 function resumoTeste(colecao: ColecaoVendas, indice: number): VendaResumoLeitura {
   return {
     id: `${colecao}/venda/${indice}`,
+    proveniencia: 'Nativa',
     cliente: {
       nome: `Cliente ${colecao} ${String(indice).padStart(2, '0')}`,
       cpf: `90000000${String(indice).padStart(3, '0')}75`,

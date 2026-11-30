@@ -1,8 +1,10 @@
 export type StatusAdministrativoLeitura = 'Ativo' | 'Inativo' | 'Prejuízo';
 export type FormaPagamentoLeitura = 'Dinheiro' | 'Pix' | 'Cartão de débito' | 'Cartão de crédito';
+export type ProvenienciaVendaLeitura = 'Nativa' | 'Importada';
+export type ProvenienciaRecebimentoLeitura = 'Nativo' | 'Importado';
 export type SituacaoVendaLeitura = 'Quitada' | 'Atrasada' | 'Próximos dias' | 'Em aberto';
 export type SituacaoParcelaLeitura = 'Paga' | 'Atrasado' | 'Próximos dias' | 'Aberto';
-export type OrigemRecebimentoLeitura = 'Entrada' | 'Lote' | 'Individual';
+export type OrigemRecebimentoLeitura = 'Entrada' | 'Lote' | 'Individual' | 'Histórico importado';
 export type ColecaoVendas = 'abertas' | 'quitadas' | 'inativas' | 'prejuizos';
 
 export interface ColecaoVendasLeitura {
@@ -14,14 +16,15 @@ export interface ColecaoVendasLeitura {
 
 export interface ClienteLeitura {
   readonly nome: string;
-  readonly cpf: string;
-  readonly telefone: string;
+  readonly cpf: string | null;
+  readonly telefone: string | null;
   readonly descricao: string | null;
 }
 
 /** Resumo independente da entidade de domínio, pronto para as consultas de tela. */
 export interface VendaResumoLeitura {
   readonly id: string;
+  readonly proveniencia: ProvenienciaVendaLeitura;
   readonly cliente: ClienteLeitura;
   readonly dataVenda: string;
   readonly statusAdministrativo: StatusAdministrativoLeitura;
@@ -59,9 +62,10 @@ export interface AlocacaoLeitura {
 
 export interface RecebimentoLeitura {
   readonly id: string;
-  readonly data: string;
-  readonly forma: FormaPagamentoLeitura;
+  readonly data: string | null;
+  readonly forma: FormaPagamentoLeitura | null;
   readonly origem: OrigemRecebimentoLeitura;
+  readonly proveniencia: ProvenienciaRecebimentoLeitura;
   readonly valorCentavos: number;
   readonly acrescimoCentavos: number;
   readonly observacao: string;
@@ -99,8 +103,18 @@ export interface RecebimentoMensalLeitura {
   readonly id: string;
   readonly venda: VendaResumoLeitura;
   readonly origem: OrigemRecebimentoLeitura;
+  readonly proveniencia: ProvenienciaRecebimentoLeitura;
   readonly data: string;
-  readonly forma: FormaPagamentoLeitura;
+  readonly forma: FormaPagamentoLeitura | null;
+  readonly valorCentavos: number;
+}
+
+export interface RecebimentoSemDataLeitura {
+  readonly id: string;
+  readonly venda: VendaResumoLeitura;
+  readonly origem: OrigemRecebimentoLeitura;
+  readonly proveniencia: ProvenienciaRecebimentoLeitura;
+  readonly forma: FormaPagamentoLeitura | null;
   readonly valorCentavos: number;
 }
 
@@ -132,12 +146,14 @@ export interface RelatorioMensalLeitura {
   readonly inicioMes: string;
   readonly fimMes: string;
   readonly recebimentos: readonly RecebimentoMensalLeitura[];
+  readonly recebimentosSemData: readonly RecebimentoSemDataLeitura[];
   readonly recebimentosDiarios: readonly RecebimentoDiarioLeitura[];
   readonly vendasDoMes: readonly VendaResumoLeitura[];
   readonly saldos: readonly SaldoMensalLeitura[];
   readonly parcelasAtrasadas: readonly ParcelaAtrasadaMensalLeitura[];
   readonly parcelasPrejuizo: readonly ParcelaPrejuizoMensalLeitura[];
   readonly totalRecebidoCentavos: number;
+  readonly totalRecebidoSemDataCentavos: number;
   readonly quantidadeVendasMes: number;
   readonly totalVendasMesCentavos: number;
   readonly totalEmAbertoCentavos: number;

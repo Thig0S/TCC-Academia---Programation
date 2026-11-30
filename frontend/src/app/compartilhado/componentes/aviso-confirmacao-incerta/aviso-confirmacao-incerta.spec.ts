@@ -21,6 +21,7 @@ const idVenda = 'venda/opaca%2Fexterna';
 function resumo(id = 'venda-similar', ref = referencia): VendaResumoLeitura {
   return {
     id,
+    proveniencia: 'Nativa',
     cliente: {
       nome: 'Cliente semelhante',
       cpf: '90000000175',

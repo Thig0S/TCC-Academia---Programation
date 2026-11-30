@@ -33,6 +33,7 @@ function vendaResumo(
 ): VendaResumoLeitura {
   return {
     id,
+    proveniencia: 'Nativa',
     cliente: {
       nome,
       cpf: '90000000175',
@@ -101,6 +102,7 @@ function relatorioMensal(
             id: 'entrada/1',
             venda: resumo,
             origem: 'Entrada',
+            proveniencia: 'Nativo',
             data: dataDoMes(mes, 1),
             forma: 'Dinheiro',
             valorCentavos: 100,
@@ -109,6 +111,7 @@ function relatorioMensal(
             id: 'lote/2',
             venda: resumo,
             origem: 'Lote',
+            proveniencia: 'Nativo',
             data: dataDoMes(mes, Math.min(10, diasNoMes(ano, numeroMes))),
             forma: 'Cartão de débito',
             valorCentavos: 200,
@@ -117,11 +120,13 @@ function relatorioMensal(
             id: 'individual/3',
             venda: resumo,
             origem: 'Individual',
+            proveniencia: 'Nativo',
             data: fimMes,
             forma: 'Pix',
             valorCentavos: 300,
           },
         ],
+    recebimentosSemData: [],
     recebimentosDiarios: Array.from({ length: diasNoMes(ano, numeroMes) }, (_, indice) => ({
       data: dataDoMes(mes, indice + 1),
       totalCentavos: mensalVazio ? 0 : indice === 0 ? 125 : indice === 9 ? 250 : 0,
@@ -168,6 +173,7 @@ function relatorioMensal(
     // Totais da resposta são deliberadamente independentes das linhas da fixture:
     // a tela deve apresentá-los, não recalculá-los no browser.
     totalRecebidoCentavos: mensalVazio ? 0 : 9999,
+    totalRecebidoSemDataCentavos: 0,
     quantidadeVendasMes: mensalVazio ? 0 : 7,
     totalVendasMesCentavos: mensalVazio ? 0 : 8888,
     totalEmAbertoCentavos: 7777,
