@@ -1,6 +1,6 @@
 # Planilha de vendas da loja
 
-## Atualização de planejamento — 29/11/2026
+## Atualização de planejamento — 30/11/2026
 
 As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As decisões
 atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
@@ -11,8 +11,9 @@ implementados no domínio/contratos backend; relatório mensal backend já separ
 total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
 e tabelas de lote/origem passou em fixtures sintéticas; o leitor também reabre legado e
 pagamentos nativos completos em venda importada, recusando corrupções. Gravador comercial
-preserva proveniência e metadados do lote em comandos; CLI de carga/backup e gravação atômica
-de novos lotes, UI e recuperação seguem pendentes. Contato e metadados
+preserva proveniência e metadados do lote em comandos; CLI de backup verificável também está
+implementada, sem aplicar migrations. Carga/gravação atômica de novos lotes, restauração,
+UI e recuperação seguem pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.
@@ -34,9 +35,11 @@ executada.
   read-only e o preflight de segurança do pacote também estão implementados na Infraestrutura.
   São recusados pacotes inválidos, fórmulas, macros, links externos, criptografia e
   mesclagens; aplicam-se limites de 20/200 MiB, 100 mil linhas com conteúdo e 32 mil
-  caracteres por célula. A CLI ainda não expõe validar/prévia/aplicar/backup/restaurar/
-  consultar-lote; esses passos seguem pendentes no apply e serão desenvolvidos/testados
-  com fixtures sintéticas. O importador não interpreta o original. Preparação preenchida,
+  caracteres por célula. A CLI ainda não expõe validar/prévia/aplicar/restaurar/
+  consultar-lote. O comando `backup` produz destino SQLite novo e verifica integridade,
+  FKs, schema reconhecido (inclusive migration anterior conhecida sem aplicá-la), revisão,
+  metadados e reabertura antes de publicar. O importador não interpreta o original.
+  Preparação preenchida,
   conferência e carga real ficam para autorização própria.
 - O contrato exato do modelo padronizado está em
   [formato-importacao-v1.md](formato-importacao-v1.md); o gerador cria somente cabeçalhos.
@@ -44,17 +47,31 @@ executada.
 ## Salvaguarda antes de uma versão com migration
 
 A API local aplica migrations no startup. Não iniciar a versão com a migration nova
-contra uma base operacional até haver backup compatível verificado. Antes de uma futura
-atualização, encerrar a API e todos os consumidores, criar backup para destino novo usando
-a ferramenta de backup da versão compatível, verificar integridade, FKs, schema e
-reabertura com revisão/IDs preservados, e só então iniciar a versão nova. A CLI de backup
-verificado ainda não foi implementada; portanto, essa atualização operacional permanece
-bloqueada nesta etapa. Cópia simples do arquivo principal com WAL ativo não é backup
+contra uma base operacional até haver backup compatível verificado. O comando local é:
+
+```powershell
+dotnet run --project backend/src/VendasEmAberto.Importador -- backup `
+  "C:\caminho\absoluto\vendas.sqlite" `
+  "C:\caminho\absoluto\vendas-backup.sqlite"
+```
+
+Origem e destino devem ser absolutos e distintos; a origem deve ser um banco de vendas
+íntegro com schema atual ou prefixo conhecido de migrations, a pasta do destino deve existir
+e o arquivo de destino ainda não pode existir. Encerre a API e os consumidores antes da
+operação. O comando adquire o lease cooperativo da origem, usa `BackupDatabase` para incluir
+dados confirmados em WAL, valida `integrity_check`, FKs, schema, revisão e igualdade dos
+objetos/linhas após reabertura, sem `Migrate`/`EnsureCreated`; publica o arquivo verificado
+por move sem sobrescrever. Saída padrão não imprime caminhos/dados; código 0 indica backup
+criado e verificado (2 inválido, 3 conflito/lease ocupado, 4 indisponível/falha).
+
+Nenhum backup real foi criado nesta Change; portanto, a atualização operacional continua
+bloqueada até um backup real compatível ser criado e conferido com autorização própria.
+Cópia simples do arquivo principal com WAL ativo não é backup
 consistente. O downgrade EF é recusado para não substituir desconhecidos por sentinelas ou
 apagar proveniência/lotes; retorno exige restauração offline e explícita do backup verificado.
 O host mantém exclusão cooperativa em arquivo `.lease` lateral durante startup e uso, e a
-libera após o encerramento completo. Ao serem implementados, backup/restauração/carga CLI
-deverão adquirir o mesmo lease antes de abrir ou alterar o banco. Ele coordena apenas esta
+libera após o encerramento completo. Backup já adquire o mesmo lease antes de abrir a origem;
+carga/restauração CLI também deverão fazê-lo antes de abrir ou alterar o banco. Ele coordena apenas esta
 aplicação: ferramentas externas, aliases por link simbólico e alguns filesystems remotos
 podem ignorá-lo; encerre tais consumidores e respeite os locks SQLite/OS.
 

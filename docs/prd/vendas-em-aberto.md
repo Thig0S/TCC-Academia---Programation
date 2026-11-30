@@ -13,9 +13,10 @@ Projeção e contrato backend agora separam coleção/total não mensal de receb
 schema SQLite de proveniência/lote tem migration nova validada com fixtures sintéticas;
 leitor SQLite reidrata registros nativos/importados e rejeita metadados corrompidos;
 gravador comercial preserva proveniência e metadados de lote em edição/status/baixa/correção;
-lease lateral exclusivo agora é mantido pelo host durante preparo/uso da API; a ligação nas
-operações destrutivas CLI ainda aguarda esses comandos. CLI de prévia/carga, gravação
-atômica de lotes e seção visual permanecem pendentes, sem carga real autorizada ou executada.
+lease lateral exclusivo agora é mantido pelo host e usado pelo comando `backup`; CLI de backup
+verifica integridade, FKs, schema e reabertura, aceitando schema antigo conhecido sem migrar.
+CLI de prévia/carga, gravação atômica de lotes, restauração e seção visual permanecem
+pendentes, sem backup operacional ou carga real autorizada/executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

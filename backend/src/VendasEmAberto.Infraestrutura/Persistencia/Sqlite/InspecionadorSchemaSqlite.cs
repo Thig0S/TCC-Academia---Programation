@@ -15,7 +15,8 @@ internal static class InspecionadorSchemaSqlite
         VendasDbContext contexto,
         string caminho,
         IReadOnlyList<string> migracoesConhecidas,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SqliteOpenMode modoConexao = SqliteOpenMode.ReadWrite)
     {
         if (new FileInfo(caminho).Length == 0)
         {
@@ -23,7 +24,7 @@ internal static class InspecionadorSchemaSqlite
         }
 
         await using var conexao = new SqliteConnection(
-            OpcoesVendasDbContext.CriarStringConexao(caminho, SqliteOpenMode.ReadWrite));
+            OpcoesVendasDbContext.CriarStringConexao(caminho, modoConexao));
         await conexao.OpenAsync(cancellationToken);
 
         var applicationId = await ConsultarPragmaAsync(conexao, "application_id", cancellationToken);

@@ -17,8 +17,10 @@ e tabelas de lote/origem está implementada; leitor reidrata os dois caminhos e 
 proveniência/nulabilidade/enum corrompidos, e a inspeção confere o schema aplicado antes
 de migrar. O gravador comercial agora persiste proveniência nos inserts, preserva
 mapeamentos/metadados do lote durante edição/status/baixa/correção e recusa reclassificação
-ou inclusão importada fora da transação de carga. Escritor de lotes, CLI de prévia/carga/
-backup, UI coordenada e recuperação seguem pendentes. Carga real,
+ou inclusão importada fora da transação de carga. CLI `backup` cria somente destino novo,
+valida integrity/FKs/schema/revisão e compara conteúdo após reabertura, inclusive schema
+Inicial conhecido sem migration implícita. Escritor de lotes, CLI de prévia/carga/restauração,
+UI coordenada e recuperação seguem pendentes. Carga real,
 preparação de arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -45,8 +47,8 @@ histórico e proteção local. Incluir backup/restauração verificáveis e ajus
   existente exige salvaguarda anterior ao início da versão nova.
 - O console e o modelo vazio v1, leitor estrutural read-only e preflight de segurança
   do pacote XLSX estão implementados. Validador semântico read-only verifica chaves,
-  vínculos, origens, situações, entrada e totais declarados. Prévia/carga, proveniência,
-  backup/restauração ainda não existem.
+  vínculos, origens, situações, entrada e totais declarados. Prévia/carga e restauração
+  ainda não existem; o comando `backup` foi implementado posteriormente nesta Change.
 
 ### 4. Síntese da entrevista
 
@@ -228,9 +230,9 @@ O lease implementado é um arquivo lateral estável ao lado do banco, derivado d
 estado ou dados e não é removido ao liberar, evitando corrida por exclusão/recriação do
 inode. O host adquire antes de criar/inspecionar/migrar o banco e mantém o stream até
 `ApplicationStopped`; falha de startup libera por escopo. A classe pública de Infraestrutura
-é compartilhada pelo projeto Importador, mas ainda não há comando destrutivo CLI para ligar
-ao lease; cada operação será obrigada a adquirir o mesmo lock antes de abrir a base, nas
-tarefas 4.2/4.3. Aliases por links simbólicos e filesystems de rede/remotos podem não
+é compartilhada pelo projeto Importador e o comando `backup` já o adquire antes de abrir a
+origem. Aplicação/restauração também deverão adquirir o mesmo lock antes de abrir ou alterar
+a base nas tarefas 5.1/5.4 e 4.3. Aliases por links simbólicos e filesystems de rede/remotos podem não
 compartilhar a mesma semântica de caminho/lock; são limites explícitos, não proteção contra
 ferramentas externas.
 Antes de mutação/migração da ferramenta, produzir backup consistente,
@@ -296,17 +298,19 @@ da última migration conhecida aplicada antes de permitir upgrade; para schema a
 compara com o modelo EF vigente. Drift de colunas, checks, índices ou FKs recusa sem
 mutação, em vez de tentar reparar durante o startup.
 
-Até a ferramenta de backup compatível estar implementada, nenhuma base operacional
-deve ser aberta pela nova versão que migra no startup. Antes de uma atualização futura,
-encerrar consumidores e executar backup consistente verificável com uma versão compatível;
-não tratar cópia simples do arquivo SQLite com WAL ativo como backup válido. A CLI de
-backup e o runbook executável são entregas próprias de IMP-03/04.
-
-Backup via Microsoft.Data.Sqlite `BackupDatabase` para destino novo; não copiar só o
-arquivo principal com WAL ativo. Conferir `integrity_check`, FKs, schema e reabertura
-de snapshot/revisão/lote. Backup deve preservar schema antigo também, antes de migrar.
-Documentar execução do backup com versão compatível antes de iniciar a nova API
-(o host atual migra automaticamente). Ferramenta não habilita migração de banco alheio.
+Até existir backup real compatível, nenhuma base operacional deve ser aberta pela nova
+versão que migra no startup. A CLI `backup <origem-absoluta> <destino-novo-absoluto>` foi
+implementada sem dependência de startup/API: exige pasta existente e destino inexistente,
+adquire o lease, abre a origem sem escrita e reconhece schema atual ou prefixo conhecido
+de migrations sem `Migrate`/`EnsureCreated`. Usa Microsoft.Data.Sqlite `BackupDatabase`;
+valida `integrity_check`, FKs, revisão e schema, e compara após reabertura objetos SQL e
+conteúdo de todas as tabelas antes do move sem overwrite. Fixtures sintéticas testam WAL
+com alterações confirmadas ainda no WAL, preservação de lote/mapeamento/revisão, schema
+Inicial sem migrar, arquivo/schema/FK inválidos, destino existente/igual, acesso negado e
+lease ocupado. O CLI não informa caminho ou dados na saída. Nenhum backup operacional foi
+criado; uma versão compatível deve produzir backup verificado antes de atualizar o host.
+Ferramenta não habilita migração de banco alheio; CLI de carga ainda deve exigir backup
+compatível verificado como precondição, tarefa 5.1.
 
 Restauração offline exige confirmação de origem/destino e salvaguarda do banco de
 destino. Restaurar/verificar em arquivo temporário no mesmo volume antes da substituição;
@@ -356,7 +360,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
-| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.2 (migration, inspeção/reidratação) concluídas em SQLite sintético; escrita de lote e backup/restauração pendentes |
+| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.3, lease do host e criação/verificação de backup passam em SQLite sintético; lote atômico e restauração pendentes |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
