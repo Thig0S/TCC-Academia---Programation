@@ -188,9 +188,11 @@ com finalidade `Avaliacao`, escopo suportado, sete totais e entidades/vínculos 
 
 Não abra duas stacks sobre o mesmo arquivo. Reload/reinício usam o mesmo SQLite e preservam as
 simulações confirmadas; escolher outra base vazia é a única forma de recomeçar, sem reset ou
-restauração automática. A UI ainda consulta o endpoint de sessão e apresenta os avisos nos
-passos seguintes desta Change; até concluir essa integração, não trate a abertura da stack como
-uma sessão de avaliação pronta para uso humano.
+restauração automática. O backend oferece `GET /api/v1/sessao` com Bearer e `Cache-Control:
+no-store`; responde somente modo local ou modo de avaliação com `loteId` opaco e escopo, sem
+caminho/hash/manifesto/segredo. O mapper Angular estrito está disponível, mas a UI ainda não
+consome esse contexto nem apresenta os avisos persistentes; até concluir DAD-05.3, não trate a
+abertura da stack como uma sessão de avaliação pronta para uso humano.
 
 ### 6. Restaurar backup com salvaguarda
 
