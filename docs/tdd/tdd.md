@@ -9,9 +9,10 @@ RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no H
 apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
 Contrato/modelo v1, leitor estrutural read-only, validador semântico, prévia/digest
 imutáveis em memória e reconstrução financeira legada com proveniência/contato ausente
-e recebimentos com data/forma ausentes estão implementados no domínio; respostas backend
-permitem esses nulls. CLI de prévia, persistência/migração, seção/total de não datados,
-UI coordenada, carga e recuperação seguem pendentes. Carga real, preparação de arquivo
+e recebimentos com data/forma ausentes estão implementados no domínio; baixa nativa segue
+sequencial em importadas e correção continua limitada a recebimento Individual nativo.
+Respostas backend permitem esses nulls. CLI de prévia, persistência/migração, seção/total
+de não datados, UI coordenada, carga e recuperação seguem pendentes. Carga real, preparação de arquivo
 preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -290,7 +291,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
-| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.3 concluídas; correção nativa de legado e seção/total sem data pendentes |
+| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.4 concluídas; seção/total de não datados pendente |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Planejada, não implementada |
