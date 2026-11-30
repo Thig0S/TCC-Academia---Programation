@@ -3,6 +3,7 @@
 const API_CONTEXT = '^/api/v1(?:/|\\?|$)';
 const API_PATH = /^\/api\/v1(?:\/|\?|$)/;
 const REJECTED_PATH = '/__proxy_gate_rejected__';
+const DEFAULT_UI_PORT = 4200;
 const HOST = '127.0.0.1:4200';
 const ORIGIN = 'http://127.0.0.1:4200';
 const DEFAULT_BACKEND_PORT = 5070;
@@ -37,9 +38,23 @@ function readProxySettings(environment) {
     }
   }
 
+  const configuredUiPort = environment.VendasLocal__PortaInterface;
+  let uiPort = DEFAULT_UI_PORT;
+  if (configuredUiPort !== undefined) {
+    if (typeof configuredUiPort !== 'string' || !/^\d+$/.test(configuredUiPort)) {
+      throw new Error('VendasLocal__PortaInterface must be an integer from 1024 through 65535.');
+    }
+    uiPort = Number(configuredUiPort);
+    if (!Number.isSafeInteger(uiPort) || uiPort < MIN_BACKEND_PORT || uiPort > MAX_BACKEND_PORT) {
+      throw new Error('VendasLocal__PortaInterface must be an integer from 1024 through 65535.');
+    }
+  }
+
   return {
     secret,
     target: `http://127.0.0.1:${port}`,
+    host: `127.0.0.1:${uiPort}`,
+    origin: `http://127.0.0.1:${uiPort}`,
   };
 }
 
@@ -73,7 +88,7 @@ function getSingleHeader(headers, name) {
   };
 }
 
-function validateProxyRequest(request) {
+function validateProxyRequest(request, expectedHost = HOST, expectedOrigin = ORIGIN) {
   if (!request || typeof request.url !== 'string' || !API_PATH.test(request.url)) {
     return false;
   }
@@ -99,10 +114,10 @@ function validateProxyRequest(request) {
   const host = getSingleHeader(headers, 'host');
   const fetchSite = getSingleHeader(headers, 'sec-fetch-site');
   const origin = getSingleHeader(headers, 'origin');
-  if (!host.valid || !host.present || host.value !== HOST) return false;
+  if (!host.valid || !host.present || host.value !== expectedHost) return false;
   if (!fetchSite.valid || !fetchSite.present || fetchSite.value !== 'same-origin') return false;
   if (!origin.valid) return false;
-  if (origin.present && origin.value !== ORIGIN) return false;
+  if (origin.present && origin.value !== expectedOrigin) return false;
   if ((request.method === 'POST' || request.method === 'PUT') && !origin.present) {
     return false;
   }
@@ -159,7 +174,7 @@ function sanitizeProxyError(error, request, response) {
 }
 
 function createLocalProxyConfiguration(environment = process.env) {
-  const { secret, target } = readProxySettings(environment);
+  const { secret, target, host, origin } = readProxySettings(environment);
 
   return {
     [API_CONTEXT]: {
@@ -167,7 +182,7 @@ function createLocalProxyConfiguration(environment = process.env) {
       changeOrigin: true,
       ws: true,
       bypass(request, response) {
-        if (!validateProxyRequest(request)) return denyRequest(request, response);
+        if (!validateProxyRequest(request, host, origin)) return denyRequest(request, response);
         return undefined;
       },
       configure(proxyServer) {
@@ -189,6 +204,7 @@ function createLocalProxyConfiguration(environment = process.env) {
 module.exports = {
   API_CONTEXT,
   DEFAULT_BACKEND_PORT,
+  DEFAULT_UI_PORT,
   HOST,
   ORIGIN,
   REJECTED_PATH,

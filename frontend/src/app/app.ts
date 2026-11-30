@@ -35,13 +35,14 @@ export class App {
   private readonly injector = inject(Injector);
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   private focoPendente?: AfterRenderRef;
+  private observadorFoco?: MutationObserver;
   private ultimoDestino?: string;
 
   constructor() {
     // Captura e mantém a referência da fonte efetiva desde a abertura do app.
     void this.fonte.referencia;
     this.router.events.pipe(takeUntilDestroyed()).subscribe((evento) => {
-      if (evento instanceof NavigationStart) this.focoPendente?.destroy();
+      if (evento instanceof NavigationStart) this.cancelarFocoPendente();
       if (!(evento instanceof NavigationEnd)) return;
       const mudou =
         this.ultimoDestino !== undefined && this.ultimoDestino !== evento.urlAfterRedirects;
@@ -58,13 +59,56 @@ export class App {
                   ),
                 ].find((item) => item.dataset['focoFormulario'] === chave)
               : null;
-            (
-              acionador ?? this.elemento.nativeElement.querySelector<HTMLElement>('main h1')
-            )?.focus();
+            if (acionador) {
+              acionador.focus();
+              return;
+            }
+            this.focarConteudoDaRota(evento.id);
           }
         },
         { injector: this.injector },
       );
     });
+  }
+
+  private focarConteudoDaRota(navegacaoId: number): void {
+    const principal = this.elemento.nativeElement.querySelector<HTMLElement>('main');
+    if (!principal) return;
+
+    const estadoOcupado = () =>
+      principal.matches('[aria-busy="true"]') ||
+      principal.querySelector('[aria-busy="true"]') !== null;
+    if (!estadoOcupado()) {
+      principal.querySelector<HTMLElement>('h1')?.focus();
+      return;
+    }
+
+    // The loading heading is temporary. Keep focus on the persistent landmark
+    // while its contents are replaced, then move it to the completed page title.
+    principal.focus();
+    this.observadorFoco = new MutationObserver(() => {
+      if (estadoOcupado()) return;
+      this.observadorFoco?.disconnect();
+      this.observadorFoco = undefined;
+      if (
+        this.router.lastSuccessfulNavigation()?.id === navegacaoId &&
+        document.activeElement === principal
+      ) {
+        principal.querySelector<HTMLElement>('h1')?.focus();
+      }
+    });
+    this.observadorFoco.observe(principal, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      attributeFilter: ['aria-busy'],
+    });
+  }
+
+  private cancelarFocoPendente(): void {
+    this.focoPendente?.destroy();
+    this.focoPendente = undefined;
+    this.observadorFoco?.disconnect();
+    this.observadorFoco = undefined;
   }
 }

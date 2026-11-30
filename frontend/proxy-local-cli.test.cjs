@@ -12,7 +12,9 @@ const { chromium } = require('@playwright/test');
 
 const FRONTEND_DIRECTORY = __dirname;
 const UI_HOST = '127.0.0.1';
-const UI_PORT = 4200;
+const UI_PORT = Number(
+  process.env.PLAYWRIGHT_PROXY_TEST_UI_PORT ?? process.env.PLAYWRIGHT_LOCAL_UI_PORT ?? 4200,
+);
 const UI_ORIGIN = `http://${UI_HOST}:${UI_PORT}`;
 
 function listen(server, port = 0) {
@@ -34,7 +36,9 @@ async function assertUiPortAvailable() {
   try {
     await listen(probe, UI_PORT);
   } catch {
-    throw new Error('A porta local 4200 já está ocupada; o teste não reutiliza processo alheio.');
+    throw new Error(
+      `A porta local ${UI_PORT} já está ocupada; o teste não reutiliza processo alheio.`,
+    );
   }
   await closeServer(probe);
 }
@@ -198,14 +202,15 @@ test(
     const localProcess = spawn(
       process.platform === 'win32' ? (process.env.ComSpec ?? 'cmd.exe') : 'npm',
       process.platform === 'win32'
-        ? ['/d', '/s', '/c', 'npm.cmd run start:local']
-        : ['run', 'start:local'],
+        ? ['/d', '/s', '/c', `npm.cmd run start:local -- --port ${UI_PORT}`]
+        : ['run', 'start:local', '--', '--port', String(UI_PORT)],
       {
         cwd: FRONTEND_DIRECTORY,
         env: {
           ...process.env,
           Backend__SegredoLocal: secret,
           Backend__Porta: String(backendPort),
+          VendasLocal__PortaInterface: String(UI_PORT),
           DEBUG: 'vite:proxy',
           PORT: '4300',
         },

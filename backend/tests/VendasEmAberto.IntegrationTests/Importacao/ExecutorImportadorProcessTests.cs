@@ -39,6 +39,22 @@ public sealed class ExecutorImportadorProcessTests
     }
 
     [TestMethod]
+    public void CriarPlanilhaSinteticaParaE2eLocal()
+    {
+        var caminhoConfigurado = Environment.GetEnvironmentVariable("VENDAS_E2E_FIXTURE_PATH");
+        var caminho = string.IsNullOrWhiteSpace(caminhoConfigurado)
+            ? Path.Combine(_diretorioTemporario, "fixture-e2e-sintetica.xlsx")
+            : caminhoConfigurado;
+        Assert.IsTrue(Path.IsPathFullyQualified(caminho));
+        Assert.IsFalse(File.Exists(caminho));
+
+        CriarPlanilhaAplicavelNoCaminho(caminho);
+
+        Assert.IsTrue(File.Exists(caminho));
+        Assert.IsTrue(new FileInfo(caminho).Length > 0);
+    }
+
+    [TestMethod]
     public async Task Cli_ModeloValidarPreviaBackupERespostasDeErroSaoSeguras()
     {
         var modelo = Path.Combine(_diretorioTemporario, "modelo-sintetico.xlsx");
@@ -235,6 +251,12 @@ public sealed class ExecutorImportadorProcessTests
     private string CriarPlanilhaAplicavel(string nome)
     {
         var caminho = Path.Combine(_diretorioTemporario, nome);
+        CriarPlanilhaAplicavelNoCaminho(caminho);
+        return caminho;
+    }
+
+    private static void CriarPlanilhaAplicavelNoCaminho(string caminho)
+    {
         GeradorModeloPlanilhaImportacao.Gerar(caminho);
         var planilha = AplicadorLoteImportacaoSqliteTests.CriarPlanilhaSintetica();
         using var documento = SpreadsheetDocument.Open(caminho, isEditable: true);
@@ -272,7 +294,6 @@ public sealed class ExecutorImportadorProcessTests
         }
 
         workbook.Save();
-        return caminho;
     }
 
     private static Cell CriarCelula(
