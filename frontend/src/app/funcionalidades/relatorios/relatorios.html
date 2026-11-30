@@ -337,7 +337,7 @@
                       >{{ item.venda.cliente.nome }}</a
                     >
                   </td>
-                  <td>{{ item.forma }}</td>
+                  <td>{{ item.forma ?? 'Desconhecida no histórico' }}</td>
                   <td>{{ formatarDinheiro(item.valorCentavos) }}</td>
                 </tr>
               }
@@ -354,6 +354,90 @@
     }
   </div>
 </details>
+
+<section
+  class="mb-6 rounded-xl border-[1px] border-border bg-surface p-3 shadow-sm sm:p-4"
+  aria-labelledby="recebimentos-sem-data"
+>
+  <header class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <h2 id="recebimentos-sem-data" class="mb-0 text-lg font-semibold tracking-tight">
+      Recebimentos históricos sem data
+    </h2>
+    @if (relatorio) {
+      <p class="m-0 text-text-muted">
+        Total de todo o histórico:
+        <strong class="font-semibold tabular-nums text-success">
+          {{ formatarDinheiro(relatorio.totalRecebidoSemDataCentavos) }}
+        </strong>
+      </p>
+    } @else {
+      <p class="m-0 text-text-muted">Aguardando a consulta do relatório.</p>
+    }
+  </header>
+  <p id="orientacao-recebimentos-sem-data" class="mb-3 text-sm text-text-muted">
+    Valores recebidos sem data comprovada, em todos os status. Não pertencem ao mês selecionado, ao
+    gráfico diário nem à tabela de movimentos mensais; continuam incluídos no pago e no saldo de
+    cada venda.
+  </p>
+  @if (relatorio) {
+    @if (relatorio.recebimentosSemData.length) {
+      <div
+        class="max-w-full overflow-x-auto rounded-lg border-[1px] border-border"
+        role="region"
+        aria-label="Tabela de recebimentos sem data"
+        aria-describedby="orientacao-recebimentos-sem-data orientacao-tabela-sem-data"
+        tabindex="0"
+      >
+        <p id="orientacao-tabela-sem-data" class="sr-only">
+          Tabela completa, sem paginação. Ao focar nesta região, use as setas do teclado para
+          percorrer as colunas.
+        </p>
+        <table
+          class="w-full min-w-max border-collapse bg-surface text-left text-lg leading-5 [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-muted [&_th]:px-2.5 [&_th]:py-2 [&_th]:font-semibold [&_td]:whitespace-nowrap [&_td]:border-b [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1 [&_td:last-child]:text-right [&_td:last-child]:tabular-nums"
+        >
+          <caption>
+            Recebimentos históricos sem data, sem atribuição a mês
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Venda</th>
+              <th scope="col">Origem</th>
+              <th scope="col">Forma</th>
+              <th scope="col">Valor recebido</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of relatorio.recebimentosSemData; track item.id) {
+              <tr>
+                <td>
+                  <a
+                    [routerLink]="['/vendas', item.venda.id]"
+                    [attr.aria-label]="
+                      'Abrir detalhes da venda de ' +
+                      item.venda.cliente.nome +
+                      ', ID ' +
+                      item.venda.id
+                    "
+                    >{{ item.venda.cliente.nome }}</a
+                  >
+                </td>
+                <td>{{ item.origem }}</td>
+                <td>{{ item.forma ?? 'Desconhecida no histórico' }}</td>
+                <td>{{ formatarDinheiro(item.valorCentavos) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="mb-0 rounded-lg bg-surface-muted p-3 text-text-muted" role="status">
+        Nenhum recebimento histórico sem data.
+      </p>
+    }
+  } @else {
+    <p class="mb-0 text-text-muted">Os recebimentos sem data serão exibidos após a consulta.</p>
+  }
+</section>
 
 <p id="orientacao-recebimentos-relatorio" class="sr-only">
   Tabela com rolagem horizontal local. Ao focar nesta região, use as setas do teclado para percorrer
@@ -508,8 +592,14 @@
                       >{{ item.venda.cliente.nome }}</a
                     >
                   </td>
-                  <td>{{ item.venda.cliente.cpf }}</td>
-                  <td>{{ item.venda.cliente.telefone }}</td>
+                  <td>
+                    {{ contatoOuDesconhecido(item.venda.cliente.cpf, item.venda.proveniencia) }}
+                  </td>
+                  <td>
+                    {{
+                      contatoOuDesconhecido(item.venda.cliente.telefone, item.venda.proveniencia)
+                    }}
+                  </td>
                   <td>
                     {{
                       item.primeiroVencimentoPendente
@@ -602,8 +692,14 @@
                       >{{ item.venda.cliente.nome }}</a
                     >
                   </td>
-                  <td>{{ item.venda.cliente.cpf }}</td>
-                  <td>{{ item.venda.cliente.telefone }}</td>
+                  <td>
+                    {{ contatoOuDesconhecido(item.venda.cliente.cpf, item.venda.proveniencia) }}
+                  </td>
+                  <td>
+                    {{
+                      contatoOuDesconhecido(item.venda.cliente.telefone, item.venda.proveniencia)
+                    }}
+                  </td>
                   <td>{{ item.parcela.numero }}</td>
                   <td>{{ formatarDataCivil(item.parcela.vencimento) }}</td>
                   <td>{{ formatarDinheiro(item.parcela.valorBaseCentavos) }}</td>
@@ -700,8 +796,14 @@
                       >{{ item.venda.cliente.nome }}</a
                     >
                   </td>
-                  <td>{{ item.venda.cliente.cpf }}</td>
-                  <td>{{ item.venda.cliente.telefone }}</td>
+                  <td>
+                    {{ contatoOuDesconhecido(item.venda.cliente.cpf, item.venda.proveniencia) }}
+                  </td>
+                  <td>
+                    {{
+                      contatoOuDesconhecido(item.venda.cliente.telefone, item.venda.proveniencia)
+                    }}
+                  </td>
                   <td>{{ item.parcela.numero }} de {{ item.venda.quantidadeParcelas }}</td>
                   <td>{{ formatarDataCivil(item.parcela.vencimento) }}</td>
                   <td>{{ formatarDinheiro(item.parcela.valorBaseCentavos) }}</td>

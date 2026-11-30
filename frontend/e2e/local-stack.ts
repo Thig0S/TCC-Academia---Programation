@@ -18,7 +18,7 @@ const repositoryRoot = path.resolve(frontendRoot, '..');
 const backendRoot = path.join(repositoryRoot, 'backend');
 const apiProject = path.join(backendRoot, 'src', 'VendasEmAberto.Api', 'VendasEmAberto.Api.csproj');
 const uiHost = '127.0.0.1';
-const uiPort = 4200;
+const uiPort = Number(process.env['PLAYWRIGHT_LOCAL_UI_PORT'] ?? 4200);
 const startupTimeoutMs = 120_000;
 
 interface ChildOutput {
