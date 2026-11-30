@@ -1,4 +1,5 @@
 using VendasEmAberto.Dominio.Recebimentos;
+using VendasEmAberto.Dominio.Projecoes;
 using VendasEmAberto.Dominio.Valores;
 using VendasEmAberto.Dominio.Vendas;
 
@@ -9,6 +10,7 @@ public sealed class VendaReconstrucaoTests
 {
     private static readonly DateOnly DataVenda = new(2027, 1, 15);
     private static readonly DateOnly Referencia = new(2027, 3, 15);
+    private static readonly DateOnly ReferenciaLegada = new(2027, 11, 30);
 
     [TestMethod]
     public void Reconstruir_AceitaHistoricoEmLoteDeUmaParcela()
@@ -24,6 +26,150 @@ public sealed class VendaReconstrucaoTests
         Assert.AreEqual(ProvenienciaRecebimento.Nativo, venda.Recebimentos[0].Proveniencia);
         Assert.AreEqual(10_000, venda.Recebimentos[0].Valor.Centavos);
         Assert.AreEqual("parcela-1", venda.Recebimentos[0].Alocacoes[0].ParcelaId);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_PreservaBasesCalendarioEPosicaoPagaForaDoPrefixo()
+    {
+        var dados = CriarDadosLegados();
+
+        var venda = ObterSucesso(Venda.ReconstruirLegado(dados, ReferenciaLegada));
+        var projecao = ObterSucesso(venda.Projetar(ReferenciaLegada));
+
+        Assert.AreEqual(ProvenienciaVenda.Importada, venda.Proveniencia);
+        Assert.AreEqual(10_000, venda.ValorTotalBase.Centavos);
+        CollectionAssert.AreEqual(new long[] { 2_000, 3_000, 5_000 },
+            venda.Parcelas.Select(parcela => parcela.ValorBase.Centavos).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { new DateOnly(2027, 2, 15), new DateOnly(2027, 5, 28), new DateOnly(2027, 10, 31) },
+            venda.Parcelas.Select(parcela => parcela.Vencimento).ToArray());
+        Assert.AreEqual("parcela-legada-3", venda.Recebimentos[0].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, venda.Recebimentos[0].Proveniencia);
+        Assert.AreEqual(1, projecao.QuantidadePaga);
+        Assert.AreEqual(5_000, projecao.TotalRecebido.Centavos);
+        Assert.AreEqual(5_000, projecao.Saldo.Centavos);
+
+        var comPagamentoNativo = ObterSucesso(venda.RegistrarPagamento(
+            "recebimento-pc1-nativo",
+            "parcela-legada-1",
+            DinheiroValido(2_000),
+            new DateOnly(2027, 11, 15),
+            FormaPagamento.Pix,
+            ReferenciaLegada));
+        var pagamentoNativo = comPagamentoNativo.Recebimentos.Last();
+        var projecaoAtualizada = ObterSucesso(comPagamentoNativo.Projetar(ReferenciaLegada));
+
+        Assert.AreEqual(ProvenienciaVenda.Importada, comPagamentoNativo.Proveniencia);
+        Assert.AreEqual(ProvenienciaRecebimento.Nativo, pagamentoNativo.Proveniencia);
+        Assert.AreEqual(OrigemRecebimento.Individual, pagamentoNativo.Origem);
+        Assert.AreEqual(2, projecaoAtualizada.QuantidadePaga);
+        Assert.AreEqual(3_000, projecaoAtualizada.Saldo.Centavos);
+        Assert.AreEqual("parcela-legada-2", comPagamentoNativo.Parcelas[1].Id);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_AceitaEntradaNaParcelaUmEContratoQuitado()
+    {
+        var dados = CriarDadosLegados(temEntrada: true, quitarTodas: true);
+
+        var venda = ObterSucesso(Venda.ReconstruirLegado(dados, ReferenciaLegada));
+        var projecao = ObterSucesso(venda.Projetar(ReferenciaLegada));
+
+        Assert.AreEqual(ProvenienciaVenda.Importada, venda.Proveniencia);
+        Assert.AreEqual(2, venda.Recebimentos.Count);
+        Assert.AreEqual(OrigemRecebimento.Entrada, venda.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimento.Importado, venda.Recebimentos[0].Proveniencia);
+        Assert.AreEqual("parcela-legada-1", venda.Recebimentos[0].Alocacoes.Single().ParcelaId);
+        Assert.AreEqual(DataVenda, venda.Parcelas[0].Vencimento);
+        Assert.AreEqual(SituacaoVendaProjetada.Quitada, projecao.Situacao);
+        Assert.AreEqual(10_000, projecao.TotalRecebido.Centavos);
+        Assert.AreEqual(0, projecao.Saldo.Centavos);
+        Assert.AreEqual(3, projecao.QuantidadePaga);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_RejeitaBaseTotalIdsSequenciaEPrejuizoQuitado()
+    {
+        var dados = CriarDadosLegados();
+        var totalDivergente = ObterFalha(Venda.ReconstruirLegado(
+            dados with { ValorTotalBase = DinheiroValido(9_999) }, ReferenciaLegada));
+        var idsDuplicados = dados.Parcelas.ToArray();
+        idsDuplicados[1] = idsDuplicados[1] with { Id = idsDuplicados[0].Id };
+        var falhaId = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Parcelas = idsDuplicados }, ReferenciaLegada));
+        var sequenciaInvalida = dados.Parcelas.ToArray();
+        sequenciaInvalida[1] = sequenciaInvalida[1] with { Numero = 4 };
+        var falhaSequencia = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Parcelas = sequenciaInvalida }, ReferenciaLegada));
+        var prejuizoQuitado = ObterFalha(Venda.ReconstruirLegado(
+            CriarDadosLegados(temEntrada: true, quitarTodas: true) with
+            {
+                StatusAdministrativo = StatusAdministrativoVenda.Prejuizo
+            },
+            ReferenciaLegada));
+
+        Assert.AreEqual("historico-invalido", totalDivergente.Erro.Codigo);
+        Assert.AreEqual("identificador-duplicado", falhaId.Erro.Codigo);
+        Assert.AreEqual("historico-invalido", falhaSequencia.Erro.Codigo);
+        Assert.AreEqual("historico-invalido", prejuizoQuitado.Erro.Codigo);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_ExigeIdsUnicosEntreVendaParcelasERecebimentos()
+    {
+        var dados = CriarDadosLegados();
+        var parcelaComIdDaVenda = dados.Parcelas.ToArray();
+        parcelaComIdDaVenda[0] = parcelaComIdDaVenda[0] with { Id = dados.Id };
+        var recebimentoComIdDeParcela = dados.Recebimentos.ToArray();
+        recebimentoComIdDeParcela[0] = recebimentoComIdDeParcela[0] with { Id = dados.Parcelas[0].Id };
+
+        var falhaVendaParcela = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Parcelas = parcelaComIdDaVenda }, ReferenciaLegada));
+        var falhaParcelaRecebimento = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Recebimentos = recebimentoComIdDeParcela }, ReferenciaLegada));
+
+        Assert.AreEqual("identificador-duplicado", falhaVendaParcela.Erro.Codigo);
+        Assert.AreEqual("identificador-duplicado", falhaParcelaRecebimento.Erro.Codigo);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_RejeitaAlocacaoParcialDuplicadaEEntradaForaDaParcelaUm()
+    {
+        var dados = CriarDadosLegados();
+        var historicoParcial = dados.Recebimentos.ToArray();
+        historicoParcial[0] = historicoParcial[0] with
+        {
+            Valor = DinheiroValido(4_999),
+            Alocacoes = [new("parcela-legada-3", DinheiroValido(4_999))]
+        };
+        var falhaParcial = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Recebimentos = historicoParcial }, ReferenciaLegada));
+
+        var recebimentoDuplicado = new DadosReconstrucaoRecebimento(
+            "recebimento-legado-duplicado",
+            new DateOnly(2027, 11, 1),
+            FormaPagamento.Dinheiro,
+            DinheiroValido(5_000),
+            OrigemRecebimento.HistoricoImportado,
+            default,
+            null,
+            [new("parcela-legada-3", DinheiroValido(5_000))]);
+        var falhaDuplicidade = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Recebimentos = [.. dados.Recebimentos, recebimentoDuplicado] }, ReferenciaLegada));
+
+        var entradaForaDaParcelaUm = CriarDadosLegados(temEntrada: true);
+        var recebimentos = entradaForaDaParcelaUm.Recebimentos.ToArray();
+        recebimentos[0] = recebimentos[0] with
+        {
+            Valor = DinheiroValido(3_000),
+            Alocacoes = [new("parcela-legada-2", DinheiroValido(3_000))]
+        };
+        var falhaEntrada = ObterFalha(Venda.ReconstruirLegado(
+            entradaForaDaParcelaUm with { Recebimentos = recebimentos }, ReferenciaLegada));
+
+        Assert.AreEqual("historico-invalido", falhaParcial.Erro.Codigo);
+        Assert.AreEqual("historico-invalido", falhaDuplicidade.Erro.Codigo);
+        Assert.AreEqual("historico-invalido", falhaEntrada.Erro.Codigo);
     }
 
     [TestMethod]
@@ -321,6 +467,57 @@ public sealed class VendaReconstrucaoTests
             DinheiroValido(30_000),
             parcelas,
             [recebimento]);
+    }
+
+    private static DadosReconstrucaoVenda CriarDadosLegados(
+        bool temEntrada = false,
+        bool quitarTodas = false)
+    {
+        var parcelas = new[]
+        {
+            new DadosReconstrucaoParcela(
+                "parcela-legada-1", 1, DinheiroValido(2_000), temEntrada ? DataVenda : new DateOnly(2027, 2, 15)),
+            new DadosReconstrucaoParcela("parcela-legada-2", 2, DinheiroValido(3_000), new DateOnly(2027, 5, 28)),
+            new DadosReconstrucaoParcela("parcela-legada-3", 3, DinheiroValido(5_000), new DateOnly(2027, 10, 31))
+        };
+        var recebimentos = new List<DadosReconstrucaoRecebimento>();
+        if (temEntrada)
+        {
+            recebimentos.Add(new DadosReconstrucaoRecebimento(
+                "recebimento-legado-entrada",
+                DataVenda,
+                FormaPagamento.Dinheiro,
+                DinheiroValido(2_000),
+                OrigemRecebimento.Entrada,
+                default,
+                null,
+                [new("parcela-legada-1", DinheiroValido(2_000))]));
+        }
+
+        DadosReconstrucaoParcela[] parcelasLiquidadas = quitarTodas
+            ? parcelas.Skip(temEntrada ? 1 : 0).ToArray()
+            : [parcelas[2]];
+        if (parcelasLiquidadas.Length > 0)
+        {
+            recebimentos.Add(new DadosReconstrucaoRecebimento(
+                "recebimento-legado-historico",
+                new DateOnly(2027, 11, 1),
+                FormaPagamento.Pix,
+                DinheiroValido(parcelasLiquidadas.Sum(parcela => parcela.ValorBase.Centavos)),
+                OrigemRecebimento.HistoricoImportado,
+                default,
+                null,
+                parcelasLiquidadas.Select(parcela => new DadosReconstrucaoAlocacao(parcela.Id, parcela.ValorBase)).ToArray()));
+        }
+
+        return new DadosReconstrucaoVenda(
+            "venda-legada-sintetica",
+            StatusAdministrativoVenda.Ativo,
+            ObterSucesso(DadosClienteVenda.CriarImportado("Cliente legado", null, null, null)),
+            DataVenda,
+            DinheiroValido(10_000),
+            parcelas,
+            recebimentos);
     }
 
     private static DadosReconstrucaoVenda CriarDadosComEntradaELote()

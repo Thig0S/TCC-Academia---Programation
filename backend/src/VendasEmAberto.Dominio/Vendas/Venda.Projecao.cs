@@ -8,30 +8,31 @@ public sealed partial class Venda
 {
     public ResultadoDominio<ProjecaoVenda> Projetar(DateOnly referencia)
     {
-        var historicoValidado = Reconstruir(
-            new DadosReconstrucaoVenda(
-                Id,
-                StatusAdministrativo,
-                Cliente,
-                DataVenda,
-                ValorTotalBase,
-                Parcelas.Select(parcela => new DadosReconstrucaoParcela(
-                    parcela.Id,
-                    parcela.Numero,
-                    parcela.ValorBase,
-                    parcela.Vencimento)).ToArray(),
-                Recebimentos.Select(recebimento => new DadosReconstrucaoRecebimento(
-                    recebimento.Id,
-                    recebimento.Data,
-                    recebimento.Forma,
-                    recebimento.Valor,
-                    recebimento.Origem,
-                    recebimento.Acrescimo,
-                    recebimento.Observacao,
-                    recebimento.Alocacoes.Select(alocacao => new DadosReconstrucaoAlocacao(
-                        alocacao.ParcelaId,
-                        alocacao.Valor)).ToArray())).ToArray()),
-            referencia);
+        var dadosReconstrucao = new DadosReconstrucaoVenda(
+            Id,
+            StatusAdministrativo,
+            Cliente,
+            DataVenda,
+            ValorTotalBase,
+            Parcelas.Select(parcela => new DadosReconstrucaoParcela(
+                parcela.Id,
+                parcela.Numero,
+                parcela.ValorBase,
+                parcela.Vencimento)).ToArray(),
+            Recebimentos.Select(recebimento => new DadosReconstrucaoRecebimento(
+                recebimento.Id,
+                recebimento.Data,
+                recebimento.Forma,
+                recebimento.Valor,
+                recebimento.Origem,
+                recebimento.Acrescimo,
+                recebimento.Observacao,
+                recebimento.Alocacoes.Select(alocacao => new DadosReconstrucaoAlocacao(
+                    alocacao.ParcelaId,
+                    alocacao.Valor)).ToArray())).ToArray());
+        var historicoValidado = Proveniencia == ProvenienciaVenda.Importada
+            ? ReconstruirLegado(dadosReconstrucao, referencia)
+            : Reconstruir(dadosReconstrucao, referencia);
         if (historicoValidado is not ResultadoDominio<Venda>.Sucesso)
         {
             return ResultadoDominio<ProjecaoVenda>.CriarFalha(
