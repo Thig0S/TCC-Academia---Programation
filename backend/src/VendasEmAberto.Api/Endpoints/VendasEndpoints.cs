@@ -1,5 +1,7 @@
 using MediatR;
 using System.Globalization;
+using System.Text.Json.Serialization;
+using VendasEmAberto.Api.Configuracao;
 using VendasEmAberto.Api.Contratos;
 using VendasEmAberto.Api.Erros;
 using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.CadastrarVenda;
@@ -34,7 +36,17 @@ public static class VendasEndpoints
         grupo.MapGet("/relatorios/mensal", ConsultarRelatorioMensalAsync);
         grupo.MapGet("/resumo", ConsultarResumoAsync);
         grupo.MapGet("/visao-geral", ConsultarVisaoGeralAsync);
+        grupo.MapGet("/sessao", ConsultarSessao);
         return grupo;
+    }
+
+    private static IResult ConsultarSessao(AcessorContextoSessaoLocal acessor)
+    {
+        var contexto = acessor.Contexto;
+        return Results.Ok(new SessaoApiResponse(
+            contexto.Modo,
+            contexto.LoteId,
+            contexto.EscopoSelecao));
     }
 
     private static async Task<IResult> CadastrarVendaAsync(HttpContext contexto, ISender sender)
@@ -301,3 +313,8 @@ public static class VendasEndpoints
         _ => throw new InvalidOperationException("Status administrativo da requisição não reconhecido.")
     };
 }
+
+internal sealed record SessaoApiResponse(
+    string Modo,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LoteId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EscopoSelecao);

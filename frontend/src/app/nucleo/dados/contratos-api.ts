@@ -43,6 +43,14 @@ export class ErroContratoApi extends Error {
 
 type ObjetoJson = Record<string, unknown>;
 
+export type SessaoApiLeitura =
+  | { readonly modo: 'Local' }
+  | {
+      readonly modo: 'Avaliacao';
+      readonly loteId: string;
+      readonly escopoSelecao: 'Parcial' | 'Integral';
+    };
+
 function erro(caminho: string, esperado: string): never {
   throw new ErroContratoApi(`Resposta da API incompatível em ${caminho}; esperado ${esperado}.`);
 }
@@ -52,6 +60,29 @@ function objeto(valor: unknown, caminho: string): ObjetoJson {
     return erro(caminho, 'objeto');
   }
   return valor as ObjetoJson;
+}
+
+export function mapearSessaoApi(resposta: unknown): SessaoApiLeitura {
+  const sessao = objeto(resposta, 'sessao');
+  const modo = propriedade(sessao, 'modo', 'sessao');
+  if (modo === 'Local') {
+    if (Object.keys(sessao).length !== 1 || !Object.hasOwn(sessao, 'modo')) {
+      return erro('sessao', 'somente o modo Local');
+    }
+    return { modo: 'Local' };
+  }
+  if (modo !== 'Avaliacao') return erro('sessao.modo', 'Local ou Avaliacao');
+
+  const chaves = Object.keys(sessao).sort();
+  if (chaves.join('|') !== 'escopoSelecao|loteId|modo') {
+    return erro('sessao', 'modo Avaliacao, loteId e escopoSelecao sem campos extras');
+  }
+  const loteId = id(propriedade(sessao, 'loteId', 'sessao'), 'sessao.loteId');
+  const escopoSelecao = propriedade(sessao, 'escopoSelecao', 'sessao');
+  if (escopoSelecao !== 'Parcial' && escopoSelecao !== 'Integral') {
+    return erro('sessao.escopoSelecao', 'Parcial ou Integral');
+  }
+  return { modo: 'Avaliacao', loteId, escopoSelecao };
 }
 
 function propriedade(obj: ObjetoJson, nome: string, caminho: string): unknown {
