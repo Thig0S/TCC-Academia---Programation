@@ -51,6 +51,11 @@ internal sealed class ExecutorImportador
             return GerarModelo(argumentos[1]);
         }
 
+        if (argumentos.Length == 4 && Igual(argumentos[0], "preparar-original"))
+        {
+            return PrepararOriginal(argumentos[1], argumentos[2], argumentos[3]);
+        }
+
         if (argumentos.Length == 2 && Igual(argumentos[0], "validar"))
         {
             return ValidarPlanilha(argumentos[1]);
@@ -106,6 +111,40 @@ internal sealed class ExecutorImportador
         {
             return Erro("Conflito: o destino precisa ser um arquivo novo.", 3);
         }
+    }
+
+    private static int PrepararOriginal(string origem, string destino, string referencia)
+    {
+        if (!DateOnly.TryParseExact(
+                referencia,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var dataReferencia))
+        {
+            return Erro("Referência inválida. Informe uma data civil no formato yyyy-MM-dd.", 2);
+        }
+
+        var resultado = PreparadorOriginalPlanilha.Preparar(origem, destino, dataReferencia);
+        if (!resultado.Preparado)
+        {
+            var codigo = resultado.Erros.FirstOrDefault() ?? "falha-preparacao-local";
+            return codigo switch
+            {
+                "caminho-invalido" or "fonte-indisponivel" or "extensao-arquivo-incompativel" =>
+                    Erro("Fonte ou destino inválidos. Informe uma fonte .xlsx e um destino absoluto novo em pasta existente.", 2),
+                "destino-existente-ou-invalido" or "armazenamento-indisponivel-ou-colisao" =>
+                    Erro("Conflito: o destino do pacote precisa ser um diretório novo.", 3),
+                "operacao-cancelada" => Erro("Operação cancelada; o diretório temporário próprio foi removido.", 4),
+                _ => Erro("Fonte recusada ou preparação indisponível; nenhum pacote parcial foi publicado.", 4)
+            };
+        }
+
+        Console.WriteLine("Pacote privado de revisão criado; nenhuma seleção foi aprovada e nenhum banco foi aberto.");
+        Console.WriteLine($"Hash SHA-256 da cópia: {resultado.HashFonteSha256}");
+        Console.WriteLine($"Linhas estruturais: {resultado.QuantidadeLinhas.ToString(CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"Candidatos para revisão: {resultado.QuantidadeCandidatos.ToString(CultureInfo.InvariantCulture)}");
+        return 0;
     }
 
     private static int ValidarPlanilha(string caminho)
@@ -383,7 +422,7 @@ internal sealed class ExecutorImportador
         string.Equals(primeiro, segundo, StringComparison.Ordinal);
 
     private static void EscreverUso() => Console.Error.WriteLine(
-        "Uso: modelo <xlsx-absoluto> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
+        "Uso: modelo <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
         "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> | " +
         "consultar-lote <banco-absoluto> <loteId> | backup <origem-absoluta> <destino-novo-absoluto> | " +
         "restaurar <backup-absoluto> <destino-absoluto> --confirmar-destino <mesmo-destino-absoluto>");

@@ -86,16 +86,19 @@ O comando de preparação cria um diretório novo e privado, sem SQLite:
 ```
 
 `trabalho.xlsx` contém abas `Controle`, `Candidatos`, `Vendas`, `Parcelas`,
-`Recebimentos`, `Alocacoes`, `Linhas` e `Vinculos`. As cinco abas financeiras seguem
-os cabeçalhos do modelo correspondente, mas podem estar incompletas no rascunho. A
-exportação reconstrói e valida um manifesto fechado; não confia em JSON editável em
-paralelo.
+`Recebimentos`, `Alocacoes`, `Linhas` e `Vinculos`. As quatro abas financeiras seguem
+os cabeçalhos de revisão definidos no arquivo; permanecem vazias no pacote inicial.
+Cada linha não vazia do original aparece em `Linhas` com coordenada, candidato opaco
+inicial em estado `Revisar` e `conteudoOriginalJson` contendo células brutas,
+coordenadas, tipos e estilos para conferência local. Isso pode incluir dados pessoais
+e deve ser protegido como a cópia `fonte.xlsx`. A exportação futura reconstrói e
+valida um manifesto fechado; não confia em JSON editável em paralelo.
 
 | Aba | Campos de revisão (ordem) |
 | --- | --- |
 | `Controle` | `versaoTrabalho`, `hashFonteSha256`, `dataReferencia`, `pacoteId` |
 | `Candidatos` | `candidatoId`, `decisao` (`Revisar`/`Incluir`/`Excluir`), `motivoCodigo`, `vendaOrigemId` |
-| `Linhas` | `abaOriginal`, `linhaOriginal`, `classificacao`, `candidatoId`, `motivoCodigo` |
+| `Linhas` | `abaOriginal`, `linhaOriginal`, `classificacao`, `candidatoId`, `motivoCodigo`, `conteudoOriginalJson` |
 | `Vinculos` | `abaOriginal`, `linhaOriginal`, `tipoRegistro`, `entidadeOrigemId`, `papel`, `abaCanonica`, `linhaCanonica` |
 
 IDs são opacos e não derivados de nome/CPF/telefone. A revisão pode conter dados
@@ -128,7 +131,7 @@ No arquivo final, `resumos` contém os sete itens na ordem definida acima; o exe
 usa lista vazia apenas para não insinuar totais aprovados. Digest real é calculado
 canonicamente, não copiado dos valores ilustrativos.
 
-## Comandos previstos
+## Comandos
 
 Executar em cópia sintética durante desenvolvimento. Caminhos são absolutos e cada
 destino deve ser novo; preparação/exportação não iniciam API nem acessam SQLite.
@@ -142,8 +145,10 @@ VendasEmAberto.Importador modelo <destino.xlsx> --versao 2
 `modelo <destino.xlsx>` sem `--versao` continua produzindo v1. `validar`, `previa`,
 `aplicar` e `consultar-lote` selecionam contrato pela versão do arquivo; v1 não muda
 seu digest/canonicalização. Carga v2 exigirá manifesto correspondente e autorização
-posterior separada. Os comandos acima são a gramática planejada; nenhum comando de
-preparação real está autorizado por este documento.
+posterior separada. `preparar-original` está ligado à CLI. Seu código zero significa
+apenas que o pacote privado foi criado; decisões continuam `Revisar`, sem aprovação
+de equipe, criação de lote, aplicação ou acesso ao SQLite. Não executar contra a fonte
+real sem autorização específica para essa etapa.
 
 ## Limites e aceite
 
