@@ -172,6 +172,25 @@ public sealed class ExecutorImportadorProcessTests
     }
 
     [TestMethod]
+    public async Task Cli_ExportarSelecaoExigeRevisaoEContinuaSemAcessoAoBanco()
+    {
+        var fonte = FixturePlanilhaOriginalSintetica.Criar(Path.Combine(_diretorioTemporario, "fonte-exportacao-sintetica.xlsx"));
+        var pacote = Path.Combine(_diretorioTemporario, "pacote-exportacao");
+        var preparar = await ExecutarCliAsync("preparar-original", fonte, pacote, "2026-11-30");
+        Assert.AreEqual(0, preparar.CodigoSaida, preparar.SaidaCompleta);
+
+        var destino = Path.Combine(_diretorioTemporario, "exportacao-pendente");
+        var exportar = await ExecutarCliAsync("exportar-selecao", pacote, destino);
+
+        Assert.AreEqual(2, exportar.CodigoSaida, exportar.SaidaCompleta);
+        StringAssert.Contains(exportar.SaidaCompleta, "Seleção incompleta");
+        Assert.IsFalse(Directory.Exists(destino));
+        Assert.IsFalse(exportar.SaidaCompleta.Contains("Cliente Sintético", StringComparison.Ordinal));
+        Assert.IsFalse(Directory.EnumerateFiles(_diretorioTemporario, "*.sqlite", SearchOption.AllDirectories).Any());
+        Assert.IsFalse(Directory.EnumerateFiles(_diretorioTemporario, "*.db", SearchOption.AllDirectories).Any());
+    }
+
+    [TestMethod]
     public async Task Cli_AplicarExigeCaminhosAbsolutosERecusaConteudoAlteradoAposPrevia()
     {
         var planilha = CriarPlanilhaAplicavel("planilha-alterada.xlsx");

@@ -56,6 +56,11 @@ internal sealed class ExecutorImportador
             return PrepararOriginal(argumentos[1], argumentos[2], argumentos[3]);
         }
 
+        if (argumentos.Length == 3 && Igual(argumentos[0], "exportar-selecao"))
+        {
+            return ExportarSelecao(argumentos[1], argumentos[2]);
+        }
+
         if (argumentos.Length == 2 && Igual(argumentos[0], "validar"))
         {
             return ValidarPlanilha(argumentos[1]);
@@ -144,6 +149,27 @@ internal sealed class ExecutorImportador
         Console.WriteLine($"Hash SHA-256 da cópia: {resultado.HashFonteSha256}");
         Console.WriteLine($"Linhas estruturais: {resultado.QuantidadeLinhas.ToString(CultureInfo.InvariantCulture)}");
         Console.WriteLine($"Candidatos para revisão: {resultado.QuantidadeCandidatos.ToString(CultureInfo.InvariantCulture)}");
+        return 0;
+    }
+
+    private static int ExportarSelecao(string diretorioTrabalho, string destino)
+    {
+        var resultado = ExportadorSelecaoPlanilha.Exportar(diretorioTrabalho, destino);
+        if (!resultado.Exportada)
+        {
+            return resultado.Erros.FirstOrDefault() switch
+            {
+                "caminho-invalido" or "pacote-trabalho-incompleto" => Erro("Pacote de revisão ou caminho inválido.", 2),
+                "destino-existente-ou-invalido" or "armazenamento-indisponivel-ou-colisao" => Erro("Conflito: o destino da exportação precisa ser novo.", 3),
+                "candidatos-pendentes-de-decisao" or "selecao-sem-vendas" or "pendencia-em-candidato-incluido" => Erro("Seleção incompleta ou sem venda avaliável; nenhuma exportação foi publicada.", 2),
+                _ => Erro("Trabalho ou dados selecionados inválidos; nenhum banco foi aberto e nenhuma exportação foi publicada.", 2)
+            };
+        }
+
+        Console.WriteLine("Seleção exportada para formato v2; exportação não representa aprovação ou carga.");
+        Console.WriteLine($"Escopo: {resultado.EscopoSelecao}");
+        Console.WriteLine($"Origens físicas selecionadas: {resultado.QuantidadeOrigensFisicas.ToString(CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"Digest do manifesto: {resultado.DigestManifestoSha256}");
         return 0;
     }
 
@@ -422,7 +448,7 @@ internal sealed class ExecutorImportador
         string.Equals(primeiro, segundo, StringComparison.Ordinal);
 
     private static void EscreverUso() => Console.Error.WriteLine(
-        "Uso: modelo <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
+        "Uso: modelo <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | exportar-selecao <diretorio-trabalho> <diretorio-novo> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
         "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> | " +
         "consultar-lote <banco-absoluto> <loteId> | backup <origem-absoluta> <destino-novo-absoluto> | " +
         "restaurar <backup-absoluto> <destino-absoluto> --confirmar-destino <mesmo-destino-absoluto>");

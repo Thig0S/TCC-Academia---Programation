@@ -21,6 +21,7 @@ carteira.
 | Interpretação conservadora | `InterpretadorValorOriginalPlanilhaTests` usa valores fictícios | Seriais 1900/1904, serial 60, formatos exatos, sem arredondamento, CPF/TEL só rotulados e validados; estilo/cor não vira pagamento; agrupamentos sempre exigem confirmação |
 | Preparação pela CLI | `Cli_PrepararOriginal...` inicia processo real com fixture sintética | Cópia/hash byte a byte, workbook/manifesto iniciais, status `Revisar`, sem saída de células no console, sem SQLite, colisões/caminhos inválidos recusados e temporários próprios removidos |
 | Validação do trabalho | `ValidadorTrabalhoRevisaoPlanilhaTests` prepara e edita pacote sintético | Cobertura integral, coordenadas/referências, decisões uniformes por candidato, pendências em inclusão e falsa classificação não financeira recusadas; exclusão completa e auxiliar justificado são aceitos |
+| Exportação v2 | `ExportadorSelecaoPlanilhaTests` e teste de processo usam 1 venda, 1 parcela e 1 recebimento sintéticos vinculados à mesma linha | Seleção parcial, 7 resumos (incluindo abas zeradas), contagem física 1 apesar de 3 vínculos, acréscimo 1.000 centavos, manifesto/digest verificáveis, estabilidade ao reempacotar e alteração do digest por mudança de valor/motivo/fonte |
 
 Os testes futuros devem ampliar esta matriz sem usar dados reais. Resultados visuais,
 logs, snapshots e traces devem conter apenas os identificadores sintéticos. Um teste

@@ -66,11 +66,23 @@ public static class ContratoPlanilhaImportacaoV2
 public sealed record OrigemFisicaPlanilhaV2(string AbaOriginal, int LinhaOriginal);
 
 public sealed record ManifestoSelecaoPlanilhaV1(
+    string VersaoManifesto,
+    string PacoteId,
+    string EscopoSelecao,
     string HashFonteSha256,
     DateOnly DataReferencia,
+    string DigestDadosFinanceirosSha256,
+    IReadOnlyList<CandidatoManifestoSelecaoPlanilhaV1> Candidatos,
     IReadOnlyList<LinhaManifestoSelecaoPlanilhaV1> Linhas,
+    IReadOnlyList<VinculoOrigemPlanilhaV1> Vinculos,
     IReadOnlyList<ResumoManifestoSelecaoPlanilhaV1> Resumos,
     string DigestManifestoSha256);
+
+public sealed record CandidatoManifestoSelecaoPlanilhaV1(
+    string CandidatoId,
+    string Decisao,
+    string? MotivoCodigo,
+    string? VendaOrigemId);
 
 public sealed record LinhaManifestoSelecaoPlanilhaV1(
     string AbaOriginal,

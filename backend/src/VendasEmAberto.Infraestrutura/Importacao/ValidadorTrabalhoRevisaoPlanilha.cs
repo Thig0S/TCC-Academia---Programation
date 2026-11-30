@@ -61,6 +61,9 @@ public static class ValidadorTrabalhoRevisaoPlanilha
                 return Falha("abas-trabalho-incompativeis");
             }
 
+            var sharedStrings = workbookPart?.SharedStringTablePart?.SharedStringTable?
+                .Elements<SharedStringItem>().Select(item => item.InnerText).ToArray() ?? [];
+
             var tabelas = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string?>>>(StringComparer.Ordinal);
             foreach (var nome in new[] { "Controle", "Candidatos", "Linhas", "Vinculos" })
             {
@@ -76,7 +79,7 @@ public static class ValidadorTrabalhoRevisaoPlanilha
                     return Falha("conteudo-trabalho-nao-suportado");
                 }
 
-                var tabela = LerTabela(parte.Worksheet, Cabecalhos[nome]);
+                var tabela = LerTabela(parte.Worksheet, Cabecalhos[nome], sharedStrings);
                 if (tabela is null)
                 {
                     return Falha("cabecalho-trabalho-incompativel");
@@ -265,7 +268,8 @@ public static class ValidadorTrabalhoRevisaoPlanilha
 
     private static IReadOnlyList<IReadOnlyDictionary<string, string?>>? LerTabela(
         Worksheet worksheet,
-        IReadOnlyList<string> cabecalhosEsperados)
+        IReadOnlyList<string> cabecalhosEsperados,
+        IReadOnlyList<string> sharedStrings)
     {
         var sheetData = worksheet.GetFirstChild<SheetData>();
         var rows = sheetData?.Elements<Row>().ToArray();
@@ -274,7 +278,7 @@ public static class ValidadorTrabalhoRevisaoPlanilha
             return null;
         }
 
-        var cabecalhos = LerLinha(rows[0], cabecalhosEsperados.Count);
+        var cabecalhos = LerLinha(rows[0], cabecalhosEsperados.Count, sharedStrings);
         if (cabecalhos is null || cabecalhos.Length != cabecalhosEsperados.Count || !cabecalhos.SequenceEqual(cabecalhosEsperados, StringComparer.Ordinal))
         {
             return null;
@@ -283,7 +287,7 @@ public static class ValidadorTrabalhoRevisaoPlanilha
         var resultado = new List<IReadOnlyDictionary<string, string?>>();
         foreach (var row in rows.Skip(1))
         {
-            var campos = LerLinha(row, cabecalhos.Length);
+            var campos = LerLinha(row, cabecalhos.Length, sharedStrings);
             if (campos is null)
             {
                 return null;
@@ -304,21 +308,35 @@ public static class ValidadorTrabalhoRevisaoPlanilha
         return resultado.AsReadOnly();
     }
 
-    private static string[]? LerLinha(Row row, int quantidadeColunas)
+    private static string[]? LerLinha(Row row, int quantidadeColunas, IReadOnlyList<string> sharedStrings)
     {
         var valores = new string[quantidadeColunas];
         foreach (var cell in row.Elements<Cell>())
         {
             var indice = IndiceColuna(cell.CellReference?.Value);
             if (indice < 0 || indice >= quantidadeColunas || cell.CellFormula is not null ||
-                cell.DataType is not null && cell.DataType != CellValues.InlineString && cell.DataType != CellValues.String)
+                cell.DataType is not null && cell.DataType != CellValues.InlineString &&
+                cell.DataType != CellValues.String && cell.DataType != CellValues.SharedString)
             {
                 return null;
             }
 
-            valores[indice] = cell.DataType?.Value == CellValues.InlineString
-                ? cell.InlineString?.InnerText ?? string.Empty
-                : cell.CellValue?.Text ?? string.Empty;
+            if (cell.DataType?.Value == CellValues.SharedString)
+            {
+                if (!int.TryParse(cell.CellValue?.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var indiceCompartilhado) ||
+                    indiceCompartilhado < 0 || indiceCompartilhado >= sharedStrings.Count)
+                {
+                    return null;
+                }
+
+                valores[indice] = sharedStrings[indiceCompartilhado];
+            }
+            else
+            {
+                valores[indice] = cell.DataType?.Value == CellValues.InlineString
+                    ? cell.InlineString?.InnerText ?? string.Empty
+                    : cell.CellValue?.Text ?? string.Empty;
+            }
         }
 
         return valores;
