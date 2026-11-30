@@ -5541,3 +5541,18 @@ leitor de tela/tecnologia assistiva real, zoom nativo do browser, Firefox/WebKit
 operacional. Locators de roles, nomes acessíveis, labels e foco são verificações automatizadas
 de semântica e teclado, não homologação integral WCAG. Todos os dados/arquivos/bancos usados
 foram sintéticos e temporários; nenhuma carga real foi executada.
+
+## OpenSpec `importacao-planilha` — regressão final do frontend (30/11/2026)
+
+`npm.cmd test -- --watch=false`: **570/570** em 44 arquivos; build padrão: **341,22 kB**
+iniciais; `npx.cmd ng build --configuration local`: **1,57 MB**; `npm.cmd run format:check`:
+aprovado. Playwright Chromium: demo **160/160** (`PLAYWRIGHT_DEMO_UI_PORT=4303`), local
+**30/30** (`PLAYWRIGHT_LOCAL_UI_PORT=4302`) e fixture de paginação **24/24**. `node --test
+proxy-local.test.cjs`: **7/7**; `npm.cmd run test:proxy-local:cli`: **2/2** em 4302. A
+primeira rodada demo encontrou ambiguidade em `getByRole('status')` após o histórico vazio
+passar a expor seu próprio status; o teste de exportação foi escopado ao anúncio correto e a
+suíte completa passou na reexecução. A porta 4200 ocupada por processo alheio não foi encerrada
+nem reutilizada.
+
+Esses resultados são regressões automatizadas Chromium com dados sintéticos, não teste real de
+zoom nativo, leitor de tela/tecnologia assistiva, Firefox/WebKit ou homologação de operação.

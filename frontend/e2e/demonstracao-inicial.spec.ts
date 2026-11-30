@@ -120,9 +120,11 @@ test('Exportar relatório anuncia indisponibilidade sem download, rede ou mutaç
   );
   await botao.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toHaveText(
-    'A exportação de relatórios não está disponível no protótipo.',
-  );
+  await expect(
+    page.getByRole('status').filter({
+      hasText: 'A exportação de relatórios não está disponível no protótipo.',
+    }),
+  ).toHaveText('A exportação de relatórios não está disponível no protótipo.');
   await expect(botao).toBeFocused();
   expect(await page.locator('main table').allInnerTexts()).toEqual(tabelasAntes);
   expect(requisicoes).toEqual([]);
