@@ -44,31 +44,34 @@ public sealed class FixturePlanilhaOriginalSinteticaTests
             var controlePart = (WorksheetPart)workbookPart.GetPartById(sheets[0].Id!.Value!);
             var controle = controlePart.Worksheet ?? throw new AssertFailedException("Worksheet ausente.");
             var dados = controle.GetFirstChild<SheetData>()!;
-            Assert.AreEqual(6, dados.Elements<Row>().Count());
+            Assert.AreEqual(5, dados.Elements<Row>().Count());
 
             var linhasClienteRepetido = dados.Elements<Row>()
                 .Where(linha => linha.RowIndex?.Value is 2 or 3 or 4)
                 .Select(linha => string.Join("|", linha.Elements<Cell>().Select(cell => cell.InlineString?.Text?.Text)))
                 .ToArray();
             Assert.AreEqual(3, linhasClienteRepetido.Length);
-            Assert.IsTrue(linhasClienteRepetido.All(linha => linha.StartsWith("Cliente Sintético Repetido|", StringComparison.Ordinal)));
-            StringAssert.Contains(linhasClienteRepetido[2], "PC reiniciada; candidato distinto");
+            Assert.IsTrue(linhasClienteRepetido.All(linha => linha.Contains("Cliente Sintético Repetido", StringComparison.Ordinal)));
+            StringAssert.Contains(linhasClienteRepetido[1], "|2|");
+            StringAssert.Contains(linhasClienteRepetido[2], "|1|");
 
             var linhaComTresEntidades = dados.Elements<Row>().Single(linha => linha.RowIndex?.Value == 2U);
             var valoresLinhaComTresEntidades = linhaComTresEntidades.Elements<Cell>()
                 .Select(cell => cell.InlineString?.Text?.Text)
                 .ToArray();
-            Assert.AreEqual("100,00", valoresLinhaComTresEntidades[7]);
-            Assert.AreEqual("2026-02-10", valoresLinhaComTresEntidades[8]);
+            Assert.AreEqual("PAGO 100,00", valoresLinhaComTresEntidades[5]);
+            Assert.AreEqual("2026-02-10", valoresLinhaComTresEntidades[6]);
 
             var linhaPagamentoAmbiguo = dados.Elements<Row>().Single(linha => linha.RowIndex?.Value == 5U);
-            StringAssert.Contains(
-                string.Join("|", linhaPagamentoAmbiguo.Elements<Cell>().Select(cell => cell.InlineString?.Text?.Text)),
-                "valor de recebimento não comprovado");
+            Assert.AreEqual("VERDE", linhaPagamentoAmbiguo.Elements<Cell>().Single(cell => cell.CellReference == "F5").InlineString!.Text!.Text);
+            Assert.IsFalse(linhaPagamentoAmbiguo.Elements<Cell>().Any(cell => cell.CellReference == "G5" && !string.IsNullOrEmpty(cell.InlineString?.Text?.Text)));
 
-            var anotacao = dados.Elements<Row>().Single(linha => linha.RowIndex?.Value == 7U);
+            var abaPrejuizosPart = (WorksheetPart)workbookPart.GetPartById(sheets[1].Id!.Value!);
+            var abaPrejuizos = abaPrejuizosPart.Worksheet ?? throw new AssertFailedException("Worksheet ausente.");
+            var anotacao = abaPrejuizos.GetFirstChild<SheetData>()!.Elements<Row>()
+                .Single(linha => linha.RowIndex?.Value == 3U);
             Assert.AreEqual("ANOTAÇÃO AUXILIAR SINTÉTICA", anotacao.Elements<Cell>().Last().InlineString!.Text!.Text);
-            Assert.AreEqual("A6:B6", controle.Elements<MergeCells>().Single().Elements<MergeCell>().Single().Reference!.Value);
+            Assert.AreEqual("I1:J1", abaPrejuizos.Elements<MergeCells>().Single().Elements<MergeCell>().Single().Reference!.Value);
         }
 
         CollectionAssert.AreEqual(hashAntes, SHA256.HashData(File.ReadAllBytes(caminho)));

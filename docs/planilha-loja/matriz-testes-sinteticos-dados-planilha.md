@@ -17,6 +17,7 @@ carteira.
 | Nenhuma venda selecionada | Resumo global com quantidade de vendas zero | Não permitir abrir sessão de avaliação sem carteira |
 | Compatibilidade v1 | XLSX sintético canônico existente em `PreviaPlanilhaImportacaoV1Tests` | Digest literal fixado em `927d5235af831ae2755d1c33e72cc2a1f788de26dc348fd2c8b6e72bcfb2f17e`; reempacotar/reordenar não o altera |
 | Privacidade da fixture | Teste confere bytes/hash da fonte sintética e busca SQLite/DB no diretório temporário | Nenhum acesso à fonte real, escrita na fixture ou banco aberto/criado |
+| Leitor estrutural original | `LeitorOriginalPlanilhaTests` usa somente XLSX fabricado e mutações temporárias | Quatro abas, cabeçalho repetido preservado, linha só formatada ignorada, auxiliar/merge inventariados; conteúdo inseguro e limites recusados com códigos sem canários/caminhos |
 
 Os testes futuros devem ampliar esta matriz sem usar dados reais. Resultados visuais,
 logs, snapshots e traces devem conter apenas os identificadores sintéticos. Um teste
