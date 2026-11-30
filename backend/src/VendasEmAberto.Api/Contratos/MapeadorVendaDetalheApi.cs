@@ -15,7 +15,7 @@ public static class MapeadorVendaDetalheApi
             detalhe.Recebimentos.Select(recebimento => new RecebimentoDetalheApiResposta(
                 recebimento.Id,
                 recebimento.Data,
-                Mapear(recebimento.Forma),
+                recebimento.Forma is { } forma ? Mapear(forma) : null,
                 Mapear(recebimento.Origem),
                 recebimento.ValorCentavos,
                 recebimento.AcrescimoCentavos,
@@ -61,6 +61,7 @@ public static class MapeadorVendaDetalheApi
         OrigemRecebimentoResposta.Entrada => OrigemRecebimentoApi.Entrada,
         OrigemRecebimentoResposta.Individual => OrigemRecebimentoApi.Individual,
         OrigemRecebimentoResposta.HistoricoLote => OrigemRecebimentoApi.HistoricoLote,
+        OrigemRecebimentoResposta.HistoricoImportado => OrigemRecebimentoApi.HistoricoImportado,
         _ => throw new InvalidOperationException("Origem do recebimento na resposta não reconhecida.")
     };
 }

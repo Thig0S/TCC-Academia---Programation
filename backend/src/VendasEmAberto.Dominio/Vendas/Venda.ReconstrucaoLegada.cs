@@ -143,9 +143,10 @@ public sealed partial class Venda
             }
 
             if (recebimento.Valor.Centavos <= 0 ||
-                !FormasPagamento.EhValida(recebimento.Forma) ||
-                recebimento.Data < dados.DataVenda ||
-                recebimento.Data > referencia)
+                recebimento.Data is { } data && (data < dados.DataVenda || data > referencia) ||
+                recebimento.Forma is { } forma && !FormasPagamento.EhValida(forma) ||
+                recebimento.Origem == OrigemRecebimento.Individual &&
+                    (recebimento.Data is null || recebimento.Forma is null))
             {
                 return FalhaReconstrucao(
                     "dados-recebimento-invalidos",
@@ -168,7 +169,8 @@ public sealed partial class Venda
             {
                 case OrigemRecebimento.Entrada:
                     if (indiceRecebimento != 0 || !temEntrada || alocacoesInformadas.Length != 1 ||
-                        recebimento.Data != dados.DataVenda || recebimento.Acrescimo.Centavos != 0 ||
+                        recebimento.Data is { } dataEntrada && dataEntrada != dados.DataVenda ||
+                        recebimento.Acrescimo.Centavos != 0 ||
                         !string.IsNullOrEmpty(observacao))
                     {
                         return FalhaReconstrucao(
@@ -183,6 +185,7 @@ public sealed partial class Venda
                             parcelasPagas,
                             out var parcelaEntrada) ||
                         parcelaEntrada.Numero != 1 ||
+                        alocacoesInformadas[0].Valor.Centavos != parcelaEntrada.ValorBase.Centavos ||
                         alocacoesInformadas[0].Valor.Centavos != recebimento.Valor.Centavos)
                     {
                         return FalhaReconstrucao(
@@ -196,11 +199,11 @@ public sealed partial class Venda
                     break;
 
                 case OrigemRecebimento.HistoricoImportado:
-                    if (recebimento.Acrescimo.Centavos != 0 || !string.IsNullOrEmpty(observacao))
+                    if (!string.IsNullOrEmpty(observacao))
                     {
                         return FalhaReconstrucao(
                             "historico-invalido",
-                            "Histórico importado deve usar somente bases comprovadas, sem acréscimo ou observação individual.",
+                            "Histórico importado não pode conter observação individual.",
                             "recebimentos");
                     }
 
@@ -209,7 +212,8 @@ public sealed partial class Venda
                             parcelasPorId,
                             parcelasPagas,
                             alocacoes,
-                            out var totalAlocado))
+                            out var totalAlocado,
+                            out var totalAcrescimo))
                     {
                         return FalhaReconstrucao(
                             "historico-invalido",
@@ -217,9 +221,18 @@ public sealed partial class Venda
                             "recebimentos.alocacoes");
                     }
 
-                    if (totalAlocado != recebimento.Valor.Centavos)
+                    if (totalAlocado != recebimento.Valor.Centavos ||
+                        totalAcrescimo != recebimento.Acrescimo.Centavos)
                     {
-                        return FalhaReconstrucao("historico-invalido", "O valor recebido deve reconciliar com suas alocações.", "recebimentos.valor");
+                        return FalhaReconstrucao(
+                            "historico-invalido",
+                            "Valor e acréscimo recebidos devem reconciliar com as alocações integrais.",
+                            "recebimentos.valor");
+                    }
+
+                    if (!TentarSomar(totalAcrescimos, totalAcrescimo, out totalAcrescimos))
+                    {
+                        return FalhaLimite("A soma dos acréscimos excede o limite seguro de centavos.");
                     }
 
                     origemImportada = true;
@@ -328,7 +341,7 @@ public sealed partial class Venda
         parcela = null!;
         if (alocacao is null || string.IsNullOrEmpty(alocacao.ParcelaId) || alocacao.Valor.Centavos <= 0 ||
             !parcelasPorId.TryGetValue(alocacao.ParcelaId, out var encontrada) ||
-            encontrada.ValorBase.Centavos != alocacao.Valor.Centavos || parcelasPagas.Contains(encontrada.Id))
+            alocacao.Valor.Centavos < encontrada.ValorBase.Centavos || parcelasPagas.Contains(encontrada.Id))
         {
             return false;
         }
@@ -342,15 +355,22 @@ public sealed partial class Venda
         IReadOnlyDictionary<string, ParcelaVenda> parcelasPorId,
         IReadOnlySet<string> parcelasPagas,
         AlocacaoPagamento[] alocacoes,
-        out long totalAlocado)
+        out long totalAlocado,
+        out long totalAcrescimo)
     {
         totalAlocado = 0;
+        totalAcrescimo = 0;
         for (var indice = 0; indice < alocacoesInformadas.Count; indice++)
         {
             var alocacao = alocacoesInformadas[indice];
             if (!TentarValidarAlocacaoIntegral(alocacao, parcelasPorId, parcelasPagas, out var parcela) ||
                 alocacoesInformadas.Take(indice).Any(anterior => anterior.ParcelaId == parcela.Id) ||
-                !TentarSomar(totalAlocado, alocacao.Valor.Centavos, out totalAlocado))
+                alocacao.Valor.Centavos < parcela.ValorBase.Centavos ||
+                !TentarSomar(totalAlocado, alocacao.Valor.Centavos, out totalAlocado) ||
+                !TentarSomar(
+                    totalAcrescimo,
+                    alocacao.Valor.Centavos - parcela.ValorBase.Centavos,
+                    out totalAcrescimo))
             {
                 return false;
             }

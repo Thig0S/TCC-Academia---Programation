@@ -18,7 +18,7 @@ public static class MapeadorRelatorioMensalApi
                 MapeadorVendaResumoApi.Mapear(item.Venda),
                 Mapear(item.Origem),
                 item.Data,
-                Mapear(item.Forma),
+                item.Forma is { } forma ? Mapear(forma) : null,
                 item.ValorCentavos)),
             relatorio.RecebimentosDiarios.Select(item => new RecebimentoDiarioApiResposta(
                 item.Data,
@@ -61,6 +61,7 @@ public static class MapeadorRelatorioMensalApi
         OrigemRecebimentoResposta.Entrada => OrigemRecebimentoApi.Entrada,
         OrigemRecebimentoResposta.Individual => OrigemRecebimentoApi.Individual,
         OrigemRecebimentoResposta.HistoricoLote => OrigemRecebimentoApi.HistoricoLote,
+        OrigemRecebimentoResposta.HistoricoImportado => OrigemRecebimentoApi.HistoricoImportado,
         _ => throw new InvalidOperationException("Origem de recebimento do relatório não reconhecida.")
     };
 

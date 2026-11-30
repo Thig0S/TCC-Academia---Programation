@@ -75,7 +75,7 @@ public static class MapeadorVendaResposta
         var recebimentos = venda.Recebimentos.Select(recebimento => new RecebimentoDetalheResposta(
             recebimento.Id,
             recebimento.Data,
-            Mapear(recebimento.Forma),
+            recebimento.Forma is { } forma ? Mapear(forma) : null,
             Mapear(recebimento.Origem),
             recebimento.Valor.Centavos,
             recebimento.Acrescimo.Centavos,
@@ -135,11 +135,15 @@ public static class MapeadorVendaResposta
         _ => throw new InvalidOperationException("Forma de pagamento não reconhecida.")
     };
 
+    internal static FormaPagamentoResposta? Mapear(FormaPagamento? forma) =>
+        forma is { } valor ? Mapear(valor) : null;
+
     internal static OrigemRecebimentoResposta Mapear(OrigemRecebimento origem) => origem switch
     {
         OrigemRecebimento.Entrada => OrigemRecebimentoResposta.Entrada,
         OrigemRecebimento.Individual => OrigemRecebimentoResposta.Individual,
         OrigemRecebimento.HistoricoLote => OrigemRecebimentoResposta.HistoricoLote,
+        OrigemRecebimento.HistoricoImportado => OrigemRecebimentoResposta.HistoricoImportado,
         _ => throw new InvalidOperationException("Origem de recebimento não reconhecida.")
     };
 }

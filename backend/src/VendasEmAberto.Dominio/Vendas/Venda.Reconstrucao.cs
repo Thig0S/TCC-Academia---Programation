@@ -84,12 +84,12 @@ public sealed partial class Venda
             return FalhaReconstrucao("historico-invalido", "A entrada deve ser positiva e menor que o total-base.", "recebimentos");
         }
 
-        if (temEntrada && entrada!.Data != dados.DataVenda)
+        if (temEntrada && (entrada!.Data is not { } dataEntrada || dataEntrada != dados.DataVenda))
         {
             return FalhaReconstrucao("data-invalida", "A entrada deve estar registrada na data da venda.", "recebimentos.data");
         }
 
-        if (temEntrada && !FormasPagamento.EhValida(entrada!.Forma))
+        if (temEntrada && (entrada!.Forma is not { } formaEntrada || !FormasPagamento.EhValida(formaEntrada)))
         {
             return FalhaReconstrucao("dados-recebimento-invalidos", "A forma da entrada não é válida.", "recebimentos.forma");
         }
@@ -181,8 +181,10 @@ public sealed partial class Venda
                     CategoriaErroDominio.Conflito);
             }
 
-            if (!FormasPagamento.EhValida(recebimento.Forma) ||
-                recebimento.Data < dados.DataVenda || recebimento.Data > referencia ||
+            if (recebimento.Data is not { } data ||
+                recebimento.Forma is not { } forma ||
+                !FormasPagamento.EhValida(forma) ||
+                data < dados.DataVenda || data > referencia ||
                 recebimento.Valor.Centavos <= 0)
             {
                 return FalhaReconstrucao(
@@ -204,7 +206,7 @@ public sealed partial class Venda
             {
                 case OrigemRecebimento.Entrada:
                     if (indiceRecebimento != 0 || proximaParcela != 0 || alocacoesInformadas.Length != 1 ||
-                        recebimento.Data != dados.DataVenda || recebimento.Acrescimo.Centavos != 0 ||
+                        data != dados.DataVenda || recebimento.Acrescimo.Centavos != 0 ||
                         !string.IsNullOrEmpty(recebimento.Observacao))
                     {
                         return FalhaReconstrucao("historico-invalido", "A entrada deve liquidar somente a primeira parcela na data da venda.", "recebimentos");
@@ -284,8 +286,8 @@ public sealed partial class Venda
 
             recebimentos[indiceRecebimento] = new RecebimentoVenda(
                 recebimento.Id,
-                recebimento.Data,
-                recebimento.Forma,
+                data,
+                forma,
                 recebimento.Valor,
                 recebimento.Origem,
                 ProvenienciaRecebimento.Nativo,

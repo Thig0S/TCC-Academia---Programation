@@ -93,7 +93,7 @@ public sealed partial class ConjuntoVendas
         long recebidos = 0;
         foreach (var recebimento in Vendas.SelectMany(venda => venda.Recebimentos))
         {
-            if (recebimento.Data >= inicio && recebimento.Data <= fim &&
+            if (recebimento.Data is { } data && data >= inicio && data <= fim &&
                 !TentarSomar(recebidos, recebimento.Valor.Centavos, out recebidos))
             {
                 return FalhaPeriodoLimite();

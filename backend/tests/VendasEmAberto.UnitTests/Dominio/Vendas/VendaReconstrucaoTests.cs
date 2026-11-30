@@ -88,6 +88,97 @@ public sealed class VendaReconstrucaoTests
     }
 
     [TestMethod]
+    public void ReconstruirLegado_AceitaEntradaSemDataOuFormaEHistoricoComAcrescimoSemMetadados()
+    {
+        var dadosQuitados = CriarDadosLegados(temEntrada: true, quitarTodas: true);
+        var recebimentosQuitados = dadosQuitados.Recebimentos.ToArray();
+        recebimentosQuitados[0] = recebimentosQuitados[0] with { Data = null, Forma = null };
+        var vendaQuitada = ObterSucesso(Venda.ReconstruirLegado(
+            dadosQuitados with { Recebimentos = recebimentosQuitados }, ReferenciaLegada));
+        var projecaoQuitada = ObterSucesso(vendaQuitada.Projetar(ReferenciaLegada));
+
+        Assert.IsNull(vendaQuitada.Recebimentos[0].Data);
+        Assert.IsNull(vendaQuitada.Recebimentos[0].Forma);
+        Assert.IsNull(projecaoQuitada.Parcelas.Single(parcela => parcela.Numero == 1).DataPagamento);
+        Assert.IsNull(projecaoQuitada.Parcelas.Single(parcela => parcela.Numero == 1).FormaPagamento);
+        Assert.AreEqual(SituacaoVendaProjetada.Quitada, projecaoQuitada.Situacao);
+
+        var parcelas = new[]
+        {
+            new DadosReconstrucaoParcela(
+                "parcela-com-acrescimo-1", 1, DinheiroValido(10_000), new DateOnly(2027, 2, 15)),
+            new DadosReconstrucaoParcela(
+                "parcela-com-acrescimo-2", 2, DinheiroValido(5_000), new DateOnly(2027, 3, 15))
+        };
+        var recebimento = new DadosReconstrucaoRecebimento(
+            "recebimento-sem-metadados",
+            null,
+            null,
+            DinheiroValido(11_000),
+            OrigemRecebimento.HistoricoImportado,
+            DinheiroValido(1_000),
+            null,
+            [new("parcela-com-acrescimo-1", DinheiroValido(11_000))]);
+        var dados = new DadosReconstrucaoVenda(
+            "venda-com-acrescimo",
+            StatusAdministrativoVenda.Ativo,
+            ObterSucesso(DadosClienteVenda.CriarImportado("Cliente legado", null, null, null)),
+            DataVenda,
+            DinheiroValido(15_000),
+            parcelas,
+            [recebimento]);
+
+        var venda = ObterSucesso(Venda.ReconstruirLegado(dados, ReferenciaLegada));
+        var projecao = ObterSucesso(venda.Projetar(ReferenciaLegada));
+        var parcelaPaga = projecao.Parcelas.Single(parcela => parcela.Numero == 1);
+
+        Assert.AreEqual(1_000, venda.Recebimentos.Single().Acrescimo.Centavos);
+        Assert.AreEqual(1_000, parcelaPaga.Acrescimo.Centavos);
+        Assert.AreEqual(11_000, projecao.TotalRecebido.Centavos);
+        Assert.AreEqual(5_000, projecao.Saldo.Centavos);
+        Assert.AreEqual(1, projecao.QuantidadePaga);
+        Assert.IsNull(parcelaPaga.DataPagamento);
+        Assert.IsNull(parcelaPaga.FormaPagamento);
+    }
+
+    [TestMethod]
+    public void ReconstruirLegado_RejeitaValorRecebidoDesconhecidoEAcrescimoNaoReconciliado()
+    {
+        var parcelas = new[]
+        {
+            new DadosReconstrucaoParcela(
+                "parcela-valor-obrigatorio", 1, DinheiroValido(10_000), new DateOnly(2027, 2, 15)),
+            new DadosReconstrucaoParcela(
+                "parcela-valor-pendente", 2, DinheiroValido(5_000), new DateOnly(2027, 3, 15))
+        };
+        var recebimento = new DadosReconstrucaoRecebimento(
+            "recebimento-valor-obrigatorio",
+            null,
+            null,
+            DinheiroValido(11_000),
+            OrigemRecebimento.HistoricoImportado,
+            DinheiroValido(1_000),
+            null,
+            [new("parcela-valor-obrigatorio", DinheiroValido(11_000))]);
+        var dados = new DadosReconstrucaoVenda(
+            "venda-valor-obrigatorio",
+            StatusAdministrativoVenda.Ativo,
+            ObterSucesso(DadosClienteVenda.CriarImportado("Cliente legado", null, null, null)),
+            DataVenda,
+            DinheiroValido(15_000),
+            parcelas,
+            [recebimento]);
+
+        var valorDesconhecido = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Recebimentos = [recebimento with { Valor = default }] }, ReferenciaLegada));
+        var acrescimoDivergente = ObterFalha(Venda.ReconstruirLegado(
+            dados with { Recebimentos = [recebimento with { Acrescimo = default }] }, ReferenciaLegada));
+
+        Assert.AreEqual("dados-recebimento-invalidos", valorDesconhecido.Erro.Codigo);
+        Assert.AreEqual("historico-invalido", acrescimoDivergente.Erro.Codigo);
+    }
+
+    [TestMethod]
     public void ReconstruirLegado_RejeitaBaseTotalIdsSequenciaEPrejuizoQuitado()
     {
         var dados = CriarDadosLegados();
@@ -183,6 +274,24 @@ public sealed class VendaReconstrucaoTests
 
         Assert.AreEqual("historico-invalido", falha.Erro.Codigo);
         Assert.AreEqual("cliente.cpf", falha.Erro.Campo);
+    }
+
+    [TestMethod]
+    public void Reconstruir_NativaContinuaExigindoDataEFormaNosRecebimentos()
+    {
+        var dados = CriarDadosSemEntrada();
+        var dataAusente = dados.Recebimentos.ToArray();
+        dataAusente[0] = dataAusente[0] with { Data = null };
+        var formaAusente = dados.Recebimentos.ToArray();
+        formaAusente[0] = formaAusente[0] with { Forma = null };
+
+        var falhaData = ObterFalha(Venda.Reconstruir(
+            dados with { Recebimentos = dataAusente }, Referencia));
+        var falhaForma = ObterFalha(Venda.Reconstruir(
+            dados with { Recebimentos = formaAusente }, Referencia));
+
+        Assert.AreEqual("dados-recebimento-invalidos", falhaData.Erro.Codigo);
+        Assert.AreEqual("dados-recebimento-invalidos", falhaForma.Erro.Codigo);
     }
 
     [TestMethod]

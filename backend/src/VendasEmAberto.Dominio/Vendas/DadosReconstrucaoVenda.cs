@@ -22,8 +22,8 @@ public sealed record DadosReconstrucaoAlocacao(string ParcelaId, Dinheiro Valor)
 
 public sealed record DadosReconstrucaoRecebimento(
     string Id,
-    DateOnly Data,
-    FormaPagamento Forma,
+    DateOnly? Data,
+    FormaPagamento? Forma,
     Dinheiro Valor,
     OrigemRecebimento Origem,
     Dinheiro Acrescimo,
