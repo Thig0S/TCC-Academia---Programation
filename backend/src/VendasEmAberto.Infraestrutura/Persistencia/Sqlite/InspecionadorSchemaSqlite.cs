@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
@@ -114,6 +115,43 @@ internal static class InspecionadorSchemaSqlite
 
         if (migracoesAplicadas.Count != migracoesConhecidas.Count)
         {
+            if (migracoesAplicadas.Count == 0)
+            {
+                return EstadoSchemaSqlite.Vazio;
+            }
+
+            var montagemMigracoes = contexto.GetService<IMigrationsAssembly>();
+            if (!montagemMigracoes.Migrations.TryGetValue(migracoesAplicadas[^1], out var tipoMigracao))
+            {
+                return EstadoSchemaSqlite.Incompativel;
+            }
+
+            var migracaoAplicada = montagemMigracoes.CreateMigration(
+                tipoMigracao,
+                contexto.Database.ProviderName ?? string.Empty);
+            var modeloAplicado = migracaoAplicada.TargetModel;
+            var tabelasDoModeloAplicado = modeloAplicado.GetEntityTypes()
+                .Select(entidade => entidade.GetTableName())
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            var indicesDoModeloAplicado = modeloAplicado.GetEntityTypes()
+                .SelectMany(entidade => entidade.GetIndexes())
+                .Select(indice => indice.GetDatabaseName())
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (!tabelasDoModeloAplicado.SetEquals(tabelas.Where(tabelasDoModeloAplicado.Contains)) ||
+                !await SchemaFisicoCorrespondeAsync(
+                    modeloAplicado,
+                    conexao,
+                    tabelasDoModeloAplicado,
+                    indicesDoModeloAplicado,
+                    objetos,
+                    cancellationToken))
+            {
+                return EstadoSchemaSqlite.Incompativel;
+            }
+
             return EstadoSchemaSqlite.MigracoesPendentes;
         }
 

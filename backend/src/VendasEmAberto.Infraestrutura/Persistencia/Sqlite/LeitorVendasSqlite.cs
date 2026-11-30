@@ -183,11 +183,20 @@ internal sealed class LeitorVendasSqlite
                             CriarDinheiro(alocacao.ValorCentavos))).ToArray()));
                 }
 
-                var dadosCliente = DadosClienteVenda.Criar(
-                    venda.ClienteNome,
-                    venda.ClienteCpf,
-                    venda.ClienteTelefone,
-                    venda.ClienteDescricao);
+                var dadosCliente = venda.Proveniencia switch
+                {
+                    ProvenienciaVenda.Nativa => DadosClienteVenda.Criar(
+                        venda.ClienteNome,
+                        venda.ClienteCpf,
+                        venda.ClienteTelefone,
+                        venda.ClienteDescricao),
+                    ProvenienciaVenda.Importada => DadosClienteVenda.CriarImportado(
+                        venda.ClienteNome,
+                        venda.ClienteCpf,
+                        venda.ClienteTelefone,
+                        venda.ClienteDescricao),
+                    _ => throw new DadosPersistidosInvalidosException()
+                };
                 if (dadosCliente is not ResultadoDominio<DadosClienteVenda>.Sucesso clienteValido ||
                     !ClienteFoiPreservado(venda, clienteValido.Valor))
                 {
@@ -207,7 +216,14 @@ internal sealed class LeitorVendasSqlite
                         parcela.Vencimento)).ToArray(),
                     dadosRecebimentos);
 
-                if (Venda.Reconstruir(dados, referencia) is not ResultadoDominio<Venda>.Sucesso vendaReconstruida)
+                var resultadoReconstrucao = venda.Proveniencia switch
+                {
+                    ProvenienciaVenda.Nativa => Venda.Reconstruir(dados, referencia),
+                    ProvenienciaVenda.Importada => Venda.ReconstruirLegado(dados, referencia),
+                    _ => throw new DadosPersistidosInvalidosException()
+                };
+                if (resultadoReconstrucao is not ResultadoDominio<Venda>.Sucesso vendaReconstruida ||
+                    !ProvenienciaFoiPreservada(venda, vendaReconstruida.Valor, recebimentosDaVenda))
                 {
                     throw new DadosPersistidosInvalidosException();
                 }
@@ -338,6 +354,31 @@ internal sealed class LeitorVendasSqlite
         string.Equals(linha.ClienteCpf, cliente.Cpf, StringComparison.Ordinal) &&
         string.Equals(linha.ClienteTelefone, cliente.Telefone, StringComparison.Ordinal) &&
         string.Equals(linha.ClienteDescricao, cliente.Descricao, StringComparison.Ordinal);
+
+    private static bool ProvenienciaFoiPreservada(
+        VendaLinha vendaPersistida,
+        Venda vendaReconstruida,
+        IReadOnlyList<RecebimentoLinha> recebimentosPersistidos)
+    {
+        if (vendaReconstruida.Proveniencia != vendaPersistida.Proveniencia ||
+            vendaReconstruida.Recebimentos.Count != recebimentosPersistidos.Count)
+        {
+            return false;
+        }
+
+        for (var indice = 0; indice < recebimentosPersistidos.Count; indice++)
+        {
+            var persistido = recebimentosPersistidos[indice];
+            var reconstruido = vendaReconstruida.Recebimentos[indice];
+            if (!string.Equals(persistido.Id, reconstruido.Id, StringComparison.Ordinal) ||
+                persistido.Proveniencia != reconstruido.Proveniencia)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static string ExigirObservacao(string? observacao) =>
         observacao ?? throw new DadosPersistidosInvalidosException();
