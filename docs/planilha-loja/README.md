@@ -12,6 +12,13 @@ offline passaram em verificações sintéticas. A CLI local liga `modelo`, `vali
 e execução offline. A UI e integração browser→API continuam em andamento. Nenhuma planilha
 real foi carregada; não houve backup/restauração operacional nem autorização de uso real.
 
+Na Change `dados-planilha`, o leitor estrutural original foi implementado e exercitado
+somente com XLSX sintético: inventaria as quatro abas, linhas/células brutas, auxiliares
+e mesclagens, sem alterar a fonte ou interpretar finanças. Ainda não está ligado ao
+conversor/CLI, não produz candidatos e não houve leitura nem preparação do arquivo real.
+Regras de segurança e formatos recusados estão em
+[formato-importacao-v2-conversao.md](formato-importacao-v2-conversao.md#leitura-estrutural-do-original).
+
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.
   `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.
 - CLIENTE pode conter nome, CPF e telefone juntos; a cópia padronizada deve separá-los.

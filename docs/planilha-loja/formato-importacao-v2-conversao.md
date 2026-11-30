@@ -153,3 +153,24 @@ nome/CPF/data. Casos ambíguos exigem revisão ou exclusão integral do contrato
 Solicitante revisa candidatos; equipe aprova hash da fonte, digest do manifesto/lote,
 seleção e totais antes de qualquer carga. Testes e exemplos são sintéticos; validação
 estrita do lote não constitui aceite financeiro/contábil nem autorização de dados reais.
+
+### Leitura estrutural do original
+
+O leitor estrutural separado aceita apenas `.xlsx` normal e as quatro abas conhecidas;
+preserva os valores brutos em memória local, números de linha, referências/tipos de
+célula, índices de estilo, conteúdo auxiliar fora de A:G e intervalos mesclados. Não
+interpreta os sete cabeçalhos, dados financeiros, fórmulas, datas, estilos ou status.
+Linha/célula apenas formatada sem valor não integra o inventário. Cabeçalho repetido
+é preservado como linha para revisão posterior. A fonte é aberta em modo read-only e
+não é copiada nem alterada por essa operação.
+
+Recusas estruturais: caminho/extensão incompatível ou ausente; arquivo não XLSX,
+pacote ZIP/XML inválido, criptografado ou com DTD; extensão/parte macro; fórmula em
+célula ou nome definido; relacionamento/link externo; aba ausente, extra ou
+duplicada; linha física inválida; conteúdo compartilhado inválido; cancelamento; e
+limites excedidos. Limites herdados do leitor seguro: 20 MiB comprimidos, 200 MiB
+descomprimidos, 100.000 linhas com conteúdo e 32.000 caracteres por célula.
+Diagnósticos contêm apenas códigos/localização estrutural, nunca texto de célula,
+caminho local ou dados pessoais. Mesclagens são inventariadas e não propagadas para
+células vazias. Esses comportamentos não significam que a conversão financeira já
+esteja implementada; esta etapa só entrega candidatos estruturais locais.

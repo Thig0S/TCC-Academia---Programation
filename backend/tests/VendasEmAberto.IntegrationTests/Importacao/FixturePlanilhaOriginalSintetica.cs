@@ -52,22 +52,23 @@ internal static class FixturePlanilhaOriginalSintetica
     private static void PreencherControlePorFora(Worksheet worksheet)
     {
         var dados = worksheet.GetFirstChild<SheetData>()!;
-        dados.AppendChild(CriarLinha(1, ["CLIENTE", "DATA", "PC", "VALOR", "VENCIMENTO", "STATUS", "OBS", "RECEBIDO", "DATA RECEBIMENTO"]));
-        dados.AppendChild(CriarLinha(2, ["Cliente Sintético Repetido", "2026-01-10", "1", "100,00", "2026-02-10", "VERDE", "vínculos sintéticos conferidos", "100,00", "2026-02-10"]));
-        dados.AppendChild(CriarLinha(3, ["Cliente Sintético Repetido", "2026-01-10", "2", "100,00", "2026-03-10", "BRANCO", "mesmo bloco sintético", "", ""]));
-        dados.AppendChild(CriarLinha(4, ["Cliente Sintético Repetido", "2026-01-10", "1", "80,00", "2026-02-10", "VERMELHO", "PC reiniciada; candidato distinto", "", ""]));
-        dados.AppendChild(CriarLinha(5, ["Cliente Sintético Pendente", "2026-02-01", "1", "50,00", "2026-03-01", "VERDE", "valor de recebimento não comprovado", "", ""]));
-
-        var linhaAuxiliar = CriarLinha(7, ["", "", "", "", "", "", "", "ANOTAÇÃO AUXILIAR SINTÉTICA"]);
-        dados.AppendChild(linhaAuxiliar);
-        worksheet.AppendChild(new MergeCells(new MergeCell { Reference = "A6:B6" }));
+        dados.AppendChild(CriarLinha(1, ["DATA VENDA", "CLIENTE", "PC", "VALOR", "VENCIMENTO", "STATUS", "DATA PAGTO"]));
+        dados.AppendChild(CriarLinha(2, ["2026-01-10", "Cliente Sintético Repetido", "1", "100,00", "2026-02-10", "PAGO 100,00", "2026-02-10"]));
+        dados.AppendChild(CriarLinha(3, ["2026-01-10", "Cliente Sintético Repetido", "2", "100,00", "2026-03-10", "BRANCO", ""]));
+        dados.AppendChild(CriarLinha(4, ["2026-01-10", "Cliente Sintético Repetido", "1", "80,00", "2026-02-10", "VERMELHO", ""]));
+        dados.AppendChild(CriarLinha(5, ["2026-02-01", "Cliente Sintético Pendente", "1", "50,00", "2026-03-01", "VERDE", ""]));
     }
 
     private static void PreencherAbaAuxiliar(Worksheet worksheet, int indice)
     {
         var dados = worksheet.GetFirstChild<SheetData>()!;
-        dados.AppendChild(CriarLinha(1, ["CLIENTE", "DATA", "PC", "VALOR", "VENCIMENTO", "STATUS", "OBS"]));
-        dados.AppendChild(CriarLinha(2, [$"Registro Sintético Aba {indice + 1}", "2026-02-05", "1", "25,00", "2026-03-05", "BRANCO", "origem sintética"]));
+        dados.AppendChild(CriarLinha(1, ["DATA VENDA", "CLIENTE", "PC", "VALOR", "VENCIMENTO", "STATUS", "DATA PAGTO"]));
+        dados.AppendChild(CriarLinha(2, [$"2026-02-05", $"Registro Sintético Aba {indice + 1}", "1", "25,00", "2026-03-05", "BRANCO", ""]));
+        if (indice == 1)
+        {
+            dados.AppendChild(CriarLinha(3, ["", "", "", "", "", "", "", "ANOTAÇÃO AUXILIAR SINTÉTICA"]));
+            worksheet.AppendChild(new MergeCells(new MergeCell { Reference = "I1:J1" }));
+        }
     }
 
     private static Row CriarLinha(uint numero, IReadOnlyList<string> valores)
