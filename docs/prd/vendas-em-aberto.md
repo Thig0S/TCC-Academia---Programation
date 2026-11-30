@@ -31,7 +31,7 @@ alegará migração completa nem representatividade automática.
 
 | ID | Comportamento e aceite |
 | --- | --- |
-| RF-051 | Oferecer conversão assistida local e somente leitura da cópia das quatro abas originais para arquivo de trabalho privado. Propor agrupamentos/vínculos e apontar ambiguidades por origem; não fundir contratos por nome/CPF/data, inferir valor pago por cor ou preencher histórico fictício. CA-088/089. |
+| RF-051 | Oferecer conversão assistida local e somente leitura da cópia das quatro abas originais para arquivo de trabalho privado. Propor agrupamentos/vínculos e apontar ambiguidades por origem; não fundir contratos por nome/CPF/data, inferir valor pago por cor ou preencher histórico fictício. Sugerir CPF/telefone somente com rótulos explícitos e identificador completo válido; texto livre permanece íntegro e para revisão. CA-088/089. |
 | RF-052 | Solicitante revisa candidatos em planilha; equipe confirma seleção, exclusões e totais antes da carga. Excluir contrato inteiro pendente, nunca parcelas isoladas; manter manifesto privado cobrindo todas as linhas não vazias das quatro abas, inclusive auxiliares e não resolvidas. Seleção parcial exige aviso explícito e aprovação do escopo. CA-089/090. |
 | RF-053 | Suportar formato v2 com linha física única e múltiplos vínculos de entidades por linha, sem coordenadas inventadas, preservando leitura, digest/replay e origem dos lotes v1. Carga continua integral/atômica para o lote selecionado, em banco vazio; nenhuma mesclagem. CA-091. |
 | RF-054 | Demonstrar ponta a ponta somente em stack local loopback, com SQLite explicitamente escolhido fora do repositório. Backend executa regras, consultas e persistência; frontend exibe e envia comandos pela API, sem carteira real codificada em código/assets/bundle ou fallback para dados fixos. Edições e pagamentos simulados persistem no mesmo banco após reload/reinício, sem alterar a operação. Nova seleção gera outro banco vazio e novo lote por escolha explícita, preservando o anterior; não aplicar ao banco padrão implicitamente. UI usa o dia de abertura para atrasos; vencimentos e datas comprovadas não são deslocados. CA-092/093. |
@@ -43,6 +43,9 @@ alegará migração completa nem representatividade automática.
   vínculo ambíguo, data-base ausente ou duplicidade não resolvida excluem o contrato
   inteiro do lote selecionado, com motivo explícito; não autorizam inventar valores.
   Contatos e data/forma histórica podem ser desconhecidos somente nos limites RN-030/031.
+  Em `CLIENTE`, CPF/telefone só podem ser sugeridos a partir de rótulos explícitos
+  (`CPF:`/`TEL:`) com identificador completo validado; sem rótulo, com conflito ou
+  sobra de texto ambígua, preservar o texto integral e exigir revisão, sem atribuição.
 - **RN-033:** a carga parcial é parcial em relação à carteira original, nunca em
   relação ao lote aprovado. Complementação recria outro banco de validação; simulações
   anteriores não são mescladas nem tratadas como pagamentos reais.

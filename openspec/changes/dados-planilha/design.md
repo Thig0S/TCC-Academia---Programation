@@ -108,8 +108,9 @@ Datas: ler sistema 1900/1904; serial integral em intervalo válido, rejeitando s
 60 do sistema 1900; strings ISO ou dd/MM/yyyy exatas. Hora/fração ou texto ambíguo
 vira pendência. Valores: decimal para centavos exatos; string numérica somente com
 gramática pt-BR inequívoca; sem arredondamento, texto misto não vira primeiro número.
-Contato em texto CLIENTE pode gerar sugestão separada apenas quando inequívoco e
-validado, sempre sujeita a confirmação; caso contrário permanece pendente/original.
+Contato em texto CLIENTE só gera sugestão separada quando explicitamente rotulado
+`CPF:`/`TEL:` e completo/validado, sempre sujeita a confirmação; conflito, texto sem
+rótulo ou sobra ambígua permanece integral como pendência, sem atribuição.
 
 Verde/vermelho/branco são evidências registradas, não prova de valor recebido. Não
 interpretar automaticamente temas/tints/formatação condicional não suportados como

@@ -26,7 +26,10 @@ Change arquivada. Nenhuma leitura de células reais ou carga foi feita nesta pro
    ISO ou dd/MM/yyyy inequívocas. Dinheiro usa decimal e centavos exatos, sem
    arredondar; texto misto, número/data inválidos ou identificação ambígua são
    pendências. Estilo/cor é evidência, nunca montante recebido. PC/bloco sugere
-   fronteira; nenhum agrupamento ou extração de contato é considerado aprovado.
+    fronteira; nenhum agrupamento ou extração de contato é considerado aprovado.
+    Sugestões de CPF/telefone de `CLIENTE` aceitam apenas rótulo explícito `CPF:` ou
+    `TEL:` e valor completo válido; texto livre sem rótulo, conflito ou sobra ambígua
+    fica íntegro para revisão sem atribuição automática.
    Fórmulas/macros/links externos/DTD e pacotes inseguros são recusados; mesclagens
    do original são inventariadas sem copiar valores automaticamente entre células.
 4. Revisão em arquivo local de trabalho: decisões por candidato/linha e preenchimento
