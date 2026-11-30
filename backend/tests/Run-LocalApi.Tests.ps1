@@ -2,6 +2,12 @@ $ErrorActionPreference = 'Stop'
 
 $script:RunnerPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Run-LocalApi.ps1'))
 $global:RunLocalApiDotnetCalls = [System.Collections.Generic.List[object]]::new()
+$global:RunLocalApiProcesses = [System.Collections.Generic.List[object]]::new()
+$global:RunLocalApiKilledProcessIds = [System.Collections.Generic.List[int]]::new()
+$global:RunLocalApiExitProcess = 'api'
+$global:RunLocalApiExitCode = 0
+$global:RunLocalApiFailStartNumber = 0
+$global:RunLocalApiInterrupt = $false
 $global:RunLocalApiPassed = 0
 
 function dotnet {
@@ -11,6 +17,82 @@ function dotnet {
         LocalSecret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
         WorkingDirectory = (Get-Location).Path
     }) | Out-Null
+    $global:LASTEXITCODE = 0
+}
+
+function New-RunLocalApiFakeProcess {
+    param([int]$Id)
+
+    $process = [pscustomobject]@{
+        Id = $Id
+        State = [pscustomobject]@{
+            HasExited = $false
+            ExitCode = 0
+        }
+    }
+    Add-Member -InputObject $process -MemberType ScriptProperty -Name HasExited -Value { $this.State.HasExited }
+    Add-Member -InputObject $process -MemberType ScriptProperty -Name ExitCode -Value { $this.State.ExitCode }
+    Add-Member -InputObject $process -MemberType ScriptMethod -Name Refresh -Value { }
+    Add-Member -InputObject $process -MemberType ScriptMethod -Name WaitForExit -Value {
+        param([int]$Milliseconds)
+        $this.State.HasExited = $true
+        return $true
+    }
+    Add-Member -InputObject $process -MemberType ScriptMethod -Name Kill -Value {
+        $this.State.HasExited = $true
+    }
+    return $process
+}
+
+function Start-Process {
+    param(
+        [string]$FilePath,
+        [string[]]$ArgumentList,
+        [string]$WorkingDirectory,
+        [switch]$NoNewWindow,
+        [switch]$PassThru
+    )
+
+    if ($global:RunLocalApiFailStartNumber -eq ($global:RunLocalApiProcesses.Count + 1)) {
+        throw 'Falha sintética ao iniciar processo.'
+    }
+
+    $fakeProcess = New-RunLocalApiFakeProcess -Id (97000 + $global:RunLocalApiProcesses.Count)
+    $global:RunLocalApiProcesses.Add([pscustomobject]@{
+        FilePath = $FilePath
+        ArgumentList = @($ArgumentList)
+        WorkingDirectory = $WorkingDirectory
+        NoNewWindow = $NoNewWindow.IsPresent
+        PassThru = $PassThru.IsPresent
+        Secret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+        FrontendPort = [Environment]::GetEnvironmentVariable('VendasLocal__PortaInterface', 'Process')
+        Process = $fakeProcess
+    }) | Out-Null
+    return $fakeProcess
+}
+
+function Start-Sleep {
+    param([int]$Milliseconds)
+
+    if ($global:RunLocalApiInterrupt) {
+        throw 'Interrupção sintética do iniciador.'
+    }
+
+    $processIndex = if ($global:RunLocalApiExitProcess -eq 'frontend') { 0 } else { 1 }
+    if ($global:RunLocalApiProcesses.Count -gt $processIndex) {
+        $process = $global:RunLocalApiProcesses[$processIndex].Process
+        $process.State.HasExited = $true
+        $process.State.ExitCode = $global:RunLocalApiExitCode
+    }
+}
+
+function taskkill.exe {
+    $processId = [int]$args[1]
+    $processRecord = $global:RunLocalApiProcesses | Where-Object { $_.Process.Id -eq $processId } | Select-Object -First 1
+    if ($null -ne $processRecord) {
+        $processRecord.Process.State.HasExited = $true
+        $global:RunLocalApiKilledProcessIds.Add($processId) | Out-Null
+    }
     $global:LASTEXITCODE = 0
 }
 
@@ -42,6 +124,7 @@ function Invoke-Runner {
 
 $previousDatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
 $previousLocalSecret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+$previousFrontendPort = [Environment]::GetEnvironmentVariable('VendasLocal__PortaInterface', 'Process')
 $temporaryDirectory = Join-Path ([IO.Path]::GetTempPath()) "run-local-api-test-$([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($temporaryDirectory)
 
@@ -81,6 +164,7 @@ try {
     [Array]::Clear($providedSecretBytes, 0, $providedSecretBytes.Length)
     [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePath, 'Process')
     [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $providedSecret, 'Process')
+    [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', '4317', 'Process')
     $global:RunLocalApiDotnetCalls.Clear()
 
     $output = Invoke-Runner
@@ -140,14 +224,122 @@ try {
     Assert-True ($global:RunLocalApiDotnetCalls.Count -eq 0) 'dotnet foi chamado com diretório pai ausente.'
     Assert-True (-not [IO.Directory]::Exists($missingParent)) 'O iniciador criou o diretório pai.'
 
+    $providedSecretBytes = New-Object byte[] 32
+    for ($index = 0; $index -lt $providedSecretBytes.Length; $index++) {
+        $providedSecretBytes[$index] = [byte]($index + 1)
+    }
+    $providedSecret = [Convert]::ToBase64String($providedSecretBytes)
+    [Array]::Clear($providedSecretBytes, 0, $providedSecretBytes.Length)
+    [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePath, 'Process')
+    [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $providedSecret, 'Process')
+    $global:RunLocalApiProcesses.Clear()
+    $global:RunLocalApiKilledProcessIds.Clear()
+    $global:RunLocalApiExitProcess = 'api'
+    $global:RunLocalApiExitCode = 0
+
+    $stackOutput = (& $script:RunnerPath -DatabasePath $databasePath -StartFrontend 2>&1 | Out-String)
+    Assert-True ([string]::IsNullOrWhiteSpace($stackOutput)) 'O iniciador da stack imprimiu saída inesperada ou revelou credencial.'
+    Assert-True ($global:RunLocalApiProcesses.Count -eq 2) 'A stack não iniciou exatamente frontend e API.'
+    $frontendCall = $global:RunLocalApiProcesses[0]
+    $apiCall = $global:RunLocalApiProcesses[1]
+    Assert-True ($frontendCall.FilePath -eq $env:ComSpec) 'O frontend não foi iniciado pelo shell local esperado.'
+    Assert-True ($frontendCall.WorkingDirectory -eq [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\frontend'))) 'O frontend foi iniciado no diretório incorreto.'
+    Assert-True (($frontendCall.ArgumentList -join ' ') -match 'npm\.cmd run start:local -- --port 4317') 'O launcher não selecionou o perfil Angular local ou a porta configurada.'
+    Assert-True ($frontendCall.FrontendPort -eq '4317') 'O gate do proxy não recebeu a porta configurada da interface.'
+    Assert-True ($apiCall.FilePath -eq 'dotnet.exe' -and ($apiCall.ArgumentList -join ' ') -match 'dotnet|run') 'A API não foi iniciada por dotnet run.'
+    Assert-True ($frontendCall.Secret -ceq $apiCall.Secret) 'API e proxy receberam segredos diferentes.'
+    Assert-True ($frontendCall.Secret -cne $providedSecret) 'O modo stack reutilizou segredo herdado em vez de gerar um novo.'
+    Assert-True (($frontendCall.ArgumentList -join ' ') -notmatch [regex]::Escape($frontendCall.Secret)) 'O segredo foi passado em argumentos do frontend.'
+    Assert-True (($apiCall.ArgumentList -join ' ') -notmatch [regex]::Escape($apiCall.Secret)) 'O segredo foi passado em argumentos da API.'
+    $stackSecretBytes = [Convert]::FromBase64String($apiCall.Secret)
+    try {
+        Assert-True ($stackSecretBytes.Length -eq 32) 'O segredo da stack não contém 32 bytes.'
+        Assert-True ([Convert]::ToBase64String($stackSecretBytes) -ceq $apiCall.Secret) 'O segredo da stack não é Base64 canônico.'
+    }
+    finally {
+        [Array]::Clear($stackSecretBytes, 0, $stackSecretBytes.Length)
+    }
+    Assert-True ($global:RunLocalApiKilledProcessIds.Contains($frontendCall.Process.Id)) 'O frontend/árvore não foi encerrado após a saída da API.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process') -eq $databasePath) 'O caminho original não foi restaurado após a stack.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo anterior não foi restaurado após a stack.'
+
+    $global:RunLocalApiProcesses.Clear()
+    [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', '70000', 'Process')
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -DatabasePath $databasePath -StartFrontend 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'VendasLocal__PortaInterface') 'O iniciador aceitou porta de interface inválida.'
+    Assert-True ($global:RunLocalApiProcesses.Count -eq 0) 'A stack iniciou processos com porta inválida.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo foi alterado antes da rejeição da porta inválida.'
+    [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', '4317', 'Process')
+
+    $global:RunLocalApiProcesses.Clear()
+    $global:RunLocalApiKilledProcessIds.Clear()
+    $global:RunLocalApiExitProcess = 'frontend'
+    $global:RunLocalApiExitCode = 9
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -DatabasePath $databasePath -StartFrontend 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'stack local terminou com código 9') 'A falha do frontend não foi propagada com diagnóstico seguro.'
+    Assert-True ($global:RunLocalApiKilledProcessIds.Contains($global:RunLocalApiProcesses[1].Process.Id)) 'A API/árvore não foi encerrada após falha do frontend.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process') -eq $databasePath) 'O caminho não foi restaurado após falha da stack.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo não foi restaurado após falha da stack.'
+
+    $global:RunLocalApiProcesses.Clear()
+    $global:RunLocalApiKilledProcessIds.Clear()
+    $global:RunLocalApiFailStartNumber = 2
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -DatabasePath $databasePath -StartFrontend 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'Falha sintética ao iniciar processo') 'A falha ao iniciar a API não foi propagada.'
+    Assert-True ($global:RunLocalApiProcesses.Count -eq 1) 'O teste de falha de startup iniciou processo além do frontend.'
+    Assert-True ($global:RunLocalApiKilledProcessIds.Contains($global:RunLocalApiProcesses[0].Process.Id)) 'O frontend não foi encerrado após falha ao iniciar a API.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process') -eq $databasePath) 'O caminho não foi restaurado após falha de startup.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo não foi restaurado após falha de startup.'
+
+    $global:RunLocalApiProcesses.Clear()
+    $global:RunLocalApiKilledProcessIds.Clear()
+    $global:RunLocalApiFailStartNumber = 0
+    $global:RunLocalApiInterrupt = $true
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -DatabasePath $databasePath -StartFrontend 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'Interrupção sintética do iniciador') 'A interrupção não encerrou o laço da stack.'
+    Assert-True ($global:RunLocalApiKilledProcessIds.Count -eq 2) 'A interrupção não encerrou as duas árvores da stack.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process') -eq $databasePath) 'O caminho não foi restaurado após interrupção.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo não foi restaurado após interrupção.'
+
     Write-Output "Run-LocalApi.Tests: $global:RunLocalApiPassed verificações aprovadas."
 }
 finally {
     [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $previousDatabasePath, 'Process')
     [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $previousLocalSecret, 'Process')
+    [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', $previousFrontendPort, 'Process')
     if ([IO.Directory]::Exists($temporaryDirectory)) {
         [IO.Directory]::Delete($temporaryDirectory, $true)
     }
     Remove-Variable -Name RunLocalApiDotnetCalls -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiProcesses -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiKilledProcessIds -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiExitProcess -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiExitCode -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiFailStartNumber -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name RunLocalApiInterrupt -Scope Global -ErrorAction SilentlyContinue
     Remove-Variable -Name RunLocalApiPassed -Scope Global -ErrorAction SilentlyContinue
 }

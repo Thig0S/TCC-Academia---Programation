@@ -1778,12 +1778,61 @@ nem persiste e restaura as variáveis ao encerrar. Para escolher outro arquivo, 
 `-DatabasePath` com caminho absoluto cujo pai já exista, ou defina
 `Backend__CaminhoBanco` antes de iniciar.
 
+Para iniciar a API e a interface Angular local com uma única credencial efêmera,
+execute em `backend/`:
+
+```powershell
+.\Run-LocalApi.ps1 -StartFrontend
+```
+
+O iniciador gera um segredo aleatório novo para cada execução e o fornece somente aos
+processos da API e do proxy local. O proxy encaminha as chamadas do browser e injeta o
+Bearer no trecho servidor→API; o valor não é gravado, impresso, passado em argumentos
+ou enviado ao browser. `Ctrl+C` encerra a stack e restaura o ambiente do processo. São
+necessários o SDK .NET, Node.js/npm e as dependências de `frontend/` (`npm ci`, executado
+uma vez nesse diretório).
+
+A UI usa `http://127.0.0.1:4200` e a API `http://127.0.0.1:5070` por padrão. Portas
+alternativas aceitas podem ser definidas por `VendasLocal__PortaInterface` e
+`Backend__Porta`; o launcher mantém a porta do Angular alinhada ao gate do proxy. O
+banco continua seguindo as regras existentes: sem `-DatabasePath`, a API usa
+`%LOCALAPPDATA%\VendasEmAberto\vendas.sqlite`, que pode conter dados locais anteriores.
+Para uma execução isolada/sintética, passe um nome novo em diretório existente:
+
+```powershell
+$databasePath = Join-Path $env:TEMP ("VendasEmAberto-" + [guid]::NewGuid().ToString('N') + '.sqlite')
+.\Run-LocalApi.ps1 -DatabasePath $databasePath -StartFrontend
+```
+
+Omitir `-StartFrontend` mantém o iniciador API-only. Executar `dotnet run` diretamente
+sem definir `Backend__SegredoLocal` continua recusado pelo host, conforme o contrato de
+autenticação local.
+
 Execução direta de `dotnet run` também usa o banco padrão, mas o segredo continua
 obrigatório no ambiente do processo:
 
 ```powershell
 dotnet run --project src/VendasEmAberto.Api/VendasEmAberto.Api.csproj -c Release
 ```
+
+### Smoke da stack local — 30/11/2026
+
+Com `-StartFrontend`, banco novo em `%LOCALAPPDATA%\Temp\opencode` e portas
+alternativas `VendasLocal__PortaInterface=4317` e `Backend__Porta=54317`, a API respondeu
+`/health` com 200 `Healthy`, Angular respondeu `/` com 200 e bundle `main.js`, e uma
+consulta `GET /api/v1/vendas?colecao=Abertas&referencia=2026-11-30` enviada à origem da
+UI com headers same-origin passou pelo proxy e retornou 200 com coleção vazia/revisão 0.
+O segredo não foi consultado, exibido ou registrado. Ao terminar o smoke, a árvore
+iniciada foi encerrada e não restaram listeners nas duas portas. A interrupção/cleanup
+do launcher também foi exercitada pelo harness com processos simulados; o encerramento
+real de smoke usou limpeza da árvore de processos do Windows.
+
+O primeiro teste `npm run test:proxy-local:cli` não pôde usar a porta padrão 4200, ocupada
+pelo PID 15644; sem encerrar esse processo alheio, o teste foi repetido com
+`PLAYWRIGHT_PROXY_TEST_UI_PORT=4317` e os dois cenários passaram (2/2). O teste local
+Playwright foi executado com `PLAYWRIGHT_LOCAL_UI_PORT=4317`: 30/30 casos passaram nos
+viewports desktop e mobile, incluindo proxy, isolamento do segredo no browser e API com
+SQLite sintético.
 
 O iniciador não é um runner de produção/Tauri. Seu teste autônomo é executado com
 `powershell -NoProfile -File tests/Run-LocalApi.Tests.ps1`, a partir de `backend/`.

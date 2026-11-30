@@ -552,6 +552,33 @@ futuro do Tauri nem estabelece comportamento de produção. `dotnet run` direto 
 exigindo que o operador forneça as variáveis obrigatórias, e o host mantém a recusa de
 caminhos relativos, pai ausente, endpoints Kestrel adicionais e listeners não-loopback.
 
+### Complemento DEC-043 — iniciar API e interface local com uma credencial efêmera
+
+Para executar o modo local completo sem digitar ou persistir a credencial em cada
+terminal, estender `backend/Run-LocalApi.ps1` com a opção explícita `-StartFrontend`.
+Nesse modo o iniciador gera um segredo Base64 canônico novo, aleatório e de 32 bytes
+por execução, fornece o mesmo valor somente pelo ambiente herdado pelos processos de
+`dotnet run` e `npm run start:local`, e monitora ambos. O proxy Node continua injetando
+o Bearer no trecho servidor→API; o segredo não vai a argumentos, arquivos, logs, bundle,
+browser, URL ou storage. Ao encerrar, interromper ou detectar falha em qualquer processo,
+o iniciador deve parar ambas as árvores de processos, restaurar as variáveis do processo
+pai e limpar os bytes temporários do segredo. O modo API-only existente mantém seu
+comportamento.
+
+O caminho do SQLite continua seguindo DEC-044 e as validações existentes; esta
+conveniência não cria um banco alternativo, não insere seed e não muda o listener,
+autenticação HTTP, proxy ou contrato. Execução direta de `dotnet run` sem o iniciador
+continua exigindo configuração explícita do segredo. Com dependências frontend já
+instaladas, o uso será `backend/Run-LocalApi.ps1 -StartFrontend`, com UI no loopback
+(porta `VendasLocal__PortaInterface` válida ou padrão 4200) e API no loopback/porta
+`Backend__Porta` válida ou padrão 5070. O launcher passa a porta de interface escolhida
+ao CLI Angular para manter listener e gate de origem alinhados.
+
+Verificar segredo idêntico somente nos ambientes dos dois processos, ausência de
+eco/arquivo, limpeza do processo frontend e restauração das variáveis quando qualquer
+processo termina/falha, além de smoke integrado da UI pelo proxy até `/api/v1`. Testes
+usarão base vazia/sintética e não constituem homologação de dados reais.
+
 ### Verificação
 
 Cobrir caminho absoluto e pai existente, recusa de parâmetro ausente/relativo/pai
