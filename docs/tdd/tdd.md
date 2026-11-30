@@ -8,9 +8,10 @@ Technical Design Document da Change `importacao-planilha`, baseado em PRD/FON-04
 RF-044–050, RN-027–031 e CA-079–087. Decisões de produto confirmadas no Harness;
 apply autorizado e em andamento, conforme `openspec/changes/importacao-planilha/tasks.md`.
 Contrato/modelo v1, leitor estrutural read-only, validador semântico, prévia/digest
-imutáveis em memória e proveniência/contato legado no domínio estão implementados; CLI
-de prévia, persistência/migração, carga e recuperação seguem pendentes. Carga real, preparação de arquivo
-preenchido, Tauri e publicação cloud continuam fora da autorização.
+imutáveis em memória e reconstrução financeira legada com proveniência/contato ausente
+estão implementados. CLI de prévia, recebimentos com data/forma ausentes,
+persistência/migração, carga e recuperação seguem pendentes. Carga real, preparação de
+arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
 
@@ -148,10 +149,14 @@ Proveniência não pode ser fornecida pelo cadastro HTTP comum.
 
 `ReconstruirLegado` é caminho explícito, separado da criação/reconstrução nativas;
 preserva números, datas e bases comprovadas, inclusive venda quitada e calendário
-irregular. Números são positivos, únicos e contínuos 1..N; entrada é a primeira paga.
+irregular. Números são positivos, únicos e contínuos 1..N; entrada é a parcela 1 paga.
 Alocação pode registrar a posição histórica confirmada, sem simular novos pagamentos
-em sequência; novos comandos continuam escolhendo a primeira pendente. IDs globais,
-FKs, saldo/base/acréscimo e nenhuma dupla liquidação continuam invariantes.
+em sequência; novos comandos continuam escolhendo a primeira pendente. A reconstrução
+valida IDs distintos entre venda, parcelas e recebimentos no agregado, FKs, saldo/base/
+acréscimo e nenhuma dupla liquidação. Unicidade global e FKs persistidos pertencem à
+camada de armazenamento. Nesta etapa, recebimento importado ainda exige data e forma e
+reconcilia valor exatamente com as bases alocadas; valores acima da base e metadados
+ausentes são cobertos pelas tarefas 2.3/2.5.
 
 CPF/telefone podem ser null somente em venda importada. Quando informados, validadores
 atuais são obrigatórios. Edição legada preserva ausências ou completa dados válidos,
@@ -282,7 +287,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | Fase | Entregas | Dependências | Critério de conclusão | Estado |
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
-| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefa 2.1 concluída; reconstrução financeira e projeções pendentes |
+| IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.2 concluídas; recebimentos sem data/forma e projeções sem data pendentes |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Planejada, não implementada |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Planejada, não implementada |

@@ -4,5 +4,6 @@ public enum OrigemRecebimento
 {
     Entrada,
     Individual,
-    HistoricoLote
+    HistoricoLote,
+    HistoricoImportado
 }

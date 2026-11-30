@@ -7,7 +7,8 @@
 Change `importacao-planilha`, na branch `feature/importacao-planilha`. Apply autorizado
 e em andamento; contrato/modelo v1, leitor estrutural read-only, preflight de segurança,
 validador semântico, canonicalização/prévia imutável em memória e proveniência/contato
-legado no domínio implementados. CLI de prévia/carga e migração/persistência SQLite ainda
+legado, reconstrução de bases/vencimentos e posições pagas explícitas implementados. CLI
+de prévia/carga, recebimentos com dados ausentes e migração/persistência SQLite ainda
 pendentes; sem carga real autorizada ou executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
