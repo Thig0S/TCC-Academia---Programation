@@ -4,17 +4,20 @@
 
 Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-079–087,
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
-parser/preflight, domínio legado, relatório, schema/migration e leitura/reidratação SQLite
-já têm implementação backend; escrita importada, CLI, backup, recuperação e UI seguem pendentes.
+parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite e
+gravação comercial já têm implementação backend; carga atômica de lote, CLI, backup,
+recuperação e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
 e composição Angular demo/HTTP. Ainda não existem CLI de carga, backup/restauração ou
 fluxo de gravação do lote. O domínio agora permite ausências apenas no caminho importado;
 SQLite mantém criação nativa completa e a migration nova adiciona proveniência, nulls
-condicionados e tabelas de lote/origem. O gravador confirma snapshot completo em transação
-imediata; chamar esse Save e depois salvar um lote separadamente criaria confirmação
-parcial. A integração usa DTOs/validação wire estritos.
+condicionados e tabelas de lote/origem. O gravador comercial persiste snapshots completos
+em transação imediata e não toca nos metadados do lote; chamar esse Save e persistir um
+lote separadamente criaria confirmação parcial. A carga precisa de uma unidade de trabalho
+que grave snapshot, proveniência, mapeamentos e lote no mesmo commit. A integração usa
+DTOs/validação wire estritos.
 
 ## Goals / Non-Goals
 
@@ -97,6 +100,14 @@ Leitor deve selecionar reconstrução adequada pela proveniência persistida e v
 também todos os recebimentos Nativos completos dentro de venda Importada. Nova baixa
 e correção não podem aceitar null por a venda ser legada. Histórico importado é somente
 leitura; nenhum botão ou handler de correção Individual pode alterá-lo.
+
+O gravador SQLite reforça esses limites para qualquer snapshot recebido: vendas existentes
+não podem trocar proveniência; recebimentos existentes não podem trocar proveniência/origem
+nem identidade/alocações protegidas; novas baixas são apenas Individual/Nativo completas.
+Venda nova importada é recusada pelo Save comercial, pois não teria mapeamento/lote atômicos.
+Inserts incluem o enum de proveniência explicitamente e conflitos de identificador não
+atualizam o tipo existente. Edição de cliente e status, baixa e correção não escrevem nas
+tabelas de lote/totais/origens/mapeamentos; elas preservam IDs de origem e lote sem alterações.
 
 Edição cadastral exige leitura da proveniência/estado atual para decidir se null é
 manutenção autorizada ou remoção proibida. Separar validação estrutural do body da
