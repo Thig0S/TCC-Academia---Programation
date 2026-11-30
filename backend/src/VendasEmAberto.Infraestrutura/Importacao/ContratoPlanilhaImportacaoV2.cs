@@ -24,7 +24,9 @@ public static class ContratoPlanilhaImportacaoV2
         new AbaPlanilhaImportacao(
             "Lote",
             [
-                ..ContratoPlanilhaImportacaoV1.Abas[0].Colunas,
+                ..ContratoPlanilhaImportacaoV1.Abas[0].Colunas.Select(coluna => coluna.Nome == "linhasOriginaisConferidas"
+                    ? coluna with { Tipo = "inteiro nao negativo ou vazio", ValorMinimo = 0 }
+                    : coluna),
                 new("finalidade", "codigo: Avaliacao", true),
                 new("escopoSelecao", "codigo: Parcial|Integral", true),
                 new("hashFonteSha256", "texto hexadecimal SHA-256", true),

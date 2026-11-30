@@ -7,6 +7,12 @@ namespace VendasEmAberto.Infraestrutura.Importacao;
 public static class GeradorModeloPlanilhaImportacao
 {
     public static void Gerar(string caminhoAbsoluto)
+        => Gerar(caminhoAbsoluto, ContratoPlanilhaImportacaoV1.Abas);
+
+    public static void GerarV2(string caminhoAbsoluto)
+        => Gerar(caminhoAbsoluto, ContratoPlanilhaImportacaoV2.Abas);
+
+    private static void Gerar(string caminhoAbsoluto, IReadOnlyList<AbaPlanilhaImportacao> contrato)
     {
         if (string.IsNullOrWhiteSpace(caminhoAbsoluto) || !Path.IsPathFullyQualified(caminhoAbsoluto))
         {
@@ -40,7 +46,7 @@ public static class GeradorModeloPlanilhaImportacao
             {
             }
 
-            CriarPlanilha(temporario);
+            CriarPlanilha(temporario, contrato);
             File.Move(temporario, destino);
         }
         finally
@@ -52,7 +58,7 @@ public static class GeradorModeloPlanilhaImportacao
         }
     }
 
-    private static void CriarPlanilha(string caminho)
+    private static void CriarPlanilha(string caminho, IReadOnlyList<AbaPlanilhaImportacao> contrato)
     {
         using var documento = SpreadsheetDocument.Create(caminho, SpreadsheetDocumentType.Workbook);
         var partePasta = documento.AddWorkbookPart();
@@ -60,7 +66,7 @@ public static class GeradorModeloPlanilhaImportacao
         var abas = partePasta.Workbook.AppendChild(new Sheets());
 
         uint idAba = 1;
-        foreach (var definicao in ContratoPlanilhaImportacaoV1.Abas)
+        foreach (var definicao in contrato)
         {
             var parteAba = partePasta.AddNewPart<WorksheetPart>();
             var linhaCabecalho = new Row { RowIndex = 1U };

@@ -601,7 +601,7 @@ public static class ExportadorSelecaoPlanilha
         }).ToArray());
     }
 
-    private static string CalcularDigestFinanceiro(params IReadOnlyList<LinhaPlanilhaImportacaoV1>[] abas)
+    internal static string CalcularDigestFinanceiro(params IReadOnlyList<LinhaPlanilhaImportacaoV1>[] abas)
     {
         using var fluxo = new MemoryStream();
         using (var json = new Utf8JsonWriter(fluxo))
