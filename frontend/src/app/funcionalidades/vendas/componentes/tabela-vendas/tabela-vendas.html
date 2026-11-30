@@ -63,6 +63,11 @@
               "
               >{{ venda.cliente.nome }}</a
             >
+            @if (venda.proveniencia === 'Importada') {
+              <span class="ml-1 rounded bg-surface-muted px-1 py-0.5 text-xs text-text-muted">
+                Venda importada
+              </span>
+            }
           </th>
           <td class="whitespace-nowrap border-b border-border px-2.5 py-1">
             {{ formatarDataCivil(venda.dataVenda) }}

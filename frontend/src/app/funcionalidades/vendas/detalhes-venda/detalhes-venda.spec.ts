@@ -637,6 +637,82 @@ describe('DetalhesVenda', () => {
     expect(fonte.corrigirPagamento).not.toHaveBeenCalled();
   });
 
+  it('mostra dados importados ausentes e não oferece correção para recebimento histórico pago', async () => {
+    const { MODO_APLICACAO } = await import('../../../nucleo/configuracao/modo-aplicacao');
+    const detalheImportado = detalheTeste('venda/importada-sem-contato');
+    const vendaImportada: VendaDetalheLeitura = {
+      ...detalheImportado,
+      resumo: {
+        ...detalheImportado.resumo,
+        proveniencia: 'Importada',
+        cliente: {
+          nome: 'Cliente legado sintético',
+          cpf: null,
+          telefone: null,
+          descricao: null,
+        },
+        situacao: 'Quitada',
+        totalRecebidoCentavos: 10000,
+        saldoCentavos: 0,
+        quantidadePaga: 1,
+        quantidadeParcelas: 1,
+        proximoVencimento: null,
+      },
+      parcelas: [
+        {
+          id: 'parcela/importada-paga',
+          numero: 1,
+          valorBaseCentavos: 10000,
+          acrescimoCentavos: 0,
+          valorEfetivoCentavos: 10000,
+          valorRecebidoCentavos: 10000,
+          saldoCentavos: 0,
+          vencimento: '2026-01-15',
+          situacao: 'Paga',
+          dataPagamento: null,
+          formaPagamento: null,
+        },
+      ],
+      recebimentos: [
+        {
+          id: 'recebimento/historico-importado',
+          data: null,
+          forma: null,
+          origem: 'Histórico importado',
+          proveniencia: 'Importado',
+          valorCentavos: 10000,
+          acrescimoCentavos: 0,
+          observacao: '',
+          alocacoes: [{ parcelaId: 'parcela/importada-paga', valorCentavos: 10000 }],
+        },
+      ],
+    };
+    TestBed.overrideProvider(FONTE_VENDAS, {
+      useValue: fonteDetalheFake(() =>
+        of({ tipo: 'sucesso', valor: vendaImportada, mensagem: 'Fixture sintética importada.' }),
+      ),
+    });
+    TestBed.overrideProvider(MODO_APLICACAO, { useValue: 'local' });
+
+    const harness = await RouterTestingHarness.create(urlPara(vendaImportada.resumo.id));
+    const pagina = harness.routeNativeElement!;
+    const historico = pagina.querySelector('details table')!;
+    const linhaParcela = pagina.querySelector('.tabela-parcelas-detalhe tbody tr')!;
+    const celulasRecebimento = historico.querySelectorAll('tbody tr td');
+
+    expect(pagina.textContent).toContain('Venda importada');
+    expect(pagina.textContent).toContain('Cliente legado sintético');
+    expect(pagina.textContent).toContain('Desconhecido no histórico');
+    expect(linhaParcela.textContent).toContain('Paga');
+    expect(linhaParcela.textContent).toContain('Não informada');
+    expect(historico.textContent).toContain('Recebimento importado');
+    expect(historico.textContent).toContain('Histórico importado');
+    expect(celulasRecebimento[0]?.textContent).toContain('Desconhecida no histórico');
+    expect(celulasRecebimento[4]?.textContent).toContain('Desconhecida no histórico');
+    expect(pagina.querySelectorAll('[data-acao-corrigir]')).toHaveLength(0);
+    expect(pagina.querySelector('[data-acao-pagar]')).toBeNull();
+  });
+
   it('distingue 404 contratual de falha física e libera somente nova consulta explícita', async () => {
     let tentativasTransporte = 0;
     const fonte = fonteDetalheFake((id) => {

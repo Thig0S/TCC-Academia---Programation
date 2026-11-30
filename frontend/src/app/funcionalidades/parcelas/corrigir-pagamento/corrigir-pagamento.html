@@ -34,7 +34,7 @@
     </dd>
     <dt>Data atual</dt>
     <dd>
-      {{ resumoRecebimento ? formatarDataCivil(resumoRecebimento.data) : 'Não disponível' }}
+      {{ resumoRecebimento?.data ? formatarDataCivil(resumoRecebimento.data) : 'Não disponível' }}
     </dd>
     <dt>Forma atual</dt>
     <dd>{{ resumoRecebimento?.forma ?? 'Não disponível' }}</dd>

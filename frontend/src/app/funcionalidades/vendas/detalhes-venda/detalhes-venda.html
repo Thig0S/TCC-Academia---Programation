@@ -216,9 +216,17 @@
       </h2>
       <dl class="detalhe-campos mb-0">
         <dt>CPF</dt>
-        <dd>{{ formatarCpf(venda.cliente.cpf) }}</dd>
+        <dd>
+          {{ venda.cliente.cpf ? formatarCpf(venda.cliente.cpf) : 'Desconhecido no histórico' }}
+        </dd>
         <dt>Telefone</dt>
-        <dd>{{ formatarTelefone(venda.cliente.telefone) }}</dd>
+        <dd>
+          {{
+            venda.cliente.telefone
+              ? formatarTelefone(venda.cliente.telefone)
+              : 'Desconhecido no histórico'
+          }}
+        </dd>
         @if (venda.cliente.descricao) {
           <dt>Descrição</dt>
           <dd>{{ venda.cliente.descricao }}</dd>
@@ -237,6 +245,8 @@
         Dados da venda
       </h2>
       <dl class="detalhe-campos mb-2">
+        <dt>Proveniência</dt>
+        <dd>{{ venda.proveniencia === 'Importada' ? 'Venda importada' : 'Venda nativa' }}</dd>
         <dt>Data da venda</dt>
         <dd>{{ formatarDataCivil(venda.dataVenda) }}</dd>
         <dt>Valor total-base</dt>
@@ -273,9 +283,11 @@
             <dt>Valor</dt>
             <dd>{{ formatarDinheiro(entrada.valorCentavos) }}</dd>
             <dt>Data</dt>
-            <dd>{{ formatarDataCivil(entrada.data) }}</dd>
+            <dd>
+              {{ entrada.data ? formatarDataCivil(entrada.data) : 'Desconhecida no histórico' }}
+            </dd>
             <dt>Forma</dt>
-            <dd>{{ entrada.forma }}</dd>
+            <dd>{{ entrada.forma ?? 'Desconhecida no histórico' }}</dd>
           </dl>
         } @else {
           <p class="mb-0 rounded-lg bg-surface-muted px-2 py-2 text-text-muted">Sem entrada</p>
@@ -644,10 +656,19 @@
             @for (recebimento of detalhe.recebimentos; track recebimento.id) {
               <tr>
                 <td class="whitespace-nowrap border-b border-border px-2.5 py-1">
-                  {{ formatarDataCivil(recebimento.data) }}
+                  {{
+                    recebimento.data
+                      ? formatarDataCivil(recebimento.data)
+                      : 'Desconhecida no histórico'
+                  }}
                 </td>
                 <td class="whitespace-nowrap border-b border-border px-2.5 py-1">
                   {{ recebimento.origem }}
+                  @if (recebimento.proveniencia === 'Importado') {
+                    <span class="ml-1 rounded bg-surface-muted px-1 py-0.5 text-xs text-text-muted">
+                      Recebimento importado
+                    </span>
+                  }
                 </td>
                 <td
                   class="whitespace-nowrap border-b border-border px-2.5 py-1 text-right tabular-nums"
@@ -664,7 +685,7 @@
                   }
                 </td>
                 <td class="whitespace-nowrap border-b border-border px-2.5 py-1">
-                  {{ recebimento.forma }}
+                  {{ recebimento.forma ?? 'Desconhecida no histórico' }}
                 </td>
                 <td class="whitespace-nowrap border-b border-border px-2.5 py-1">
                   {{ recebimento.observacao || '—' }}
