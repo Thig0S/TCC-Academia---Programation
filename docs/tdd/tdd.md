@@ -258,6 +258,20 @@ digest, revisão confirmada e os sete resumos numa transação de leitura, sem m
 consulta indisponível mantém resultado incerto. A CLI `consultar-lote` e seu código de saída
 ainda aguardam tarefa 5.4. A carga não é repetida automaticamente nem após erro de confirmação.
 
+Verificação transacional IMP-03/04: testes de integração usam bancos SQLite temporários reais.
+Uma gravação comercial entre backup e aplicação torna a revisão esperada obsoleta e é
+preservada; dois aplicadores concorrentes são coordenados pelo lease e somente um confirma,
+sem retry da chamada recusada. Uma seam interna, indisponível no contrato público, pausa ou
+falha depois de gravar o registro do lote e vendas na transação real para comprovar rollback
+integral em falha intermediária e cancelamento pré-commit. Para confirmação incerta, a seam
+executa `CommitAsync` real e então lança erro simulando perda da resposta; a aplicação retorna
+indeterminado, e `ConsultorLoteImportacaoSqlite` revela o lote confirmado sem reexecutá-lo.
+Essa evidência cobre fronteiras lógicas da aplicação, não pane de energia/processo, falha de
+fsync/dispositivo ou uma falha nativa do SQLite cujo resultado físico do commit seja incerto;
+ferramentas externas que ignorem o lease também permanecem fora da garantia. Evidência registrada
+na tarefa 5.3: testes focados 13/13, suíte backend Release 505/505, build Release sem avisos/erros,
+formatação sem diferenças, validação OpenSpec estrita e `git diff --check` aprovados.
+
 ### 10. Persistência, migrations e backup
 
 Evoluir schema com proveniência, colunas nullable condicionadas ao legado e tabelas

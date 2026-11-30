@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Storage;
 using VendasEmAberto.Aplicacao.Comum.Identificadores;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Dominio.Projecoes;
@@ -418,6 +419,188 @@ public sealed class AplicadorLoteImportacaoSqliteTests
         Assert.AreEqual(0L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM LotesImportacao;"));
     }
 
+    [TestMethod]
+    public async Task AplicarAsync_RevisaoObsoletaPreservaGravacaoComercialERecusaLote()
+    {
+        var planilha = await PrepararCenarioCargaAsync();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        var vendaNativa = CriarVendaNativaSintetica();
+        var resultadoComercial = await _armazenamento.SalvarAsync(
+            _caminhoBanco,
+            [vendaNativa],
+            revisaoEsperada: 0,
+            Referencia);
+        Assert.AreEqual(1L, Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(resultadoComercial).Valor);
+
+        var resultado = await new AplicadorLoteImportacaoSqlite().AplicarAsync(
+            _caminhoBanco,
+            _caminhoBackup,
+            planilha,
+            previa.LoteId!,
+            previa.DigestSha256,
+            revisaoEsperada: 0);
+
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.RevisaoDivergente, resultado.Codigo);
+        var snapshotFinal = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoBanco, Referencia));
+        Assert.AreEqual(1L, snapshotFinal.Revisao);
+        Assert.AreEqual(1, snapshotFinal.Conjunto.Vendas.Count);
+        Assert.AreEqual(vendaNativa.Id, snapshotFinal.Conjunto.Vendas.Single().Id);
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM LotesImportacao;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM OrigensImportacao;"));
+    }
+
+    [TestMethod]
+    public async Task AplicarAsync_ConsumidoresConcorrentesNaoConfirmamDuasCargas()
+    {
+        var planilha = await PrepararCenarioCargaAsync();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        var chegouAposGravacao = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberarTransacao = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var intervencao = new IntervencaoTransacionalAplicacaoLoteSqlite(
+            depoisDeGravarVendas: async cancellationToken =>
+            {
+                chegouAposGravacao.TrySetResult();
+                await liberarTransacao.Task.WaitAsync(cancellationToken);
+            });
+        var aplicadorPausado = new AplicadorLoteImportacaoSqlite(
+            _backup,
+            new GeradorIdentificadoresSequencial(),
+            intervencao);
+        var primeiraTarefa = aplicadorPausado.AplicarAsync(
+            _caminhoBanco,
+            _caminhoBackup,
+            planilha,
+            previa.LoteId!,
+            previa.DigestSha256,
+            revisaoEsperada: 0);
+
+        ResultadoAplicacaoLoteSqlite segunda;
+        try
+        {
+            await chegouAposGravacao.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            segunda = await new AplicadorLoteImportacaoSqlite().AplicarAsync(
+                _caminhoBanco,
+                _caminhoBackup,
+                planilha,
+                previa.LoteId!,
+                previa.DigestSha256,
+                revisaoEsperada: 0);
+        }
+        finally
+        {
+            liberarTransacao.TrySetResult();
+        }
+
+        var primeira = await primeiraTarefa;
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.Aplicado, primeira.Codigo);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.BancoOcupado, segunda.Codigo);
+        Assert.AreEqual(1, intervencao.QuantidadeConfirmacoes);
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM LotesImportacao;"));
+        Assert.AreEqual(4L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM Vendas;"));
+    }
+
+    [TestMethod]
+    public async Task AplicarAsync_FalhaIntermediariaReverteLoteSnapshotERevisaoSemRetry()
+    {
+        var planilha = await PrepararCenarioCargaAsync();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        var falhaSintetica = new IOException("falha intermediária sintética");
+        var intervencao = new IntervencaoTransacionalAplicacaoLoteSqlite(
+            depoisDeGravarVendas: _ => Task.FromException(falhaSintetica));
+        var aplicador = new AplicadorLoteImportacaoSqlite(
+            _backup,
+            new GeradorIdentificadoresSequencial(),
+            intervencao);
+
+        var resultado = await aplicador.AplicarAsync(
+            _caminhoBanco,
+            _caminhoBackup,
+            planilha,
+            previa.LoteId!,
+            previa.DigestSha256,
+            revisaoEsperada: 0);
+
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.FalhaArmazenamento, resultado.Codigo);
+        Assert.AreEqual(1, intervencao.QuantidadePontosAposGravarVendas);
+        await AssertBancoSemCargaAsync(previa.LoteId!);
+        Assert.AreEqual(CodigoResultadoBackupSqlite.Verificado, (await _backup.VerificarAsync(_caminhoBackup)).Codigo);
+    }
+
+    [TestMethod]
+    public async Task AplicarAsync_CancelamentoAntesDoCommitReverteCargaParcial()
+    {
+        var planilha = await PrepararCenarioCargaAsync();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        using var cancelamento = new CancellationTokenSource();
+        var intervencao = new IntervencaoTransacionalAplicacaoLoteSqlite(
+            depoisDeGravarVendas: _ =>
+            {
+                cancelamento.Cancel();
+                return Task.FromCanceled(cancelamento.Token);
+            });
+        var aplicador = new AplicadorLoteImportacaoSqlite(
+            _backup,
+            new GeradorIdentificadoresSequencial(),
+            intervencao);
+
+        var resultado = await aplicador.AplicarAsync(
+            _caminhoBanco,
+            _caminhoBackup,
+            planilha,
+            previa.LoteId!,
+            previa.DigestSha256,
+            revisaoEsperada: 0,
+            cancelamento.Token);
+
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.Cancelado, resultado.Codigo);
+        Assert.AreEqual(1, intervencao.QuantidadePontosAposGravarVendas);
+        Assert.AreEqual(0, intervencao.QuantidadeConfirmacoes);
+        await AssertBancoSemCargaAsync(previa.LoteId!);
+    }
+
+    [TestMethod]
+    public async Task AplicarAsync_ConfirmacaoIndeterminadaConsultaLoteSemRepetirCarga()
+    {
+        var planilha = await PrepararCenarioCargaAsync();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        var intervencao = new IntervencaoTransacionalAplicacaoLoteSqlite(
+            confirmar: async (transacao, cancellationToken) =>
+            {
+                await transacao.CommitAsync(cancellationToken);
+                throw new IOException("resposta de confirmação perdida em fixture sintética");
+            });
+        var aplicador = new AplicadorLoteImportacaoSqlite(
+            _backup,
+            new GeradorIdentificadoresSequencial(),
+            intervencao);
+
+        var resultado = await aplicador.AplicarAsync(
+            _caminhoBanco,
+            _caminhoBackup,
+            planilha,
+            previa.LoteId!,
+            previa.DigestSha256,
+            revisaoEsperada: 0);
+
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoIndeterminada, resultado.Codigo);
+        Assert.IsFalse(resultado.Sucesso);
+        Assert.AreEqual(1, intervencao.QuantidadeConfirmacoes);
+
+        var consulta = await new ConsultorLoteImportacaoSqlite().ConsultarAsync(
+            _caminhoBanco,
+            previa.LoteId!);
+        Assert.AreEqual(CodigoResultadoConsultaLoteImportacaoSqlite.Encontrado, consulta.Codigo);
+        Assert.IsNotNull(consulta.Lote);
+        Assert.AreEqual(previa.DigestSha256, consulta.Lote.DigestSha256);
+        Assert.AreEqual(1L, consulta.Lote.RevisaoConfirmada);
+        Assert.AreEqual(7, consulta.Lote.Totais.Count);
+        var snapshotFinal = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoBanco, Referencia));
+        Assert.AreEqual(1L, snapshotFinal.Revisao);
+        Assert.AreEqual(4, snapshotFinal.Conjunto.Vendas.Count);
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM LotesImportacao;"));
+    }
+
     private async Task PrepararBancoVazioAsync(string caminho)
     {
         var resultado = await _inicializador.InicializarAsync(caminho);
@@ -432,11 +615,8 @@ public sealed class AplicadorLoteImportacaoSqliteTests
 
     private async Task<PlanilhaImportacaoV1> AplicarCargaInicialSinteticaAsync()
     {
-        await PrepararBancoVazioAsync(_caminhoBanco);
-        await CriarBackupAsync(_caminhoBanco, _caminhoBackup);
-        var planilha = CriarPlanilhaSintetica();
+        var planilha = await PrepararCenarioCargaAsync();
         var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
-        Assert.IsTrue(previa.PodeAplicar, Descrever(previa.Erros));
 
         var resultado = await new AplicadorLoteImportacaoSqlite().AplicarAsync(
             _caminhoBanco,
@@ -448,6 +628,56 @@ public sealed class AplicadorLoteImportacaoSqliteTests
         Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.Aplicado, resultado.Codigo);
 
         return planilha;
+    }
+
+    private async Task<PlanilhaImportacaoV1> PrepararCenarioCargaAsync()
+    {
+        await PrepararBancoVazioAsync(_caminhoBanco);
+        await CriarBackupAsync(_caminhoBanco, _caminhoBackup);
+        var planilha = CriarPlanilhaSintetica();
+        var previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        Assert.IsTrue(previa.PodeAplicar, Descrever(previa.Erros));
+        return planilha;
+    }
+
+    private async Task AssertBancoSemCargaAsync(string loteId)
+    {
+        var snapshot = ExigirSnapshot(await _armazenamento.CarregarAsync(_caminhoBanco, Referencia));
+        Assert.AreEqual(0L, snapshot.Revisao);
+        Assert.AreEqual(0, snapshot.Conjunto.Vendas.Count);
+        foreach (var tabela in new[]
+        {
+            "Identificadores",
+            "Vendas",
+            "Parcelas",
+            "Recebimentos",
+            "Alocacoes",
+            "LotesImportacao",
+            "TotaisLoteImportacao",
+            "OrigensImportacao",
+            "MapeamentosOrigem"
+        })
+        {
+            Assert.AreEqual(0L, await ConsultarEscalarAsync(_caminhoBanco, $"SELECT COUNT(*) FROM \"{tabela}\";"), tabela);
+        }
+
+        var consulta = await new ConsultorLoteImportacaoSqlite().ConsultarAsync(_caminhoBanco, loteId);
+        Assert.AreEqual(CodigoResultadoConsultaLoteImportacaoSqlite.NaoEncontrado, consulta.Codigo);
+    }
+
+    private static Venda CriarVendaNativaSintetica()
+    {
+        var cliente = Assert.IsInstanceOfType<ResultadoDominio<DadosClienteVenda>.Sucesso>(
+            DadosClienteVenda.Criar("Cliente nativo sintético", "52998224725", "11987654321", null)).Valor;
+        var valor = Assert.IsInstanceOfType<ResultadoDominio<Dinheiro>.Sucesso>(Dinheiro.Criar(10_000)).Valor;
+        return Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(Venda.Cadastrar(
+            "venda-nativa-concorrente",
+            cliente,
+            new DateOnly(2027, 1, 15),
+            valor,
+            1,
+            ["parcela-nativa-concorrente"],
+            Referencia)).Valor;
     }
 
     private static PlanilhaImportacaoV1 Reempacotar(PlanilhaImportacaoV1 planilha)
@@ -767,6 +997,36 @@ public sealed class AplicadorLoteImportacaoSqliteTests
         private int _proximo;
 
         public string Gerar() => $"id-interno-{Interlocked.Increment(ref _proximo):D4}";
+    }
+
+    private sealed class IntervencaoTransacionalAplicacaoLoteSqlite : IIntervencaoTransacionalAplicacaoLoteSqlite
+    {
+        private readonly Func<CancellationToken, Task>? _depoisDeGravarVendas;
+        private readonly Func<IDbContextTransaction, CancellationToken, Task>? _confirmar;
+
+        public int QuantidadePontosAposGravarVendas { get; private set; }
+
+        public int QuantidadeConfirmacoes { get; private set; }
+
+        public IntervencaoTransacionalAplicacaoLoteSqlite(
+            Func<CancellationToken, Task>? depoisDeGravarVendas = null,
+            Func<IDbContextTransaction, CancellationToken, Task>? confirmar = null)
+        {
+            _depoisDeGravarVendas = depoisDeGravarVendas;
+            _confirmar = confirmar;
+        }
+
+        public Task DepoisDeGravarVendasAsync(CancellationToken cancellationToken)
+        {
+            QuantidadePontosAposGravarVendas++;
+            return _depoisDeGravarVendas?.Invoke(cancellationToken) ?? Task.CompletedTask;
+        }
+
+        public Task ConfirmarAsync(IDbContextTransaction transacao, CancellationToken cancellationToken)
+        {
+            QuantidadeConfirmacoes++;
+            return _confirmar?.Invoke(transacao, cancellationToken) ?? transacao.CommitAsync(cancellationToken);
+        }
     }
 
     private sealed record TotalPersistido(

@@ -16,9 +16,11 @@ gravador comercial preserva proveniência e metadados de lote em edição/status
 Lease lateral exclusivo é mantido pelo host e usado pelo comando `backup`; CLI de backup
 verifica integridade, FKs, schema e reabertura, aceitando schema antigo conhecido sem migrar.
 Os serviços backend de restauração offline, carga atômica e consulta/reconhecimento durável
-de lote estão implementados e verificados com dados sintéticos. CLI de aplicação/consulta/
-restauração, integração operacional e seção visual permanecem pendentes. Não houve backup,
-restauração ou carga operacional nem autorização para dados reais.
+de lote estão implementados e verificados com dados sintéticos. Revisão obsoleta, corrida
+entre aplicadores, rollback de falha/cancelamento e confirmação indeterminada também foram
+verificados; a perda de resposta foi simulada depois de um commit SQLite efetivo. CLI de
+aplicação/consulta/restauração, integração operacional e seção visual permanecem pendentes.
+Não houve backup, restauração ou carga operacional nem autorização para dados reais.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.
