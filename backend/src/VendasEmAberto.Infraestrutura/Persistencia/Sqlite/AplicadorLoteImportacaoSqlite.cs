@@ -86,12 +86,6 @@ public sealed class AplicadorLoteImportacaoSqlite
 
         await using (lease)
         {
-            var estadoBackup = await _backup.VerificarAsync(caminhoBackup, cancellationToken);
-            if (estadoBackup.Codigo != CodigoResultadoBackupSqlite.Verificado)
-            {
-                return Resultado(MapearFalhaBackup(estadoBackup.Codigo));
-            }
-
             var resultadoAbertura = await _abridor.AbrirAsync(caminhoBanco, cancellationToken);
             if (resultadoAbertura is ResultadoArmazenamento<SessaoVendasSqlite>.Falha falhaAbertura)
             {
@@ -106,6 +100,23 @@ public sealed class AplicadorLoteImportacaoSqlite
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var lotePreexistente = await LeitorRegistroLoteImportacaoSqlite.LerAsync(
+                    conexao,
+                    transacao: null,
+                    lote.LoteId,
+                    cancellationToken);
+                var reconhecimento = ReconhecerLote(lotePreexistente, lote.DigestSha256);
+                if (reconhecimento is not null)
+                {
+                    return reconhecimento;
+                }
+
+                var estadoBackup = await _backup.VerificarAsync(caminhoBackup, cancellationToken);
+                if (estadoBackup.Codigo != CodigoResultadoBackupSqlite.Verificado)
+                {
+                    return Resultado(MapearFalhaBackup(estadoBackup.Codigo));
+                }
+
                 await using var transacaoSqlite = conexao.BeginTransaction(deferred: false);
                 var transacaoContexto = await contexto.Database.UseTransactionAsync(
                     transacaoSqlite,
@@ -117,6 +128,17 @@ public sealed class AplicadorLoteImportacaoSqlite
 
                 await using (transacaoContexto)
                 {
+                    var loteNaTransacao = await LeitorRegistroLoteImportacaoSqlite.LerAsync(
+                        conexao,
+                        transacaoSqlite,
+                        lote.LoteId,
+                        cancellationToken);
+                    reconhecimento = ReconhecerLote(loteNaTransacao, lote.DigestSha256);
+                    if (reconhecimento is not null)
+                    {
+                        return reconhecimento;
+                    }
+
                     var estadoAtual = await _leitor.CarregarNaTransacaoAtualAsync(
                         contexto,
                         lote.DataReferencia,
@@ -140,7 +162,13 @@ public sealed class AplicadorLoteImportacaoSqlite
                     if (snapshotAtual.Conjunto.Vendas.Count != 0 ||
                         await HaRegistrosPersistidosAsync(conexao, transacaoSqlite, cancellationToken))
                     {
-                        return Resultado(CodigoResultadoAplicacaoLoteSqlite.DestinoNaoVazio);
+                        var codigoDestinoPopulado = await ExisteLoteImportacaoAsync(
+                            conexao,
+                            transacaoSqlite,
+                            cancellationToken)
+                            ? CodigoResultadoAplicacaoLoteSqlite.ConflitoLote
+                            : CodigoResultadoAplicacaoLoteSqlite.DestinoNaoVazio;
+                        return Resultado(codigoDestinoPopulado);
                     }
 
                     if (!await BackupBancoSqlite.ConteudoEquivalenteAsync(
@@ -514,6 +542,17 @@ public sealed class AplicadorLoteImportacaoSqlite
         }
 
         return false;
+    }
+
+    private static async Task<bool> ExisteLoteImportacaoAsync(
+        SqliteConnection conexao,
+        SqliteTransaction transacao,
+        CancellationToken cancellationToken)
+    {
+        await using var comando = conexao.CreateCommand();
+        comando.Transaction = transacao;
+        comando.CommandText = "SELECT EXISTS (SELECT 1 FROM LotesImportacao LIMIT 1);";
+        return Convert.ToInt64(await comando.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) != 0;
     }
 
     private static async Task<int> AtualizarRevisaoAsync(
@@ -982,6 +1021,22 @@ public sealed class AplicadorLoteImportacaoSqlite
             primeiro,
             segundo,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static ResultadoAplicacaoLoteSqlite? ReconhecerLote(
+        RegistroLoteImportacaoSqlite? registrado,
+        string digestEsperado)
+    {
+        if (registrado is null)
+        {
+            return null;
+        }
+
+        return string.Equals(registrado.DigestSha256, digestEsperado, StringComparison.Ordinal)
+            ? new ResultadoAplicacaoLoteSqlite(
+                CodigoResultadoAplicacaoLoteSqlite.JaAplicado,
+                registrado.RevisaoConfirmada)
+            : Resultado(CodigoResultadoAplicacaoLoteSqlite.ConflitoLote);
+    }
 
     private static CodigoResultadoAplicacaoLoteSqlite MapearFalhaBackup(CodigoResultadoBackupSqlite codigo) =>
         codigo switch

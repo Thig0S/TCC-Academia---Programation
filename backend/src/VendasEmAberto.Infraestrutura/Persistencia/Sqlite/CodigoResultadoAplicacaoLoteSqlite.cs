@@ -3,6 +3,7 @@ namespace VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 public enum CodigoResultadoAplicacaoLoteSqlite
 {
     Aplicado,
+    JaAplicado,
     ConfirmacaoInvalida,
     PreviaInvalida,
     CaminhoInvalido,
@@ -12,6 +13,7 @@ public enum CodigoResultadoAplicacaoLoteSqlite
     BancoOcupado,
     SchemaIncompativel,
     RevisaoDivergente,
+    ConflitoLote,
     DestinoNaoVazio,
     LimiteRevisaoExcedido,
     CandidatoInvalido,
@@ -25,6 +27,7 @@ public sealed record ResultadoAplicacaoLoteSqlite(
     CodigoResultadoAplicacaoLoteSqlite Codigo,
     long? RevisaoConfirmada = null)
 {
-    public bool Sucesso => Codigo == CodigoResultadoAplicacaoLoteSqlite.Aplicado &&
+    public bool Sucesso => (Codigo is CodigoResultadoAplicacaoLoteSqlite.Aplicado or
+                               CodigoResultadoAplicacaoLoteSqlite.JaAplicado) &&
                            RevisaoConfirmada.HasValue;
 }

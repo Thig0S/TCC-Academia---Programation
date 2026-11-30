@@ -203,10 +203,12 @@ textual, IDs opacos, autenticação, loopback, no-store e CORS desligado são pr
 
 ### 9. Fluxos, transação e recuperação
 
-Comandos propostos (não existentes): `modelo`, `validar`, `previa`, `aplicar`,
-`consultar-lote`, `backup`, `restaurar`. Parser CLI simples .NET, sem dependência de
-framework de comandos. Saída em pt-BR; códigos de saída propostos: 0 sucesso/já aplicado,
-2 inválido, 3 conflito, 4 indisponível, 5 indeterminado. Sem dados pessoais na saída padrão.
+Comandos planejados: `modelo`, `validar`, `previa`, `aplicar`, `consultar-lote`, `backup`,
+`restaurar`. O console já liga geração de modelo e backup; validação/aplicação/consulta de
+lote/restauração ainda precisam da integração CLI da tarefa 5.4. Parser CLI simples .NET,
+sem dependência de framework de comandos. Saída em pt-BR; códigos de saída propostos: 0
+sucesso/já aplicado, 2 inválido, 3 conflito, 4 indisponível, 5 indeterminado. Sem dados
+pessoais na saída padrão.
 
 `validar/previa` leem XLSX e calculam candidato em memória sem criar/migrar/alterar banco.
 Prévia contém contagens/totais, erros por coordenada/código, loteId, referência, digest
@@ -220,9 +222,11 @@ reordenar linhas sem mudar valores semânticos não gera lote novo; alterar qual
 contratual muda o digest.
 Hash de bytes do arquivo pode ser conferido adicionalmente, não é a identidade semântica.
 
-`aplicar` exige destino absoluto existente e preparado vazio, identidade do lote/digest
-confirmados e revisão esperada; jamais assume o banco padrão do usuário. A API deve
-estar parada. API e CLI devem cooperar em lease exclusivo por caminho normalizado
+O serviço backend `AplicadorLoteImportacaoSqlite` implementa a aplicação; a CLI ainda não
+está ligada. Ele exige destino absoluto existente, identidade de lote/digest confirmados,
+revisão esperada e backup íntegro equivalente ao destino, mas reconhece o lote confirmado
+antes de exigir backup atual ou destino vazio. A API deve estar parada. API e ferramentas
+devem cooperar em lease exclusivo por caminho normalizado
 do banco, mantido pelo host enquanto usa a base; operações destrutivas da CLI recusam
 lease ocupado antes de I/O mutável. Não prometer proteção contra ferramentas externas
 que ignorem o lease: exigir encerramento de consumidores e recusar locks SQLite/OS.
@@ -231,25 +235,28 @@ O lease implementado é um arquivo lateral estável ao lado do banco, derivado d
 estado ou dados e não é removido ao liberar, evitando corrida por exclusão/recriação do
 inode. O host adquire antes de criar/inspecionar/migrar o banco e mantém o stream até
 `ApplicationStopped`; falha de startup libera por escopo. A classe pública de Infraestrutura
-é compartilhada pelo projeto Importador e o comando `backup` já o adquire antes de abrir a
-origem. Aplicação/restauração também deverão adquirir o mesmo lock antes de abrir ou alterar
-a base nas tarefas 5.1/5.4 e 4.3. Aliases por links simbólicos e filesystems de rede/remotos podem não
-compartilhar a mesma semântica de caminho/lock; são limites explícitos, não proteção contra
-ferramentas externas.
-Antes de mutação/migração da ferramenta, produzir backup consistente,
-verificar integridade/reabertura e adquirir transação SQLite imediata. Revalidar
-revisão/vazio/registro de lote dentro da mesma transação; gravar vendas, parcelas,
-recebimentos, alocações, proveniência e lote com digest/contagens/totais, confirmando
-tudo uma vez. Registro de lote e conjunto precisam compartilhar conexão/transação;
-não chamar um Save existente que confirme antes de gravar o lote.
+é compartilhada pelo projeto Importador e os comandos `backup`, aplicação e consulta de lote
+adquirem o mesmo lease antes de abrir o banco; restauração backend também o adquire antes
+de substituir o destino. Aliases por links simbólicos e filesystems de rede/remotos podem
+não compartilhar a mesma semântica de caminho/lock; são limites explícitos, não proteção
+contra ferramentas externas.
+Na primeira aplicação, validar lote → lease → verificar backup/schema → iniciar transação
+SQLite imediata → conferir revisão, ausência de dados e equivalência do backup sob a
+transação → gravar vendas, parcelas, recebimentos, alocações, proveniência e lote com
+digest/contagens/totais → reabrir no mesmo contexto e confirmar uma vez. Registro de lote e
+conjunto compartilham conexão/transação; o serviço não chama um Save que confirme antes do
+lote. Reconhecimento idempotente consulta o registro durável antes de exigir backup/destino
+vazio, e volta a conferi-lo dentro da transação imediata para evitar corrida.
 
-Registro de mesmo loteId+digest confirmado retorna já importado, mesmo se novos
-comandos alteraram posteriormente as vendas; nunca comparar só com o snapshot atual
-nem restaurá-lo implicitamente. Mesmo ID com digest diferente, outro lote em banco
-populado ou revisão obsoleta → conflito sem escrita. IDs internos gerados/registrados
-uma vez no commit, mapeados aos IDs de origem únicos. Validação e cancelamento antes
-do commit não publicam lote parcial; falha de confirmação retorna indeterminado e
-`consultar-lote` confere o registro, sem retry do comando.
+Registro confirmado com mesmo loteId+digest retorna `JaAplicado` e sua revisão original,
+mesmo se comandos posteriores alteraram vendas; não compara o snapshot atual, não exige
+revisão original do chamador e não restaura dados. Mesmo ID com digest diferente e outro lote
+em banco que já contém lote retornam `ConflitoLote` sem escrita; base nativa populada sem
+registro de lote retorna `DestinoNaoVazio`. Revisão incompatível continua sem escrita. IDs
+internos são gerados/mapeados uma vez no commit. `ConsultorLoteImportacaoSqlite` lê identidade,
+digest, revisão confirmada e os sete resumos numa transação de leitura, sem mutar o banco;
+consulta indisponível mantém resultado incerto. A CLI `consultar-lote` e seu código de saída
+ainda aguardam tarefa 5.4. A carga não é repetida automaticamente nem após erro de confirmação.
 
 ### 10. Persistência, migrations e backup
 

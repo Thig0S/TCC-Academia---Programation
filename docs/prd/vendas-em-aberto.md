@@ -9,15 +9,16 @@ e em andamento; contrato/modelo v1, leitor estrutural read-only, preflight de se
 validador semântico, canonicalização/prévia imutável em memória e reconstrução legada,
 incluindo recebimentos com data/forma desconhecidas e preservação de baixa/correção nativas
 em vendas importadas, implementados no domínio/contratos.
-Projeção e contrato backend agora separam coleção/total não mensal de recebimentos sem data;
+Projeção e contrato backend separam coleção/total não mensal de recebimentos sem data;
 schema SQLite de proveniência/lote tem migration nova validada com fixtures sintéticas;
 leitor SQLite reidrata registros nativos/importados e rejeita metadados corrompidos;
-gravador comercial preserva proveniência e metadados de lote em edição/status/baixa/correção;
-lease lateral exclusivo agora é mantido pelo host e usado pelo comando `backup`; CLI de backup
+gravador comercial preserva proveniência e metadados de lote em edição/status/baixa/correção.
+Lease lateral exclusivo é mantido pelo host e usado pelo comando `backup`; CLI de backup
 verifica integridade, FKs, schema e reabertura, aceitando schema antigo conhecido sem migrar.
-O serviço backend de restauração offline exige confirmação, salvaguarda e publicação
-recuperável; CLI de prévia/carga/restauração, gravação atômica de lotes e seção visual
-permanecem pendentes, sem backup/restauração operacional ou carga real autorizada/executada.
+Os serviços backend de restauração offline, carga atômica e consulta/reconhecimento durável
+de lote estão implementados e verificados com dados sintéticos. CLI de aplicação/consulta/
+restauração, integração operacional e seção visual permanecem pendentes. Não houve backup,
+restauração ou carga operacional nem autorização para dados reais.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

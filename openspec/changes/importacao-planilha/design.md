@@ -6,9 +6,9 @@ Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-0
 decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
 parser/preflight, domínio legado, relatório, schema/migration, leitura/reidratação SQLite,
 gravação comercial, lease do host, backup verificável, restauração offline do backend e unidade
-backend de carga atômica inicial já têm implementação. Replay/reconhecimento do lote, injeção de
-falhas/concorrência, CLI de validação/aplicação/restauração, integração operacional e UI seguem
-pendentes.
+backend de carga atômica, consulta durável e reconhecimento/replay do lote já têm implementação.
+Injeção de falhas/concorrência, CLI de validação/aplicação/consulta/restauração, integração
+operacional e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
@@ -16,7 +16,9 @@ e composição Angular demo/HTTP. A CLI de carga/restauração ainda não está 
 implementa a carga inicial no backend sem reutilizar o Save comercial: valida prévia e confirmação,
 adquire lease, exige backup verificável equivalente ao destino, confere revisão/vazio numa
 transação imediata, grava o conjunto financeiro e proveniência/mapeamentos/totais/lote, relê antes
-do commit único e avança uma revisão. Replay/consulta do lote e respostas CLI seguem pendentes.
+do commit único e avança uma revisão. `ConsultorLoteImportacaoSqlite` recupera identidade e sete
+resumos confirmados sem escrita; replay idempotente ocorre antes da exigência de banco vazio.
+Respostas CLI seguem pendentes.
 O domínio permite ausências apenas no caminho importado; SQLite mantém criação nativa completa
 e a migration nova adiciona proveniência, nulls condicionados e tabelas de lote/origem. O gravador
 comercial persiste snapshots completos em transação imediata e não toca nos metadados do lote.
@@ -139,11 +141,13 @@ O lease não substitui locks SQLite nem protege contra programas externos que ig
 runbook exige encerrá-los e operações recusam locks OS/SQLite. Validar não adquire lease mutável.
 
 Sequência implementada para a carga inicial: validar candidato/totais em memória → lease →
-verificar backup e schema → transação imediata → conferir revisão/vazio e equivalência do backup
-com o destino sob a transação → gravar conjunto e proveniência/mapeamento de IDs/lote → reler
-snapshot e commit único. O aplicador usa a mesma conexão/transação para todos os inserts; não
-chama o Save comercial nem aplica migrations. Replay/reconhecimento é tarefa 5.2; testes de falha
-intermediária/cancelamento/concorrência e confirmação indeterminada são tarefa 5.3.
+reconhecer registro durável do mesmo lote antes de backup/destino vazio → verificar backup e schema
+para lote novo → transação imediata → conferir lote/revisão/vazio e equivalência do backup com o
+destino sob a transação → gravar conjunto e proveniência/mapeamento de IDs/lote → reler snapshot e
+commit único. O registro é consultado novamente dentro da transação para fechar corrida cooperativa.
+O aplicador usa a mesma conexão/transação para todos os inserts; não chama o Save comercial nem
+aplica migrations. Falha intermediária/cancelamento/concorrência e confirmação indeterminada
+continuam para tarefa 5.3.
 
 Schema de importação (tarefa 3.1): `LotesImportacao` guarda loteId, digest, formato,
 referência, identificador da versão de origem e revisão confirmada; `TotaisLoteImportacao`
@@ -173,12 +177,15 @@ antes de autorizar o upgrade. Com todas as migrations aplicadas, compara com o m
 vigente. O leitor escolhe `Reconstruir` ou `ReconstruirLegado` pela proveniência da venda
 e confere que a proveniência de cada recebimento reconstruído coincide com a persistida;
 nulls, enums e combinações não autorizadas resultam em dados persistidos inválidos.
-Contrato de 5.2: mesmo lote+digest confirmado retorna já aplicado, sem escrita mesmo depois de
-novos pagamentos; alteração com mesmo ID ou outro lote em base populada produz conflito. A
-implementação atual cobre apenas carga inicial em banco vazio; replay/reconhecimento ainda não
-estão disponíveis. Contrato de 5.3: cancelamento pré-commit reverte tudo; falha de confirmação é
-indeterminada e consulta do lote resolve o que estiver comprovado, sem retry, restauração ou
-reload destrutivo; cenários e verificações seguem pendentes.
+Replay e consulta de 5.2 implementados: mesmo lote+digest confirmado retorna `JaAplicado` com a
+revisão original e sem qualquer escrita, mesmo com pagamentos posteriores e backup antigo; mesmo
+loteId com digest alterado e outro lote em base com lote confirmado retornam `ConflitoLote`. Base
+nativa populada sem lote mantém `DestinoNaoVazio`. A consulta usa lease e transação de leitura e
+retorna metadados duráveis e sete totais, sem recalcular ou alterar o estado. Testes sintéticos
+verificam digest estável após reempacotar/reordenar, replay pós-pagamento/revisão, conflitos e
+consulta ausente. Ficam pendentes na tarefa 5.3: cancelamento pré-commit, falha intermediária,
+concorrência e falha de confirmação; resultado incerto deverá ser consultado sem retry,
+restauração ou reload destrutivo.
 
 ### 5. Schema e recuperação
 
