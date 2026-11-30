@@ -18,9 +18,12 @@ verifica integridade, FKs, schema e reabertura, aceitando schema antigo conhecid
 Os serviços backend de restauração offline, carga atômica e consulta/reconhecimento durável
 de lote estão implementados e verificados com dados sintéticos. Revisão obsoleta, corrida
 entre aplicadores, rollback de falha/cancelamento e confirmação indeterminada também foram
-verificados; a perda de resposta foi simulada depois de um commit SQLite efetivo. CLI de
-aplicação/consulta/restauração, integração operacional e seção visual permanecem pendentes.
-Não houve backup, restauração ou carga operacional nem autorização para dados reais.
+verificados; a perda de resposta foi simulada depois de um commit SQLite efetivo. CLI offline
+agora expõe `modelo`, `validar`, `previa`, `aplicar`, `consultar-lote`, `backup` e `restaurar`,
+com confirmações explícitas de lote/digest/revisão e do destino de restauração. Testes de
+processo usam somente XLSX/SQLite sintéticos, inclusive replay e confirmação indeterminada.
+Runbook operacional detalhado e integração visual continuam pendentes. Não houve backup,
+restauração ou carga operacional nem autorização para dados reais.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

@@ -8,17 +8,21 @@ parser/preflight, domínio legado, relatório, schema/migration, leitura/reidrat
 gravação comercial, lease do host, backup verificável, restauração offline do backend e unidade
 backend de carga atômica, consulta durável, reconhecimento/replay e cenários transacionais de
 conflito/falha/cancelamento/confirmação incerta já têm implementação e verificação sintética.
-CLI de validação/aplicação/consulta/restauração, integração operacional e UI seguem pendentes.
+CLI dos sete comandos e testes de processo sintéticos estão implementados. Runbook operacional,
+integração ponta a ponta do produto e UI seguem pendentes.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
-e composição Angular demo/HTTP. A CLI de carga/restauração ainda não está ligada. `AplicadorLoteImportacaoSqlite`
+e composição Angular demo/HTTP. A CLI agora liga modelo, validar, prévia, aplicar, consultar-lote,
+backup e restaurar, com códigos de saída e confirmações explícitas definidos no TDD.
+`AplicadorLoteImportacaoSqlite`
 implementa a carga inicial no backend sem reutilizar o Save comercial: valida prévia e confirmação,
 adquire lease, exige backup verificável equivalente ao destino, confere revisão/vazio numa
 transação imediata, grava o conjunto financeiro e proveniência/mapeamentos/totais/lote, relê antes
 do commit único e avança uma revisão. `ConsultorLoteImportacaoSqlite` recupera identidade e sete
 resumos confirmados sem escrita; replay idempotente ocorre antes da exigência de banco vazio.
-Respostas CLI seguem pendentes.
+Saídas padrão não expõem caminhos, valores de células ou exceções; testes de processo verificam
+confirmação por lote/digest/revisão/destino, replay, erro e estado indeterminado.
 O domínio permite ausências apenas no caminho importado; SQLite mantém criação nativa completa
 e a migration nova adiciona proveniência, nulls condicionados e tabelas de lote/origem. O gravador
 comercial persiste snapshots completos em transação imediata e não toca nos metadados do lote.
@@ -77,12 +81,12 @@ persistência de lote, migrations e recuperação. Portas ficam na Aplicacao, se
 no domínio ou Angular. Reutilizar MediatR/FluentResults onde já são padrão, sem converter
 falhas físicas em validação por mensagem.
 
-CLI proposto: modelo, validar, previa, aplicar, consultar-lote, backup, restaurar.
-Nenhum comando existe ainda. Validar/prévia não preparam banco. Aplicar exige caminho
-absoluto explícito de banco vazio preparado; não usar LocalApplicationData por default.
-Ausência de banco exige preparação separada documentada pelo host/ferramentas existentes.
-Diagnóstico padrão: códigos, coordenadas e totais agregados. Arquivo detalhado privado
-somente por destino explícito fora do repositório. Saídas 0/2/3/4/5 conforme DEC-045/9.
+Gramática, pré-condições, confirmações e códigos de saída do CLI implementado estão no
+TDD/DEC-045/9. `validar`/`previa` não abrem nem criam banco. `aplicar` exige banco existente,
+caminhos absolutos e confirmação explícita de loteId, digest SHA-256 e revisão esperada;
+`restaurar` exige repetição do destino absoluto normalizado. Não há banco padrão em
+LocalApplicationData. Diagnóstico padrão contém somente códigos, coordenadas e totais agregados;
+não há opção de arquivo detalhado pessoal na CLI.
 
 ### 3. Proveniência e domínio legado
 
@@ -137,8 +141,9 @@ Implementado para o host e a carga inicial: arquivo lateral estável, derivado d
 aberto com `FileShare.None`, adquirido antes de preparar/migrar o SQLite e mantido até
 `ApplicationStopped`; o aplicador de lote adquire antes de verificar backup e abrir o destino.
 O comando `backup` adquire o lease da origem; o futuro comando de restauração também deve fazê-lo.
-O lease não substitui locks SQLite nem protege contra programas externos que ignorem o protocolo:
-runbook exige encerrá-los e operações recusam locks OS/SQLite. Validar não adquire lease mutável.
+O comando CLI `restaurar` também chama o restaurador backend sob o mesmo lease. O lease não
+substitui locks SQLite nem protege contra programas externos que ignorem o protocolo: o runbook
+exige encerrá-los e operações recusam locks OS/SQLite. Validar/prévia não adquirem lease mutável.
 
 Sequência implementada para a carga inicial: validar candidato/totais em memória → lease →
 reconhecer registro durável do mesmo lote antes de backup/destino vazio → verificar backup e schema
@@ -209,8 +214,9 @@ com `BackupDatabase` no mesmo volume; preserva o nome identificável da salvagua
 sucesso/falha, tenta checkpoint/retorno de WAL e recusa locks/auxiliares remanescentes
 sem removê-los. A publicação usa `File.Replace` e o backup fonte nunca é consumido.
 Testes sintéticos exercitam identidade/lote/revisão, WAL/SHM ativo, destino incompatível,
-lease, falha antes da substituição e resposta perdida depois dela. O comando CLI e
-verificação por processo seguem para a tarefa 5.4; nenhuma restauração operacional foi feita.
+lease, falha antes da substituição e resposta perdida depois dela. CLI e teste de processo
+confirmam recusa sem repetir o destino e restauração com salvaguarda verificável; nenhuma
+restauração operacional foi feita.
 
 ### 6. API, UI e relatórios
 

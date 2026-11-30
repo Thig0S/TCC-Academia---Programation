@@ -794,7 +794,7 @@ public sealed class AplicadorLoteImportacaoSqliteTests
         return ((ResultadoArmazenamento<SnapshotVendas>.Sucesso)resultado).Valor;
     }
 
-    private static PlanilhaImportacaoV1 CriarPlanilhaSintetica()
+    internal static PlanilhaImportacaoV1 CriarPlanilhaSintetica()
     {
         var linhasLote = new List<LinhaPlanilhaImportacaoV1>();
         var linhaLote = 2;
