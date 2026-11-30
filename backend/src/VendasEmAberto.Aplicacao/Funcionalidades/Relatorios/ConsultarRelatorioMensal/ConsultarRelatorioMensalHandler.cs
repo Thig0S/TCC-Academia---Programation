@@ -68,6 +68,13 @@ public sealed class ConsultarRelatorioMensalHandler(
                 item.Data,
                 MapeadorVendaResposta.Mapear(item.Forma),
                 item.Valor.Centavos)),
+            relatorio.RecebimentosSemData.Select(item => new RecebimentoSemDataResposta(
+                item.Id,
+                Resumo(item.Venda),
+                MapeadorVendaResposta.Mapear(item.Origem),
+                MapeadorVendaResposta.Mapear(item.Forma),
+                item.Valor.Centavos)),
+            relatorio.TotalRecebidoSemData.Centavos,
             relatorio.RecebimentosDiarios.Select(item => new RecebimentoDiarioResposta(
                 item.Data,
                 item.Total.Centavos)),

@@ -28,6 +28,8 @@ public sealed class RelatorioMensalVendasTests
         Assert.AreEqual(0, selecionadoVazio.TotalEmAberto.Centavos);
         Assert.AreEqual(0, selecionadoVazio.TotalAtrasado.Centavos);
         Assert.AreEqual(0, selecionadoVazio.TotalPrejuizo.Centavos);
+        Assert.AreEqual(0, selecionadoVazio.RecebimentosSemData.Count);
+        Assert.AreEqual(0, selecionadoVazio.TotalRecebidoSemData.Centavos);
         Assert.AreEqual(30, selecionadoVazio.RecebimentosDiarios.Count);
         Assert.IsTrue(selecionadoVazio.RecebimentosDiarios.All(item => item.Total.Centavos == 0));
 
@@ -52,6 +54,58 @@ public sealed class RelatorioMensalVendasTests
             Assert.AreEqual(fim, relatorio.RecebimentosDiarios[^1].Data);
             Assert.IsTrue(relatorio.RecebimentosDiarios.All(item => item.Total.Centavos == 0));
         }
+    }
+
+    [TestMethod]
+    public void GerarRelatorioMensal_SeparaHistoricoSemDataDeTodosOsStatusEmMesesDistintos()
+    {
+        var referencia = new DateOnly(2027, 4, 30);
+        var conjunto = FixtureRelatorioSemData.Criar(referencia);
+        var marco = GerarRelatorio(conjunto, referencia, new DateOnly(2027, 3, 1));
+        var abril = GerarRelatorio(conjunto, referencia, new DateOnly(2027, 4, 1));
+        var periodoMarco = ObterSucesso(conjunto.ConsultarPeriodo(new DateOnly(2027, 3, 1), new DateOnly(2027, 3, 31)));
+        var periodoAbril = ObterSucesso(conjunto.ConsultarPeriodo(new DateOnly(2027, 4, 1), new DateOnly(2027, 4, 30)));
+
+        CollectionAssert.AreEqual(
+            new[] { "entrada-sem-data", "historico-inativo-sem-data", "historico-prejuizo-sem-data" },
+            marco.RecebimentosSemData.Select(item => item.Id).ToArray());
+        Assert.AreEqual(11_000, marco.TotalRecebidoSemData.Centavos);
+        Assert.AreEqual(11_000, abril.TotalRecebidoSemData.Centavos);
+        Assert.AreEqual(3, abril.RecebimentosSemData.Count);
+        Assert.AreEqual(OrigemRecebimento.Entrada, marco.RecebimentosSemData[0].Origem);
+        Assert.IsNull(marco.RecebimentosSemData[0].Forma);
+        Assert.AreEqual("relatorio-sem-data-inativa", marco.RecebimentosSemData[1].Venda.Id);
+        Assert.AreEqual(StatusAdministrativoVenda.Inativo, marco.RecebimentosSemData[1].Venda.StatusAdministrativo);
+        Assert.AreEqual(StatusAdministrativoVenda.Prejuizo, marco.RecebimentosSemData[2].Venda.StatusAdministrativo);
+
+        Assert.AreEqual(7_000, marco.TotalRecebido.Centavos);
+        Assert.AreEqual(1, marco.Recebimentos.Count);
+        Assert.AreEqual("datado-forma-desconhecida", marco.Recebimentos.Single().Id);
+        Assert.IsNull(marco.Recebimentos.Single().Forma);
+        Assert.AreEqual(new DateOnly(2027, 3, 10), marco.Recebimentos.Single().Data);
+        Assert.AreEqual(7_000, marco.RecebimentosDiarios.Sum(item => item.Total.Centavos));
+        Assert.AreEqual(0, abril.TotalRecebido.Centavos);
+        Assert.IsTrue(abril.RecebimentosDiarios.All(item => item.Total.Centavos == 0));
+        Assert.AreEqual(7_000, periodoMarco.Recebidos.Centavos);
+        Assert.AreEqual(0, periodoAbril.Recebidos.Centavos);
+        Assert.AreEqual(false, marco.ParcelasPrejuizo.Single(item => item.Venda.Id == "relatorio-sem-data-prejuizo").IncluirNoTotal);
+        Assert.ThrowsExactly<NotSupportedException>(() =>
+            ((IList<RecebimentoSemDataRelatorio>)marco.RecebimentosSemData).Clear());
+        Assert.AreEqual(referencia, marco.Referencia);
+        Assert.AreEqual(referencia, abril.Referencia);
+    }
+
+    [TestMethod]
+    public void CriarConjunto_RejeitaSomaDeRecebimentosSemDataAcimaDoLimiteSeguro()
+    {
+        var referencia = new DateOnly(2027, 3, 20);
+        var valorMaximo = Dinheiro.LimiteCentavos;
+        var primeira = FixtureRelatorioSemData.CriarVendaPagaSemData("relatorio-maximo-1", valorMaximo, referencia);
+        var segunda = FixtureRelatorioSemData.CriarVendaPagaSemData("relatorio-maximo-2", 1, referencia);
+        var falha = Assert.IsInstanceOfType<ResultadoDominio<ConjuntoVendas>.Falha>(
+            ConjuntoVendas.Criar([primeira, segunda]));
+
+        Assert.AreEqual("limite-financeiro-excedido", falha.Erro.Codigo);
     }
 
     [TestMethod]

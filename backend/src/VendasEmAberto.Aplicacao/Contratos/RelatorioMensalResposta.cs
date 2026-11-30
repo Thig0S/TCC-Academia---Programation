@@ -12,6 +12,8 @@ public sealed class RelatorioMensalResposta
 
     public IReadOnlyList<RecebimentoMensalResposta> Recebimentos { get; }
 
+    public IReadOnlyList<RecebimentoSemDataResposta> RecebimentosSemData { get; }
+
     public IReadOnlyList<RecebimentoDiarioResposta> RecebimentosDiarios { get; }
 
     public IReadOnlyList<VendaResumoResposta> VendasDoMes { get; }
@@ -23,6 +25,8 @@ public sealed class RelatorioMensalResposta
     public IReadOnlyList<ParcelaPrejuizoResposta> ParcelasPrejuizo { get; }
 
     public long TotalRecebidoCentavos { get; }
+
+    public long TotalRecebidoSemDataCentavos { get; }
 
     public int QuantidadeVendasMes { get; }
 
@@ -40,6 +44,8 @@ public sealed class RelatorioMensalResposta
         DateOnly fimMes,
         long revisao,
         IEnumerable<RecebimentoMensalResposta> recebimentos,
+        IEnumerable<RecebimentoSemDataResposta> recebimentosSemData,
+        long totalRecebidoSemDataCentavos,
         IEnumerable<RecebimentoDiarioResposta> recebimentosDiarios,
         IEnumerable<VendaResumoResposta> vendasDoMes,
         IEnumerable<SaldoMensalResposta> saldos,
@@ -53,6 +59,7 @@ public sealed class RelatorioMensalResposta
         long totalPrejuizoCentavos)
     {
         ArgumentNullException.ThrowIfNull(recebimentos);
+        ArgumentNullException.ThrowIfNull(recebimentosSemData);
         ArgumentNullException.ThrowIfNull(recebimentosDiarios);
         ArgumentNullException.ThrowIfNull(vendasDoMes);
         ArgumentNullException.ThrowIfNull(saldos);
@@ -64,12 +71,14 @@ public sealed class RelatorioMensalResposta
         FimMes = fimMes;
         Revisao = revisao;
         Recebimentos = Array.AsReadOnly(recebimentos.ToArray());
+        RecebimentosSemData = Array.AsReadOnly(recebimentosSemData.ToArray());
         RecebimentosDiarios = Array.AsReadOnly(recebimentosDiarios.ToArray());
         VendasDoMes = Array.AsReadOnly(vendasDoMes.ToArray());
         Saldos = Array.AsReadOnly(saldos.ToArray());
         ParcelasAtrasadas = Array.AsReadOnly(parcelasAtrasadas.ToArray());
         ParcelasPrejuizo = Array.AsReadOnly(parcelasPrejuizo.ToArray());
         TotalRecebidoCentavos = totalRecebidoCentavos;
+        TotalRecebidoSemDataCentavos = totalRecebidoSemDataCentavos;
         QuantidadeVendasMes = quantidadeVendasMes;
         TotalVendasMesCentavos = totalVendasMesCentavos;
         TotalEmAbertoCentavos = totalEmAbertoCentavos;
@@ -83,6 +92,13 @@ public sealed record RecebimentoMensalResposta(
     VendaResumoResposta Venda,
     OrigemRecebimentoResposta Origem,
     DateOnly Data,
+    FormaPagamentoResposta? Forma,
+    long ValorCentavos);
+
+public sealed record RecebimentoSemDataResposta(
+    string Id,
+    VendaResumoResposta Venda,
+    OrigemRecebimentoResposta Origem,
     FormaPagamentoResposta? Forma,
     long ValorCentavos);
 

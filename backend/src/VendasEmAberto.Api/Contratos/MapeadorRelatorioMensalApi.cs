@@ -20,6 +20,13 @@ public static class MapeadorRelatorioMensalApi
                 item.Data,
                 item.Forma is { } forma ? Mapear(forma) : null,
                 item.ValorCentavos)),
+            relatorio.RecebimentosSemData.Select(item => new RecebimentoSemDataApiResposta(
+                item.Id,
+                MapeadorVendaResumoApi.Mapear(item.Venda),
+                Mapear(item.Origem),
+                item.Forma is { } forma ? Mapear(forma) : null,
+                item.ValorCentavos)),
+            relatorio.TotalRecebidoSemDataCentavos,
             relatorio.RecebimentosDiarios.Select(item => new RecebimentoDiarioApiResposta(
                 item.Data,
                 item.TotalCentavos)),
