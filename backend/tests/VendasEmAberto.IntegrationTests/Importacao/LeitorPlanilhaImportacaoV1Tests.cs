@@ -154,9 +154,11 @@ public sealed class LeitorPlanilhaImportacaoV1Tests
         Assert.IsTrue(resultadoNumero.Erros.Any(erro => erro.Codigo == "inteiro-invalido"));
     }
 
-    private string CriarArquivoSintetico(string nomeArquivo = "planilha-sintetica.xlsx", bool contatoDesconhecido = false)
+    private string CriarArquivoSintetico(string nomeArquivo = "planilha-sintetica.xlsx", bool contatoDesconhecido = false) =>
+        CriarArquivoSinteticoNoCaminho(Path.Combine(_diretorioTemporario, nomeArquivo), contatoDesconhecido);
+
+    internal static string CriarArquivoSinteticoNoCaminho(string caminho, bool contatoDesconhecido = false)
     {
-        var caminho = Path.Combine(_diretorioTemporario, nomeArquivo);
         GeradorModeloPlanilhaImportacao.Gerar(caminho);
 
         var linhasPorAba = CriarLinhasSinteticas(contatoDesconhecido);
@@ -403,7 +405,7 @@ public sealed class LeitorPlanilhaImportacaoV1Tests
         };
     }
 
-    private static void AtualizarCelulaTexto(string caminho, string nomeAba, string referencia, string valor)
+    internal static void AtualizarCelulaTexto(string caminho, string nomeAba, string referencia, string valor)
     {
         using var documento = SpreadsheetDocument.Open(caminho, isEditable: true);
         var celula = ObterCelula(documento, nomeAba, referencia);

@@ -139,8 +139,8 @@ pacotes inválidos. Limites efetivos: 20 MiB comprimidos, 200 MiB descomprimidos
 códigos/coordenadas, sem valores de células ou caminhos; não há truncamento nem gravação
 da fonte. O validador semântico da tarefa 1.5 verifica chaves, vínculos, mapa de origens,
 situações, entrada e totais declarados. A tarefa 1.6 implementa canonicalização SHA-256
-e snapshot de prévia com sete escopos, erros e aviso de conferência humana; a CLI ainda
-não expõe validar/prévia.
+e snapshot de prévia com sete escopos, erros e aviso de conferência humana; `validar` e
+`previa` estão expostos no CLI e não abrem banco.
 
 Original é apenas referência humana: CLI não transforma suas quatro abas. Origens e
 totais foram conferidos pelo preparador; parser não prova completude do original.
@@ -203,17 +203,33 @@ textual, IDs opacos, autenticação, loopback, no-store e CORS desligado são pr
 
 ### 9. Fluxos, transação e recuperação
 
-Comandos planejados: `modelo`, `validar`, `previa`, `aplicar`, `consultar-lote`, `backup`,
-`restaurar`. O console já liga geração de modelo e backup; validação/aplicação/consulta de
-lote/restauração ainda precisam da integração CLI da tarefa 5.4. Parser CLI simples .NET,
-sem dependência de framework de comandos. Saída em pt-BR; códigos de saída propostos: 0
-sucesso/já aplicado, 2 inválido, 3 conflito, 4 indisponível, 5 indeterminado. Sem dados
-pessoais na saída padrão.
+Comandos: `modelo <destino-absoluto.xlsx>`, `validar <planilha-absoluta.xlsx>`,
+`previa <planilha-absoluta.xlsx>`,
+`aplicar <planilha-absoluta.xlsx> <banco-absoluto.sqlite> <backup-absoluto.sqlite> <loteId-confirmado> <digest-SHA256-confirmado> <revisao-esperada>`,
+`consultar-lote <banco-absoluto.sqlite> <loteId>`,
+`backup <origem-absoluta.sqlite> <destino-novo-absoluto.sqlite>` e
+`restaurar <backup-absoluto.sqlite> <destino-absoluto.sqlite> --confirmar-destino <mesmo-destino-absoluto>`.
+Aplicar não pergunta interativamente: exige os seis argumentos, relê o arquivo e o backend
+confere novamente lote/digest/revisão; alteração semântica após a prévia invalida a confirmação.
+Restaurar só define confirmação verdadeira se o argumento repetido for o mesmo destino absoluto
+normalizado. `validar` e `previa` não recebem nem abrem banco. Parser CLI simples .NET, sem
+dependência de framework de comandos. Saída em pt-BR, com diagnóstico somente por código,
+aba/coordenada e totais agregados; não imprimir caminhos, valores de célula ou detalhes de
+exceção. Códigos de saída: 0 sucesso, lote já aplicado, validação/prévia válida ou lote
+encontrado; 2 uso/dados/confirmação inválidos ou lote não encontrado; 3 conflito/lease/estado
+incompatível; 4 indisponibilidade, armazenamento, acesso negado ou cancelamento; 5 resultado
+indeterminado. Nenhum comando imprime dados pessoais ou caminhos do usuário na saída padrão.
+Os sete comandos estão ligados no console, sem dependência nova de parser. Testes de processo
+usam somente XLSX/SQLite sintéticos e conferem códigos 0–5, mensagens sem caminho/valor de
+célula, destino ausente/relativo, alteração após prévia, revisão obsoleta, replay e consulta
+após commit cuja resposta se perdeu. Um harness separado em `tests/` injeta apenas essa perda
+de resposta sobre `CommitAsync` real; a CLI de produção não contém chave/flag de falha de teste.
 
 `validar/previa` leem XLSX e calculam candidato em memória sem criar/migrar/alterar banco.
-Prévia contém contagens/totais, erros por coordenada/código, loteId, referência, digest
-SHA-256 canônico dos dados/versão e identidade/revisão de destino quando consultado
-em modo somente leitura. A representação canônica v1 usa `Utf8JsonWriter`, nomes e ordem
+Prévia contém sete resumos de escopo, erros por coordenada/código, loteId, referência e digest
+SHA-256 canônico dos dados/versão; destino absoluto e revisão esperada são argumentos
+obrigatórios de `aplicar` e são conferidos antes da escrita. A representação canônica v1 usa
+`Utf8JsonWriter`, nomes e ordem
 de colunas do contrato, valores tipados (inteiro, booleano, data ISO, texto/null) e ordena
 linhas por chaves/ordens explícitas de cada aba, com desempate ordinal por todos os campos.
 Não inclui posição física das linhas no XLSX padronizado, timestamps ou detalhes ZIP; null
@@ -222,8 +238,8 @@ reordenar linhas sem mudar valores semânticos não gera lote novo; alterar qual
 contratual muda o digest.
 Hash de bytes do arquivo pode ser conferido adicionalmente, não é a identidade semântica.
 
-O serviço backend `AplicadorLoteImportacaoSqlite` implementa a aplicação; a CLI ainda não
-está ligada. Ele exige destino absoluto existente, identidade de lote/digest confirmados,
+O serviço backend `AplicadorLoteImportacaoSqlite` e o comando CLI `aplicar` estão ligados.
+O comando exige destino absoluto existente, identidade de lote/digest confirmados,
 revisão esperada e backup íntegro equivalente ao destino, mas reconhece o lote confirmado
 antes de exigir backup atual ou destino vazio. A API deve estar parada. API e ferramentas
 devem cooperar em lease exclusivo por caminho normalizado
@@ -255,8 +271,9 @@ em banco que já contém lote retornam `ConflitoLote` sem escrita; base nativa p
 registro de lote retorna `DestinoNaoVazio`. Revisão incompatível continua sem escrita. IDs
 internos são gerados/mapeados uma vez no commit. `ConsultorLoteImportacaoSqlite` lê identidade,
 digest, revisão confirmada e os sete resumos numa transação de leitura, sem mutar o banco;
-consulta indisponível mantém resultado incerto. A CLI `consultar-lote` e seu código de saída
-ainda aguardam tarefa 5.4. A carga não é repetida automaticamente nem após erro de confirmação.
+consulta indisponível mantém resultado incerto. `consultar-lote` imprime esses metadados e
+resumos sem caminho ou dados pessoais; lote não encontrado retorna código 2, indisponibilidade
+4 e lease ocupado 3. A carga não é repetida automaticamente nem após erro de confirmação.
 
 Verificação transacional IMP-03/04: testes de integração usam bancos SQLite temporários reais.
 Uma gravação comercial entre backup e aplicação torna a revisão esperada obsoleta e é
@@ -331,8 +348,8 @@ com alterações confirmadas ainda no WAL, preservação de lote/mapeamento/revi
 Inicial sem migrar, arquivo/schema/FK inválidos, destino existente/igual, acesso negado e
 lease ocupado. O CLI não informa caminho ou dados na saída. Nenhum backup operacional foi
 criado; uma versão compatível deve produzir backup verificado antes de atualizar o host.
-Ferramenta não habilita migração de banco alheio; CLI de carga ainda deve exigir backup
-compatível verificado como precondição, tarefa 5.1.
+Ferramenta não habilita migração de banco alheio; CLI de carga exige backup compatível
+verificado como precondição, implementada no serviço da tarefa 5.1 e ligada na tarefa 5.4.
 
 `RestauradorBancoSqlite` exige confirmação explícita, backup compatível verificado e
 destino existente com schema conhecido; caminhos iguais, backup inválido, destino
@@ -345,8 +362,9 @@ Publica com `File.Replace`; a salvaguarda
 falha. Testes sintéticos cobrem IDs/mapeamentos/revisão/lote, origem preservada,
 confirmação ausente, lease ocupado, WAL ativo, destino incompatível, backup corrompido,
 falha antes da substituição e resposta perdida após substituição (resultado indeterminado,
-sem rollback automático). A CLI `restaurar` e seu teste de processo seguem na tarefa 5.4;
-nenhuma restauração real foi feita.
+sem rollback automático). A CLI `restaurar` exige repetição do mesmo destino absoluto
+normalizado em `--confirmar-destino`; teste de processo confirma recusa quando diverge e
+sucesso com salvaguarda verificável quando coincide. Nenhuma restauração real foi feita.
 
 ### 11. Interface e documentação
 
@@ -390,8 +408,8 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
-| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.3, lease do host e backup/restauração passam em SQLite sintético; lote atômico e integração CLI pendentes |
-| IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
+| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Concluída para serviços backend; testes SQLite sintéticos verificam migração, unidade atômica, replay, falhas e recuperação; integrações de produto continuam em IMP-04–06 |
+| IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Parcial: CLI de sete comandos e processos sintéticos concluídos na tarefa 5.4; runbook/comandos documentados e verificados seguem na 5.5 |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
 

@@ -1,0 +1,390 @@
+using System.Globalization;
+using System.Security;
+using VendasEmAberto.Infraestrutura.Importacao;
+using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
+
+internal sealed class ExecutorImportador
+{
+    private readonly Func<AplicadorLoteImportacaoSqlite> _criarAplicador;
+
+    public ExecutorImportador()
+        : this(static () => new AplicadorLoteImportacaoSqlite())
+    {
+    }
+
+    internal ExecutorImportador(Func<AplicadorLoteImportacaoSqlite> criarAplicador)
+    {
+        _criarAplicador = criarAplicador ?? throw new ArgumentNullException(nameof(criarAplicador));
+    }
+
+    public static Task<int> ExecutarAsync(string[] argumentos) =>
+        new ExecutorImportador().ExecutarComProtecaoAsync(argumentos);
+
+    public async Task<int> ExecutarComProtecaoAsync(string[] argumentos)
+    {
+        try
+        {
+            return await ExecutarInternoAsync(argumentos);
+        }
+        catch (OperationCanceledException)
+        {
+            return Erro("Operação cancelada.", 4);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Erro("Acesso ao armazenamento negado.", 4);
+        }
+        catch (SecurityException)
+        {
+            return Erro("Operação local não autorizada pelo sistema de arquivos.", 4);
+        }
+        catch
+        {
+            return Erro("Falha local. Nenhum detalhe do arquivo ou banco será exibido.", 4);
+        }
+    }
+
+    private async Task<int> ExecutarInternoAsync(string[] argumentos)
+    {
+        if (argumentos.Length == 2 && Igual(argumentos[0], "modelo"))
+        {
+            return GerarModelo(argumentos[1]);
+        }
+
+        if (argumentos.Length == 2 && Igual(argumentos[0], "validar"))
+        {
+            return ValidarPlanilha(argumentos[1]);
+        }
+
+        if (argumentos.Length == 2 && Igual(argumentos[0], "previa"))
+        {
+            return MostrarPrevia(argumentos[1]);
+        }
+
+        if (argumentos.Length == 7 && Igual(argumentos[0], "aplicar"))
+        {
+            return await AplicarAsync(argumentos);
+        }
+
+        if (argumentos.Length == 3 && Igual(argumentos[0], "consultar-lote"))
+        {
+            return await ConsultarLoteAsync(argumentos[1], argumentos[2]);
+        }
+
+        if (argumentos.Length == 3 && Igual(argumentos[0], "backup"))
+        {
+            return await CriarBackupAsync(argumentos[1], argumentos[2]);
+        }
+
+        if (argumentos.Length == 5 && Igual(argumentos[0], "restaurar") &&
+            string.Equals(argumentos[3], "--confirmar-destino", StringComparison.Ordinal))
+        {
+            return await RestaurarAsync(argumentos[1], argumentos[2], argumentos[4]);
+        }
+
+        EscreverUso();
+        return 2;
+    }
+
+    private static int GerarModelo(string destino)
+    {
+        try
+        {
+            GeradorModeloPlanilhaImportacao.Gerar(destino);
+            Console.WriteLine("Modelo XLSX v1 criado.");
+            return 0;
+        }
+        catch (ArgumentException)
+        {
+            return Erro("Destino inválido. Informe um caminho absoluto .xlsx em uma pasta existente.", 2);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return Erro("Diretório de destino indisponível.", 4);
+        }
+        catch (IOException)
+        {
+            return Erro("Conflito: o destino precisa ser um arquivo novo.", 3);
+        }
+    }
+
+    private static int ValidarPlanilha(string caminho)
+    {
+        if (!TentarCriarPrevia(caminho, out _, out _))
+        {
+            return 2;
+        }
+
+        Console.WriteLine("Planilha XLSX v1 válida; nenhum banco foi aberto ou alterado.");
+        return 0;
+    }
+
+    private static int MostrarPrevia(string caminho)
+    {
+        if (!TentarCriarPrevia(caminho, out var previa, out _))
+        {
+            return 2;
+        }
+
+        Console.WriteLine("Prévia válida; confirme estes dados antes de aplicar:");
+        Console.WriteLine($"LoteId: {previa!.LoteId}");
+        Console.WriteLine($"Referência: {previa.DataReferencia!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"Digest SHA-256: {previa.DigestSha256}");
+        foreach (var resumo in previa.Resumos)
+        {
+            var totais = resumo.Totais;
+            Console.WriteLine(
+                $"{resumo.Escopo}/{resumo.CodigoEscopo}: vendas={totais.QuantidadeVendas}; " +
+                $"parcelas={totais.QuantidadeParcelas}; recebimentos={totais.QuantidadeRecebimentos}; " +
+                $"base-centavos={Formatar(totais.TotalBaseCentavos)}; " +
+                $"recebido-datado-centavos={Formatar(totais.TotalRecebidoDatadoCentavos)}; " +
+                $"recebido-sem-data-centavos={Formatar(totais.TotalRecebidoSemDataCentavos)}; " +
+                $"acrescimos-centavos={Formatar(totais.TotalAcrescimosCentavos)}");
+        }
+
+        foreach (var aviso in previa.Avisos)
+        {
+            Console.WriteLine($"Aviso: {aviso.Codigo}");
+        }
+
+        return 0;
+    }
+
+    private async Task<int> AplicarAsync(string[] argumentos)
+    {
+        if (!long.TryParse(argumentos[6], NumberStyles.None, CultureInfo.InvariantCulture, out var revisao) ||
+            revisao < 0)
+        {
+            return Erro("Revisão inválida; informe um inteiro não negativo.", 2);
+        }
+
+        if (!TentarCriarPrevia(argumentos[1], out var previa, out var planilha))
+        {
+            return 2;
+        }
+
+        var resultado = await _criarAplicador().AplicarAsync(
+            argumentos[2],
+            argumentos[3],
+            planilha!,
+            argumentos[4],
+            argumentos[5],
+            revisao);
+
+        return resultado.Codigo switch
+        {
+            CodigoResultadoAplicacaoLoteSqlite.Aplicado => SucessoAplicacao("Lote aplicado", resultado.RevisaoConfirmada),
+            CodigoResultadoAplicacaoLoteSqlite.JaAplicado => SucessoAplicacao("Lote já aplicado; nenhuma alteração realizada", resultado.RevisaoConfirmada),
+            CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoIndeterminada => Erro(
+                "Resultado indeterminado. Consulte o lote antes de qualquer nova decisão; não repita a carga.", 5),
+            CodigoResultadoAplicacaoLoteSqlite.BancoOcupado or
+            CodigoResultadoAplicacaoLoteSqlite.BackupNaoCorrespondeAoDestino or
+            CodigoResultadoAplicacaoLoteSqlite.RevisaoDivergente or
+            CodigoResultadoAplicacaoLoteSqlite.ConflitoLote or
+            CodigoResultadoAplicacaoLoteSqlite.DestinoNaoVazio => Erro(
+                "Conflito: destino, revisão, backup ou lote não corresponde à confirmação.", 3),
+            CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida => Erro(
+                "Confirmação inválida: loteId ou digest não corresponde à planilha atual.", 2),
+            CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida => Erro(
+                "Prévia semanticamente inválida; gere uma nova prévia após corrigir os diagnósticos.", 2),
+            CodigoResultadoAplicacaoLoteSqlite.CandidatoInvalido => Erro(
+                "O candidato reconstruído não passou na validação financeira persistente.", 2),
+            CodigoResultadoAplicacaoLoteSqlite.CaminhoInvalido => Erro(
+                "Caminho inválido. Informe banco e backup absolutos e distintos.", 2),
+            CodigoResultadoAplicacaoLoteSqlite.BackupInvalido or
+            CodigoResultadoAplicacaoLoteSqlite.SchemaIncompativel => Erro(
+                "Backup ou schema inválido; nenhuma carga foi aplicada.", 2),
+            CodigoResultadoAplicacaoLoteSqlite.LimiteRevisaoExcedido => Erro(
+                "A revisão do banco atingiu o limite suportado.", 2),
+            _ => Erro("Banco ou armazenamento indisponível; nenhuma repetição foi tentada.", 4)
+        };
+    }
+
+    private static async Task<int> ConsultarLoteAsync(string caminhoBanco, string loteId)
+    {
+        var resultado = await new ConsultorLoteImportacaoSqlite().ConsultarAsync(caminhoBanco, loteId);
+        if (resultado.Codigo == CodigoResultadoConsultaLoteImportacaoSqlite.NaoEncontrado)
+        {
+            return Erro("Lote não encontrado no banco consultado.", 2);
+        }
+
+        if (resultado.Codigo != CodigoResultadoConsultaLoteImportacaoSqlite.Encontrado || resultado.Lote is null)
+        {
+            return resultado.Codigo switch
+            {
+                CodigoResultadoConsultaLoteImportacaoSqlite.BancoOcupado => Erro("Conflito: banco ocupado.", 3),
+                CodigoResultadoConsultaLoteImportacaoSqlite.CaminhoInvalido or
+                CodigoResultadoConsultaLoteImportacaoSqlite.LoteIdInvalido or
+                CodigoResultadoConsultaLoteImportacaoSqlite.SchemaIncompativel or
+                CodigoResultadoConsultaLoteImportacaoSqlite.DadosPersistidosInvalidos => Erro(
+                    "Banco, schema ou identificação do lote inválidos.", 2),
+                _ => Erro("Banco ou armazenamento indisponível.", 4)
+            };
+        }
+
+        var lote = resultado.Lote;
+        Console.WriteLine("Lote confirmado encontrado.");
+        Console.WriteLine($"LoteId: {lote.LoteId}");
+        Console.WriteLine($"Digest SHA-256: {lote.DigestSha256}");
+        Console.WriteLine($"Versão do formato: {lote.VersaoFormato}");
+        Console.WriteLine($"Referência: {lote.DataReferencia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"Revisão confirmada: {lote.RevisaoConfirmada.ToString(CultureInfo.InvariantCulture)}");
+        foreach (var total in lote.Totais)
+        {
+            Console.WriteLine(
+                $"{total.Escopo}/{total.CodigoEscopo}: vendas={total.QuantidadeVendas}; " +
+                $"parcelas={total.QuantidadeParcelas}; recebimentos={total.QuantidadeRecebimentos}; " +
+                $"base-centavos={total.TotalBaseCentavos}; recebido-datado-centavos={total.TotalRecebidoDatadoCentavos}; " +
+                $"recebido-sem-data-centavos={total.TotalRecebidoSemDataCentavos}; acrescimos-centavos={total.TotalAcrescimosCentavos}");
+        }
+
+        return 0;
+    }
+
+    private static async Task<int> CriarBackupAsync(string origem, string destino)
+    {
+        var resultado = await new BackupBancoSqlite().CriarAsync(origem, destino);
+        return resultado.Codigo switch
+        {
+            CodigoResultadoBackupSqlite.Criado => MensagemSucesso("Backup local criado e verificado."),
+            CodigoResultadoBackupSqlite.CaminhoInvalido => Erro(
+                "Caminho inválido. Informe origem e destino absolutos em pastas existentes.", 2),
+            CodigoResultadoBackupSqlite.DestinoExistente => Erro(
+                "Conflito: origem e destino devem ser diferentes e o destino não pode existir.", 3),
+            CodigoResultadoBackupSqlite.BancoOcupado => Erro(
+                "Conflito: encerre a API e os consumidores do banco antes do backup.", 3),
+            CodigoResultadoBackupSqlite.SchemaIncompativel => Erro(
+                "O banco de origem não possui schema de vendas reconhecido; nenhuma migration foi aplicada.", 2),
+            CodigoResultadoBackupSqlite.OrigemInvalida or CodigoResultadoBackupSqlite.BackupInvalido => Erro(
+                "A origem ou o backup não passou na verificação; a origem foi preservada.", 4),
+            _ => Erro("Banco ou armazenamento indisponível.", 4)
+        };
+    }
+
+    private static async Task<int> RestaurarAsync(string backup, string destino, string destinoConfirmado)
+    {
+        if (!CaminhosAbsolutosIguais(destino, destinoConfirmado))
+        {
+            return Erro("Confirmação inválida: repita exatamente o caminho absoluto do destino.", 2);
+        }
+
+        var resultado = await new RestauradorBancoSqlite().RestaurarAsync(
+            backup,
+            destino,
+            confirmarSubstituicao: true);
+        if (resultado.Codigo == CodigoResultadoRestauracaoSqlite.Restaurado)
+        {
+            Console.WriteLine("Restauração concluída; a salvaguarda do estado anterior foi preservada.");
+            Console.WriteLine($"Salvaguarda: {resultado.NomeSalvaguarda}");
+            return 0;
+        }
+
+        return resultado.Codigo switch
+        {
+            CodigoResultadoRestauracaoSqlite.ConfirmacaoIndeterminada => Erro(
+                "Resultado da restauração indeterminado. Confira destino e salvaguarda antes de decidir.", 5),
+            CodigoResultadoRestauracaoSqlite.DestinosIguais or
+            CodigoResultadoRestauracaoSqlite.BancoOcupado or
+            CodigoResultadoRestauracaoSqlite.ConexoesOuArquivosAuxiliaresAtivos => Erro(
+                "Conflito: destino ocupado, em uso ou igual ao backup.", 3),
+            CodigoResultadoRestauracaoSqlite.CaminhoInvalido or
+            CodigoResultadoRestauracaoSqlite.BackupInvalido or
+            CodigoResultadoRestauracaoSqlite.DestinoIncompativel or
+            CodigoResultadoRestauracaoSqlite.ConfirmacaoObrigatoria => Erro(
+                "Backup, destino ou confirmação inválidos; nenhum dado foi presumido.", 2),
+            _ => Erro("Backup, destino ou armazenamento indisponível.", 4)
+        };
+    }
+
+    private static bool TentarCriarPrevia(
+        string caminho,
+        out PreviaPlanilhaImportacaoV1? previa,
+        out PlanilhaImportacaoV1? planilha)
+    {
+        previa = null;
+        planilha = null;
+        var leitura = LeitorPlanilhaImportacaoV1.Ler(caminho);
+        if (!leitura.Sucesso || leitura.Planilha is null)
+        {
+            EscreverDiagnosticos(leitura.Erros);
+            return false;
+        }
+
+        planilha = leitura.Planilha;
+        previa = CriadorPreviaPlanilhaImportacaoV1.Criar(planilha);
+        if (!previa.PodeAplicar)
+        {
+            EscreverDiagnosticos(previa.Erros);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void EscreverDiagnosticos(IEnumerable<DiagnosticoPlanilhaImportacaoV1> diagnosticos)
+    {
+        foreach (var diagnostico in diagnosticos)
+        {
+            var localizacao = string.Join(", ", new[]
+            {
+                diagnostico.Aba is null ? null : $"aba={diagnostico.Aba}",
+                diagnostico.Linha is null ? null : $"linha={diagnostico.Linha.Value.ToString(CultureInfo.InvariantCulture)}",
+                diagnostico.Coluna is null ? null : $"coluna={diagnostico.Coluna}"
+            }.Where(parte => parte is not null));
+            Console.Error.WriteLine(localizacao.Length == 0
+                ? $"Erro: {diagnostico.Codigo}"
+                : $"Erro: {diagnostico.Codigo} ({localizacao})");
+        }
+    }
+
+    private static bool CaminhosAbsolutosIguais(string primeiro, string segundo)
+    {
+        if (!Path.IsPathFullyQualified(primeiro) || !Path.IsPathFullyQualified(segundo))
+        {
+            return false;
+        }
+
+        try
+        {
+            var comparacao = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return string.Equals(Path.GetFullPath(primeiro), Path.GetFullPath(segundo), comparacao);
+        }
+        catch (Exception excecao) when (excecao is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    private static int SucessoAplicacao(string mensagem, long? revisao)
+    {
+        Console.WriteLine(revisao.HasValue
+            ? $"{mensagem}. Revisão confirmada: {revisao.Value.ToString(CultureInfo.InvariantCulture)}."
+            : $"{mensagem}.");
+        return 0;
+    }
+
+    private static int MensagemSucesso(string mensagem)
+    {
+        Console.WriteLine(mensagem);
+        return 0;
+    }
+
+    private static int Erro(string mensagem, int codigoSaida)
+    {
+        Console.Error.WriteLine(mensagem);
+        return codigoSaida;
+    }
+
+    private static string Formatar(decimal valor) => valor.ToString(CultureInfo.InvariantCulture);
+
+    private static bool Igual(string primeiro, string segundo) =>
+        string.Equals(primeiro, segundo, StringComparison.Ordinal);
+
+    private static void EscreverUso() => Console.Error.WriteLine(
+        "Uso: modelo <xlsx-absoluto> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
+        "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> | " +
+        "consultar-lote <banco-absoluto> <loteId> | backup <origem-absoluta> <destino-novo-absoluto> | " +
+        "restaurar <backup-absoluto> <destino-absoluto> --confirmar-destino <mesmo-destino-absoluto>");
+}
