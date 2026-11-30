@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using VendasEmAberto.Api.Configuracao;
 using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.CadastrarVenda;
 using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.ConsultarColecaoVendas;
 
@@ -27,6 +28,63 @@ public sealed class ConfiguracaoHostApiTests
         Assert.AreEqual(0L, await ConsultarEscalarAsync(
             fixture.CaminhoBanco,
             "SELECT COUNT(*) FROM Vendas;"));
+        Assert.AreEqual("Local", fixture.Servicos.GetRequiredService<AcessorContextoSessaoLocal>().Contexto.Modo);
+    }
+
+    [TestMethod]
+    public async Task Host_AvaliacaoRecusaBancoSemLoteV2Elegivel()
+    {
+        var erro = await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+            await HostApiFixture.CriarAsync(modoAvaliacao: true));
+
+        StringAssert.Contains(erro.Message, "lote v2 válido");
+    }
+
+    [TestMethod]
+    public async Task Host_AvaliacaoSemBancoExplicitoNaoTocaNaBasePadrao()
+    {
+        var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var diretorioAplicacao = Path.Combine(localApplicationData, "VendasEmAberto");
+        var diretorioExistiaAntes = Directory.Exists(diretorioAplicacao);
+        var caminhoPadraoExistiaAntes = File.Exists(Path.Combine(diretorioAplicacao, "vendas.sqlite"));
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+            await HostApiFixture.CriarAsync(
+                incluirCaminhoBanco: false,
+                modoAvaliacao: true));
+
+        Assert.AreEqual(diretorioExistiaAntes, Directory.Exists(diretorioAplicacao));
+        Assert.AreEqual(caminhoPadraoExistiaAntes, File.Exists(Path.Combine(diretorioAplicacao, "vendas.sqlite")));
+    }
+
+    [TestMethod]
+    public async Task Host_AvaliacaoHabilitaSomenteLoteV2SinteticoComTotaisCompletos()
+    {
+        var caminhoBanco = Path.Combine(Path.GetTempPath(), $"vendas-api-avaliacao-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await using (var hostComum = await HostApiFixture.CriarAsync(caminhoBanco: caminhoBanco))
+            {
+                await InserirLoteAvaliacaoSinteticoAsync(caminhoBanco);
+            }
+
+            await using var avaliacao = await HostApiFixture.CriarAsync(
+                caminhoBanco: caminhoBanco,
+                modoAvaliacao: true);
+            var contexto = avaliacao.Servicos.GetRequiredService<AcessorContextoSessaoLocal>().Contexto;
+
+            Assert.AreEqual("Avaliacao", contexto.Modo);
+            Assert.AreEqual("lote-avaliacao-host-sintetico", contexto.LoteId);
+            Assert.AreEqual("Parcial", contexto.EscopoSelecao);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(caminhoBanco))
+            {
+                File.Delete(caminhoBanco);
+            }
+        }
     }
 
     [TestMethod]
@@ -207,6 +265,47 @@ public sealed class ConfiguracaoHostApiTests
         await conexao.OpenAsync();
         await using var comando = conexao.CreateCommand();
         comando.CommandText = sql;
+        await comando.ExecuteNonQueryAsync();
+    }
+
+    private static async Task InserirLoteAvaliacaoSinteticoAsync(string caminho)
+    {
+        await using var conexao = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = caminho,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false
+        }.ToString());
+        await conexao.OpenAsync();
+        await using var comando = conexao.CreateCommand();
+        comando.CommandText = """
+            INSERT INTO LotesImportacao
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem,
+                 RevisaoConfirmada, Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256)
+            VALUES
+                ('lote-avaliacao-host-sintetico', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                 2, '2027-04-30', 'pacote-sintetico-v2', 1, 'Avaliacao', 'Parcial',
+                 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+                 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc');
+            INSERT INTO OrigensFisicasImportacaoV2
+                (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo)
+            VALUES ('lote-avaliacao-host-sintetico', 'ControlePorFora', 2, 'Incluir', NULL);
+            INSERT INTO VinculosOrigensImportacaoV2
+                (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica)
+            VALUES ('lote-avaliacao-host-sintetico', 'ControlePorFora', 2, 'Venda', 'venda-origem-sintetica', 'Canonica', 'ControlePorFora', 2);
+            INSERT INTO TotaisLoteImportacaoV2
+                (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                 QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                 TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES
+                ('lote-avaliacao-host-sintetico', 'Global', 'GLOBAL', NULL, 1, 1, 0, 10000, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Aba', 'ControlePorFora', 1, 1, 1, 0, 10000, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Aba', 'PrejuizosParaLancamento2026', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Aba', 'PrejuizosJaLancados', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Aba', 'JaEncerrados', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Status', 'Ativo', NULL, 1, 1, 0, 10000, 0, 0, 0),
+                ('lote-avaliacao-host-sintetico', 'Status', 'Prejuizo', NULL, 0, 0, 0, 0, 0, 0, 0);
+            """;
         await comando.ExecuteNonQueryAsync();
     }
 }

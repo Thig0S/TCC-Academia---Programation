@@ -15,6 +15,7 @@ function dotnet {
         Arguments = @($args)
         DatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
         LocalSecret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+        EvaluationMode = [Environment]::GetEnvironmentVariable('Backend__ModoAvaliacao', 'Process')
         WorkingDirectory = (Get-Location).Path
     }) | Out-Null
     $global:LASTEXITCODE = 0
@@ -65,6 +66,7 @@ function Start-Process {
         NoNewWindow = $NoNewWindow.IsPresent
         PassThru = $PassThru.IsPresent
         Secret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+        EvaluationMode = [Environment]::GetEnvironmentVariable('Backend__ModoAvaliacao', 'Process')
         FrontendPort = [Environment]::GetEnvironmentVariable('VendasLocal__PortaInterface', 'Process')
         Process = $fakeProcess
     }) | Out-Null
@@ -124,6 +126,7 @@ function Invoke-Runner {
 
 $previousDatabasePath = [Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process')
 $previousLocalSecret = [Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process')
+$previousEvaluationMode = [Environment]::GetEnvironmentVariable('Backend__ModoAvaliacao', 'Process')
 $previousFrontendPort = [Environment]::GetEnvironmentVariable('VendasLocal__PortaInterface', 'Process')
 $temporaryDirectory = Join-Path ([IO.Path]::GetTempPath()) "run-local-api-test-$([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($temporaryDirectory)
@@ -224,6 +227,28 @@ try {
     Assert-True ($global:RunLocalApiDotnetCalls.Count -eq 0) 'dotnet foi chamado com diretório pai ausente.'
     Assert-True (-not [IO.Directory]::Exists($missingParent)) 'O iniciador criou o diretório pai.'
 
+    $global:RunLocalApiDotnetCalls.Clear()
+    [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $databasePath, 'Process')
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -StartFrontend -Evaluation 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'DatabasePath explícito') 'A avaliação aceitou caminho apenas herdado do ambiente.'
+    Assert-True ($global:RunLocalApiDotnetCalls.Count -eq 0) 'A avaliação sem caminho explícito iniciou o backend.'
+
+    $failureMessage = ''
+    try {
+        $null = & $script:RunnerPath -DatabasePath $databasePath -Evaluation 2>&1
+    }
+    catch {
+        $failureMessage = $_.Exception.Message
+    }
+    Assert-True ($failureMessage -match 'StartFrontend') 'A avaliação iniciou sem o frontend.'
+    Assert-True ($global:RunLocalApiProcesses.Count -eq 0) 'A avaliação inválida iniciou processos.'
+
     $providedSecretBytes = New-Object byte[] 32
     for ($index = 0; $index -lt $providedSecretBytes.Length; $index++) {
         $providedSecretBytes[$index] = [byte]($index + 1)
@@ -262,6 +287,17 @@ try {
     Assert-True ($global:RunLocalApiKilledProcessIds.Contains($frontendCall.Process.Id)) 'O frontend/árvore não foi encerrado após a saída da API.'
     Assert-True ([Environment]::GetEnvironmentVariable('Backend__CaminhoBanco', 'Process') -eq $databasePath) 'O caminho original não foi restaurado após a stack.'
     Assert-True ([Environment]::GetEnvironmentVariable('Backend__SegredoLocal', 'Process') -ceq $providedSecret) 'O segredo anterior não foi restaurado após a stack.'
+
+    $global:RunLocalApiProcesses.Clear()
+    $global:RunLocalApiKilledProcessIds.Clear()
+    $global:RunLocalApiExitProcess = 'api'
+    $global:RunLocalApiExitCode = 0
+    [Environment]::SetEnvironmentVariable('Backend__ModoAvaliacao', 'herdado-sintetico', 'Process')
+    $stackOutput = (& $script:RunnerPath -DatabasePath $databasePath -StartFrontend -Evaluation 2>&1 | Out-String)
+    Assert-True ([string]::IsNullOrWhiteSpace($stackOutput)) 'A avaliação produziu saída inesperada.'
+    Assert-True ($global:RunLocalApiProcesses.Count -eq 2) 'A avaliação não iniciou frontend e API.'
+    Assert-True ($global:RunLocalApiProcesses[0].EvaluationMode -ceq 'true' -and $global:RunLocalApiProcesses[1].EvaluationMode -ceq 'true') 'O sinal temporário de avaliação não chegou a frontend/API.'
+    Assert-True ([Environment]::GetEnvironmentVariable('Backend__ModoAvaliacao', 'Process') -ceq 'herdado-sintetico') 'O modo anterior não foi restaurado após a avaliação.'
 
     $global:RunLocalApiProcesses.Clear()
     [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', '70000', 'Process')
@@ -330,6 +366,7 @@ try {
 finally {
     [Environment]::SetEnvironmentVariable('Backend__CaminhoBanco', $previousDatabasePath, 'Process')
     [Environment]::SetEnvironmentVariable('Backend__SegredoLocal', $previousLocalSecret, 'Process')
+    [Environment]::SetEnvironmentVariable('Backend__ModoAvaliacao', $previousEvaluationMode, 'Process')
     [Environment]::SetEnvironmentVariable('VendasLocal__PortaInterface', $previousFrontendPort, 'Process')
     if ([IO.Directory]::Exists($temporaryDirectory)) {
         [IO.Directory]::Delete($temporaryDirectory, $true)

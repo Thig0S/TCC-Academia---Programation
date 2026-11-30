@@ -170,7 +170,29 @@ ficar indisponível depois de uma aplicação indeterminada, não conclua sucess
 cego: preserve os arquivos e resolva a disponibilidade antes de nova decisão. Após a
 confirmação, a API pode ser iniciada novamente com a configuração explícita do banco.
 
-### 5. Restaurar backup com salvaguarda
+### 5. Abrir a stack de avaliação privada (somente com base explicitamente escolhida)
+
+O launcher não aceita variável herdada nem caminho padrão para avaliação. Com a API parada,
+confirme manualmente o destino, o identificador e a finalidade do lote aplicado; então use o
+comando proposto abaixo. O launcher gera um segredo efêmero compartilhado pela API e pelo proxy,
+define o modo apenas para os processos desta sessão e restaura as variáveis ao encerrar.
+O backend aplica migrations compatíveis e falha fechado se não encontrar exatamente um lote v2
+com finalidade `Avaliacao`, escopo suportado, sete totais e entidades/vínculos não vazios.
+
+```powershell
+& '.\backend\Run-LocalApi.ps1' `
+  -StartFrontend `
+  -Evaluation `
+  -DatabasePath $banco
+```
+
+Não abra duas stacks sobre o mesmo arquivo. Reload/reinício usam o mesmo SQLite e preservam as
+simulações confirmadas; escolher outra base vazia é a única forma de recomeçar, sem reset ou
+restauração automática. A UI ainda consulta o endpoint de sessão e apresenta os avisos nos
+passos seguintes desta Change; até concluir essa integração, não trate a abertura da stack como
+uma sessão de avaliação pronta para uso humano.
+
+### 6. Restaurar backup com salvaguarda
 
 Restauração substitui o arquivo de destino. Pare a API e todos os consumidores; confirme que
 backup e destino são arquivos SQLite locais, distintos, compatíveis e que a pasta do destino
