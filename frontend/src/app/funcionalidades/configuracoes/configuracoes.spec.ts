@@ -24,6 +24,8 @@ describe('Configurações por modo', () => {
     const texto = pagina.textContent ?? '';
 
     expect(texto).toContain('Limites da demonstração');
+    expect(texto).toContain('Dados fictícios');
+    expect(texto).toContain('Este ambiente demonstrativo usa somente dados sintéticos');
     expect(texto).toContain('Estado apenas em memória');
     expect(texto).toContain('Alterações demonstrativas são descartadas ao recarregar');
     expect(texto).toContain('referência é 31/01/2027 nesta abertura e fixa durante a sessão');
@@ -32,11 +34,19 @@ describe('Configurações por modo', () => {
     expect(pagina.querySelectorAll('form, input, select, textarea, button, a')).toHaveLength(0);
   });
 
-  it('explica persistência sintética, referência renovada e conferência no modo local', async () => {
+  it('distingue a origem da base local sem presumir dados sintéticos ou homologação', async () => {
     const pagina = await renderizar('local');
     const texto = pagina.textContent ?? '';
 
     expect(texto).toContain('Limites do modo local');
+    expect(texto).toContain('Origem da base');
+    expect(texto).toContain('A base local pode conter dados sintéticos, importados ou outros');
+    expect(texto).toContain(
+      'Esta tela não determina a origem, autorização ou homologação dos dados',
+    );
+    expect(texto).toContain('O uso de dados reais exige autorização e homologação próprias');
+    expect(texto).not.toContain('Este ambiente demonstrativo usa somente dados sintéticos');
+    expect(texto).toContain('A conexão com uma base local não homologa a operação');
     expect(texto).toContain('Negócios persistidos localmente');
     expect(texto).toContain('SQLite local');
     expect(texto).toContain('A preferência de tema existe somente em memória');

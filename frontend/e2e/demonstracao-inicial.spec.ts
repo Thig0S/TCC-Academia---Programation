@@ -366,6 +366,9 @@ test('confere contraste de textos das páginas novas nos dois temas e viewports'
     ]) {
       await expect(page.getByRole('main')).toContainText(limite);
     }
+    await expect(page.getByRole('main')).toContainText(
+      'Este ambiente demonstrativo usa somente dados sintéticos',
+    );
     await navegacao.getByRole('link', { name: 'Visão Geral', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Visão Geral' })).toBeVisible();
   }

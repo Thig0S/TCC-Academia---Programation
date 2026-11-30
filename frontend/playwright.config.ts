@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:4200';
+const uiPort = Number(process.env['PLAYWRIGHT_DEMO_UI_PORT'] ?? 4200);
+const baseURL = `http://127.0.0.1:${uiPort}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +22,7 @@ export default defineConfig({
     { name: 'chromium-390x844', use: { viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: 'npm.cmd start',
+    command: `node ./node_modules/@angular/cli/bin/ng.js serve --host 127.0.0.1 --port ${uiPort}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
