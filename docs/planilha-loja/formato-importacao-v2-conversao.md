@@ -150,6 +150,17 @@ apenas que o pacote privado foi criado; decisões continuam `Revisar`, sem aprov
 de equipe, criação de lote, aplicação ou acesso ao SQLite. Não executar contra a fonte
 real sem autorização específica para essa etapa.
 
+O validador estrutural de revisão confere a identidade SHA-256 da cópia, o esquema
+exato das abas de trabalho, decisão de cada candidato, classificação de cada linha,
+referências de coordenadas/vínculos, justificativas, duplicatas com canônica e cobertura
+integral contra todas as linhas não vazias da fonte. Inclusão exige estado coerente,
+ausência de motivo pendente e vínculo canônico; todo o grupo atribuído ao candidato
+compartilha uma única decisão. `NaoFinanceira` só é aceito para coordenada sem conteúdo
+em A:G e ainda exige justificativa explícita. A validação é local e estrutural, não
+aprova verdade financeira nem substitui a revisão do solicitante/equipe. O responsável
+solicitante deve conferir candidatos, ambiguidades e seleção; a equipe deve aprovar
+separadamente hash da fonte, digest do manifesto/lote e totais antes de qualquer carga.
+
 ## Limites e aceite
 
 Leitura do original é separada da leitura padronizada: não modifica a fonte, não

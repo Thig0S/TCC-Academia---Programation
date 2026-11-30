@@ -20,6 +20,7 @@ carteira.
 | Leitor estrutural original | `LeitorOriginalPlanilhaTests` usa somente XLSX fabricado e mutações temporárias | Quatro abas, cabeçalho repetido preservado, linha só formatada ignorada, auxiliar/merge inventariados; conteúdo inseguro e limites recusados com códigos sem canários/caminhos |
 | Interpretação conservadora | `InterpretadorValorOriginalPlanilhaTests` usa valores fictícios | Seriais 1900/1904, serial 60, formatos exatos, sem arredondamento, CPF/TEL só rotulados e validados; estilo/cor não vira pagamento; agrupamentos sempre exigem confirmação |
 | Preparação pela CLI | `Cli_PrepararOriginal...` inicia processo real com fixture sintética | Cópia/hash byte a byte, workbook/manifesto iniciais, status `Revisar`, sem saída de células no console, sem SQLite, colisões/caminhos inválidos recusados e temporários próprios removidos |
+| Validação do trabalho | `ValidadorTrabalhoRevisaoPlanilhaTests` prepara e edita pacote sintético | Cobertura integral, coordenadas/referências, decisões uniformes por candidato, pendências em inclusão e falsa classificação não financeira recusadas; exclusão completa e auxiliar justificado são aceitos |
 
 Os testes futuros devem ampliar esta matriz sem usar dados reais. Resultados visuais,
 logs, snapshots e traces devem conter apenas os identificadores sintéticos. Um teste
