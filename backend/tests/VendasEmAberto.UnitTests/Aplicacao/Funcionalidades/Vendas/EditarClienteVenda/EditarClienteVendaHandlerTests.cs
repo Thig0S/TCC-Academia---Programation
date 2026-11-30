@@ -105,7 +105,7 @@ public sealed class EditarClienteVendaHandlerTests
             Comando("venda", revisao: 0) with { Cpf = "00000000000" },
             CancellationToken.None);
         Assert.IsTrue(invalido.IsFailed);
-        Assert.AreEqual(0, armazenamentoInvalido.Carregamentos);
+        Assert.AreEqual(1, armazenamentoInvalido.Carregamentos);
         Assert.AreEqual(0, armazenamentoInvalido.Salvamentos);
 
         var armazenamentoAusente = new ArmazenamentoFake(Conjunto([venda]), 0);
@@ -113,6 +113,7 @@ public sealed class EditarClienteVendaHandlerTests
             Comando("id-ausente", revisao: 0),
             CancellationToken.None);
         Assert.IsTrue(ausente.IsFailed);
+        Assert.AreEqual(1, armazenamentoAusente.Carregamentos);
         var erro = Assert.IsInstanceOfType<ErroAplicacao>(ausente.Errors.Single());
         Assert.AreEqual(CategoriaErroAplicacao.Inexistencia, erro.Categoria);
         Assert.AreEqual("venda-inexistente", erro.Codigo);

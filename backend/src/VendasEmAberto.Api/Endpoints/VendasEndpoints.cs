@@ -102,8 +102,8 @@ public static class VendasEndpoints
         var comando = new EditarClienteVendaCommand(
             corpo.LerTextoObrigatorio("vendaId"),
             corpo.LerTextoObrigatorio("nome"),
-            corpo.LerTextoObrigatorio("cpf"),
-            corpo.LerTextoObrigatorio("telefone"),
+            corpo.LerTextoObrigatorioOuNulo("cpf"),
+            corpo.LerTextoObrigatorioOuNulo("telefone"),
             corpo.LerTextoOpcional("descricao"),
             corpo.LerDataObrigatoria("referencia"),
             corpo.LerRevisaoObrigatoria("revisaoEsperada"));

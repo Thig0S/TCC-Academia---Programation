@@ -38,12 +38,6 @@ public sealed class EditarClienteVendaHandler(
                 "vendaId"));
         }
 
-        var cliente = DadosClienteVenda.Criar(comando.Nome, comando.Cpf, comando.Telefone, comando.Descricao);
-        if (cliente is not ResultadoDominio<DadosClienteVenda>.Sucesso clienteValido)
-        {
-            return Falha(((ResultadoDominio<DadosClienteVenda>.Falha)cliente).Erro);
-        }
-
         var carregado = await armazenamento.CarregarAsync(
             destino.CaminhoAbsoluto,
             comando.Referencia,
@@ -83,6 +77,35 @@ public sealed class EditarClienteVendaHandler(
         }
 
         var vendaAtual = snapshot.Conjunto.Vendas[indice];
+        if (vendaAtual.Proveniencia == ProvenienciaVenda.Importada)
+        {
+            if (comando.Cpf is null && vendaAtual.Cliente.Cpf is not null)
+            {
+                return Falha(new ErroDominio(
+                    CategoriaErroDominio.Validacao,
+                    "cpf-invalido",
+                    "Não é permitido remover um CPF já conhecido.",
+                    "cpf"));
+            }
+
+            if (comando.Telefone is null && vendaAtual.Cliente.Telefone is not null)
+            {
+                return Falha(new ErroDominio(
+                    CategoriaErroDominio.Validacao,
+                    "telefone-invalido",
+                    "Não é permitido remover um telefone já conhecido.",
+                    "telefone"));
+            }
+        }
+
+        var cliente = vendaAtual.Proveniencia == ProvenienciaVenda.Importada
+            ? DadosClienteVenda.CriarImportado(comando.Nome, comando.Cpf, comando.Telefone, comando.Descricao)
+            : DadosClienteVenda.Criar(comando.Nome, comando.Cpf, comando.Telefone, comando.Descricao);
+        if (cliente is not ResultadoDominio<DadosClienteVenda>.Sucesso clienteValido)
+        {
+            return Falha(((ResultadoDominio<DadosClienteVenda>.Falha)cliente).Erro);
+        }
+
         if (ClienteEquivalente(vendaAtual.Cliente, clienteValido.Valor))
         {
             var projecaoSemMudanca = vendaAtual.Projetar(comando.Referencia);
