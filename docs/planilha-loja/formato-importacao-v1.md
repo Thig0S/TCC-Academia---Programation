@@ -205,8 +205,8 @@ de célula nem caminhos pessoais. Exemplos gerados apenas com fixtures sintétic
 | `situacao-conferida-divergente` | `Parcelas`, linha 2, `situacaoConferidaOrigem` | situação textual não coincide com alocação/referência |
 | `total-conferencia-divergente` | `Lote`, linha 1, `totalBaseCentavos` | total declarado difere das entidades vinculadas |
 
-Esses exemplos descrevem o validador interno; não indicam que a CLI de validação/prévia
-ou qualquer carga esteja disponível.
+Esses exemplos descrevem diagnósticos do validador interno e da CLI `validar`/`previa`;
+não constituem resultado de uma planilha operacional nem autorização de carga.
 
 ## Digest e prévia em memória
 
@@ -221,6 +221,7 @@ alterar campo contratual altera a identidade.
 A prévia em memória apresenta `loteId`, `dataReferencia`, digest, contagens e totais para
 Global, as quatro abas administrativas e os status Ativo/Prejuízo, além de erros e do
 aviso `completude-original-depende-de-conferencia-humana`. Os diagnósticos são snapshots
-somente leitura. O código da prévia não recebe caminho de banco nem cria, migra ou altera
-SQLite. Ainda não há comando CLI de validar/prévia; a completude contra a fonte continua
-exigindo conferência humana das linhas e totais.
+somente leitura. Os comandos CLI `validar` e `previa` não recebem caminho de banco nem
+criam, migram ou alteram SQLite. A gramática de aplicação/consulta/backup/restauração e o
+runbook sintético estão em [README.md](README.md); completude contra a fonte ainda exige
+conferência humana das linhas e totais. Nenhuma planilha real foi carregada.

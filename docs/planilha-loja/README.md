@@ -2,22 +2,15 @@
 
 ## Atualização de planejamento — 30/11/2026
 
-As pendências e hipóteses do inventário de 25/11 abaixo são históricas. As decisões
+As pendências e hipóteses do inventário de 25/11 abaixo são históricas; as decisões
 atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
 TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor estrutural,
-preflight, validador semântico, prévia/digest em memória e reconstrução legada — com
-parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
-implementados no domínio/contratos backend; relatório mensal backend já separa seção e
-total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
-e tabelas de lote/origem passou em fixtures sintéticas; o leitor também reabre legado e
-pagamentos nativos completos em venda importada, recusando corrupções. Gravador comercial
-preserva proveniência e metadados do lote em comandos; CLI de backup verificável e serviço
-backend de restauração offline também estão implementados, sem aplicar migrations. Carga/
-gravação atômica de novos lotes, CLI de restauração, UI e integração operacional seguem
-pendentes. Contato e metadados
-desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
-recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
-executada.
+preflight, validador semântico, prévia/digest em memória, reconstrução legada, migration
+SQLite, leitura/gravação com proveniência, lote atômico, consulta/replay e recuperação
+offline passaram em verificações sintéticas. A CLI local liga `modelo`, `validar`, `previa`,
+`aplicar`, `consultar-lote`, `backup` e `restaurar`; a seção abaixo é o runbook de preparação
+e execução offline. A UI e integração browser→API continuam em andamento. Nenhuma planilha
+real foi carregada; não houve backup/restauração operacional nem autorização de uso real.
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.
   `.gitignore` agora protege os formatos de planilha desta pasta; o XLSX não está rastreado.
@@ -32,59 +25,184 @@ executada.
   valor/data/forma; cópia padronizada explicita a situação por texto conferido.
 - Pagamentos importados exigem valor conhecido, mas podem ter data/forma desconhecidas.
   Sem data contribuem ao pago/saldo, nunca ao mês, e têm seção/total próprios.
-- O comando CLI `modelo` gera um XLSX vazio com seis conjuntos de cabeçalhos; o leitor
-  read-only e o preflight de segurança do pacote também estão implementados na Infraestrutura.
-  São recusados pacotes inválidos, fórmulas, macros, links externos, criptografia e
-  mesclagens; aplicam-se limites de 20/200 MiB, 100 mil linhas com conteúdo e 32 mil
-  caracteres por célula. A CLI ainda não expõe validar/prévia/aplicar/restaurar/
-  consultar-lote. O comando `backup` produz destino SQLite novo e verifica integridade,
-  FKs, schema reconhecido (inclusive migration anterior conhecida sem aplicá-la), revisão,
-  metadados e reabertura antes de publicar. O importador não interpreta o original.
-  Preparação preenchida,
-  conferência e carga real ficam para autorização própria.
+- A CLI gera o modelo vazio, valida e exibe prévia; recusa pacotes inválidos, fórmulas,
+  macros, links externos, criptografia e mesclagens, com limites de 20/200 MiB, 100 mil
+  linhas com conteúdo e 32 mil caracteres por célula. Também aplica/consulta lotes, cria
+  backups verificados e restaura offline com salvaguarda. O importador não interpreta nem
+  altera o XLSX original. Preparação preenchida, conferência e qualquer carga real continuam
+  dependendo de autorização própria.
 - O contrato exato do modelo padronizado está em
   [formato-importacao-v1.md](formato-importacao-v1.md); o gerador cria somente cabeçalhos.
 
-## Salvaguarda antes de uma versão com migration
+## Runbook local — preparação, backup, importação e restauração offline
 
-A API local aplica migrations no startup. Não iniciar a versão com a migration nova
-contra uma base operacional até haver backup compatível verificado. O comando local é:
+A CLI não inicia a API nem chama endpoints. Para qualquer migração de uma base existente,
+primeiro pare a API/consumidores e crie um backup verificado com uma versão compatível da
+ferramenta; só depois inicie o host que aplica migrations no startup. Não use a carga de
+planilha para mesclar uma carteira a uma base populada: `aplicar` aceita exclusivamente a
+primeira carga em banco vazio preparado.
+
+### 1. Preparar um banco novo e vazio
+
+Escolha um caminho explícito e novo para o SQLite; crie previamente a pasta. O exemplo abaixo
+é para PowerShell e serve somente a uma instalação local autorizada. Um caminho já existente
+não é banco novo. Na primeira inicialização, a API aplica as migrations conhecidas, cria o
+schema vazio e permanece ligada somente em loopback; pare-a com `Ctrl+C` antes das operações
+CLI seguintes. Gere um segredo local efêmero conforme o contrato de configuração:
 
 ```powershell
-dotnet run --project backend/src/VendasEmAberto.Importador -- backup `
-  "C:\caminho\absoluto\vendas.sqlite" `
-  "C:\caminho\absoluto\vendas-backup.sqlite"
+$diretorio = 'C:\dados-locais'
+New-Item -ItemType Directory -Force -Path $diretorio | Out-Null
+$env:Backend__CaminhoBanco = Join-Path $diretorio 'vendas.sqlite'
+if (Test-Path $env:Backend__CaminhoBanco) { throw 'Escolha um arquivo novo; não sobrescreva um banco.' }
+$bytes = New-Object byte[] 32
+$gerador = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+  $gerador.GetBytes($bytes)
+  $env:Backend__SegredoLocal = [Convert]::ToBase64String($bytes)
+} finally {
+  $gerador.Dispose()
+  [Array]::Clear($bytes, 0, $bytes.Length)
+}
+$env:Backend__Porta = '5070'
+dotnet run --project backend/src/VendasEmAberto.Api
 ```
 
-Origem e destino devem ser absolutos e distintos; a origem deve ser um banco de vendas
-íntegro com schema atual ou prefixo conhecido de migrations, a pasta do destino deve existir
-e o arquivo de destino ainda não pode existir. Encerre a API e os consumidores antes da
-operação. O comando adquire o lease cooperativo da origem, usa `BackupDatabase` para incluir
-dados confirmados em WAL, valida `integrity_check`, FKs, schema, revisão e igualdade dos
-objetos/linhas após reabertura, sem `Migrate`/`EnsureCreated`; publica o arquivo verificado
-por move sem sobrescrever. Saída padrão não imprime caminhos/dados; código 0 indica backup
-criado e verificado (2 inválido, 3 conflito/lease ocupado, 4 indisponível/falha).
+O host mantém um lease enquanto estiver ativo. Confirme que ele encerrou e liberou o banco;
+não tente executar backup, aplicação ou restauração com a API aberta. Remova as variáveis
+temporárias ao terminar a sessão (`$env:Backend__CaminhoBanco = $null`,
+`$env:Backend__SegredoLocal = $null` e `$env:Backend__Porta = $null`). Não passe um segredo
+real em argumentos, arquivos versionados ou logs. Para um arquivo vazio já preparado pela
+versão atual, não reinicie a API apenas para preparar de novo.
 
-Nenhum backup real foi criado nesta Change; portanto, a atualização operacional continua
-bloqueada até um backup real compatível ser criado e conferido com autorização própria.
-Cópia simples do arquivo principal com WAL ativo não é backup
-consistente. O downgrade EF é recusado para não substituir desconhecidos por sentinelas ou
-apagar proveniência/lotes; retorno exige restauração offline e explícita do backup verificado.
-O host mantém exclusão cooperativa em arquivo `.lease` lateral durante startup e uso, e a
-libera após o encerramento completo. Backup já adquire o mesmo lease antes de abrir a origem;
-carga/restauração CLI também deverão fazê-lo antes de abrir ou alterar o banco. Ele coordena apenas esta
-aplicação: ferramentas externas, aliases por link simbólico e alguns filesystems remotos
-podem ignorá-lo; encerre tais consumidores e respeite os locks SQLite/OS.
+### 2. Backup antes de startup que possa migrar
 
-O serviço backend `RestauradorBancoSqlite` exige confirmação explícita, backup íntegro
-compatível e destino existente com schema conhecido. Antes de publicar, verifica um
-candidato temporário no mesmo diretório e guarda o estado anterior em
-`<destino>.salvaguarda-restauracao-<id>.sqlite`; essa salvaguarda é mantida após sucesso e
-falhas. O destino precisa estar offline: a rotina tenta checkpoint e saída de WAL e recusa
-se houver lock/conexão ativa ou arquivos `-wal`, `-shm`/`-journal` ainda presentes, sem
-apagá-los. A publicação usa substituição atômica no mesmo volume. A CLI ainda não expõe
-`restaurar`; execução e confirmação por processo serão concluídas na tarefa 5.4. Nenhuma
-restauração operacional foi realizada.
+Para uma base existente que será aberta por uma versão com migrations pendentes, pare todos
+os consumidores e, **antes** do startup dessa versão, rode o comando abaixo com caminhos
+absolutos distintos e um destino ainda inexistente em pasta existente:
+
+```powershell
+$projetoImportador = 'backend/src/VendasEmAberto.Importador'
+$banco = 'C:\dados-locais\vendas.sqlite'
+$backupAntesDaMigration = 'C:\dados-locais\vendas-antes-da-migration.sqlite'
+dotnet run --project $projetoImportador -- backup $banco $backupAntesDaMigration
+```
+
+O backup lê a origem sem escrita, aceita schema atual ou prefixo conhecido de migrations, não
+executa `Migrate`/`EnsureCreated`, inclui transações confirmadas em WAL e valida integridade,
+FKs, schema, revisão e conteúdo após reabertura. Só publica o destino depois da verificação e
+nunca o sobrescreve. Código 0 significa criado e verificado; 2 caminho/schema inválido, 3
+colisão ou lease ocupado e 4 indisponibilidade/falha. A saída padrão não contém caminhos nem
+registros. Guarde o backup de recuperação fora do repositório e com acesso restrito.
+
+Esse backup pré-migration é salvaguarda para retorno, não é automaticamente o backup exigido
+por `aplicar`: depois da migration, qualquer mudança de estado torna-o diferente do destino.
+Em banco novo, não existe estado anterior a salvaguardar; prepare o arquivo novo na etapa 1.
+Em ambos os casos, o banco operacional só pode iniciar a nova versão após backup compatível
+verificado quando houver estado/migration a proteger e autorização de mudança própria.
+
+### 3. Preparar, validar e aplicar a primeira carga (sempre offline)
+
+Preserve o original privado e gere o modelo em um caminho novo. Preencha manualmente uma
+cópia, usando somente informações conferidas; o importador não abre a fonte heterogênea nem
+deduz pagamento por texto/cor. `validar` e `previa` não abrem nem criam SQLite:
+
+```powershell
+$projetoImportador = 'backend/src/VendasEmAberto.Importador'
+$modelo = 'C:\dados-locais\modelo-vazio.xlsx'
+$planilha = 'C:\dados-locais\lote-conferido.xlsx'
+dotnet run --project $projetoImportador -- modelo $modelo
+dotnet run --project $projetoImportador -- validar $planilha
+dotnet run --project $projetoImportador -- previa $planilha
+```
+
+Resolva todos os erros, confira os sete totais e a completude do mapa de origens contra o
+original por revisão humana. Copie `LoteId` e `Digest SHA-256` exibidos pela prévia; não os
+invente nem reutilize para conteúdo alterado. Com a API parada, crie um backup novo do banco
+vazio já preparado. É este snapshot exato que acompanha a aplicação; se o banco mudar depois
+do backup, gere outro. Para um arquivo recém-preparado e ainda vazio, a revisão esperada é
+`0`:
+
+```powershell
+$banco = 'C:\dados-locais\vendas.sqlite'
+$backupParaAplicar = 'C:\dados-locais\vendas-vazio-verificado.sqlite'
+$loteId = '<copie-o-LoteId-da-previa>'
+$digest = '<copie-os-64-hexadecimais-da-previa>'
+dotnet run --project $projetoImportador -- backup $banco $backupParaAplicar
+dotnet run --project $projetoImportador -- aplicar `
+  $planilha $banco $backupParaAplicar $loteId $digest 0
+```
+
+A carga não inicia a API, não faz retry e não mescla dados. Um lote e todo o snapshot financeiro
+são confirmados em uma transação SQLite única. Código 0 indica aplicado ou já aplicado; 2
+confirmação/dados inválidos; 3 conflito de estado/revisão/lease/backup; 4 indisponibilidade;
+5 resultado indeterminado. Em código 5, não repita a carga: mantenha a API parada e consulte
+o lote para decidir pelo registro durável. O comando também confere novamente digest, lote e
+revisão; se o arquivo mudou após a prévia, gere uma nova prévia e confira tudo outra vez.
+
+### 4. Consultar confirmação ou resposta perdida
+
+Use o mesmo banco local e o `LoteId` da prévia. A consulta é somente leitura e não imprime
+caminhos nem dados pessoais:
+
+```powershell
+dotnet run --project $projetoImportador -- consultar-lote $banco $loteId
+```
+
+Código 0 indica registro confirmado e apresenta digest, revisão e totais; 2 indica lote
+inexistente/argumentos inválidos; 3 banco ocupado; 4 falha ou indisponibilidade. Se a consulta
+ficar indisponível depois de uma aplicação indeterminada, não conclua sucesso nem faça retry
+cego: preserve os arquivos e resolva a disponibilidade antes de nova decisão. Após a
+confirmação, a API pode ser iniciada novamente com a configuração explícita do banco.
+
+### 5. Restaurar backup com salvaguarda
+
+Restauração substitui o arquivo de destino. Pare a API e todos os consumidores; confirme que
+backup e destino são arquivos SQLite locais, distintos, compatíveis e que a pasta do destino
+existe. A CLI exige repetir o caminho absoluto normalizado do destino em
+`--confirmar-destino`:
+
+```powershell
+$backupParaRestaurar = 'C:\dados-locais\vendas-vazio-verificado.sqlite'
+dotnet run --project $projetoImportador -- restaurar `
+  $backupParaRestaurar $banco --confirmar-destino $banco
+```
+
+A ferramenta verifica o backup e o candidato, preserva o estado anterior em uma salvaguarda
+`<destino>.salvaguarda-restauracao-<id>.sqlite` e só então publica a substituição. Mantenha
+backup e salvaguarda; a saída informa apenas o nome da salvaguarda, não o caminho. Divergência
+de confirmação retorna 2, conflito/lease/arquivos auxiliares ativos retorna 3, falha local 4
+e resposta indeterminada 5. Nunca apague arquivos `-wal`, `-shm` ou `-journal` manualmente
+para forçar a operação.
+
+### Limites e estado de autorização
+
+O lease `.lease` coordena cooperativamente host e CLI, mas não protege contra programas
+externos que o ignorem, aliases por links simbólicos ou algumas semânticas de filesystems
+remotos. Encerre consumidores externos e respeite locks SQLite/OS. O downgrade de schema não
+é automático; retorno de versão exige restauração offline explícita. Os comandos e o runbook
+foram exercitados apenas com planilhas e bancos sintéticos temporários; nenhum backup,
+restauração, migração ou carga em base operacional foi executado. A ferramenta estar pronta
+não significa conferência/aprovação da carteira nem autorização para dados reais.
+
+Para smoke de processo com fixtures sintéticas e as mesmas saídas/códigos, use:
+
+```powershell
+Push-Location backend
+try {
+  dotnet test tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj `
+    --configuration Release --no-restore --filter FullyQualifiedName~ExecutorImportadorProcessTests
+} finally {
+  Pop-Location
+}
+```
+
+Execute a partir da raiz do repositório. O `Push-Location` entra em `backend`, onde o
+`global.json` seleciona o runner Microsoft.Testing.Platform exigido pelo .NET 10/MSTest SDK.
+O teste cria e remove seus próprios XLSX/SQLite em diretório temporário; não fornece um
+procedimento para apontar a CLI à planilha original.
+
+## Inventário histórico de 25/11 — não usar como procedimento operacional
 
 ## Finalidade e proteção dos dados
 

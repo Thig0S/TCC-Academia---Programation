@@ -22,8 +22,9 @@ verificados; a perda de resposta foi simulada depois de um commit SQLite efetivo
 agora expõe `modelo`, `validar`, `previa`, `aplicar`, `consultar-lote`, `backup` e `restaurar`,
 com confirmações explícitas de lote/digest/revisão e do destino de restauração. Testes de
 processo usam somente XLSX/SQLite sintéticos, inclusive replay e confirmação indeterminada.
-Runbook operacional detalhado e integração visual continuam pendentes. Não houve backup,
-restauração ou carga operacional nem autorização para dados reais.
+Runbook local offline foi documentado e exercitado com temporários sintéticos; integração
+visual/browser→API continua pendente. Não houve backup, restauração ou carga operacional
+nem autorização para dados reais.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.
