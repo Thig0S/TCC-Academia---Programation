@@ -72,6 +72,24 @@ public sealed class RestauradorBancoSqliteTests
         Assert.AreEqual(1L, await ConsultarEscalarAsync(
             _caminhoDestino,
             "SELECT COUNT(*) FROM MapeamentosOrigem WHERE LoteId = 'lote-restore-sintetico' AND IdOrigem = 'id-origem-restore' AND IdInterno = 'id-interno-restore';"));
+        Assert.AreEqual(2L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM LotesImportacao WHERE LoteId IN ('lote-restore-sintetico', 'lote-v2-restore-sintetico');"));
+        Assert.AreEqual(2L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT VersaoFormato FROM LotesImportacao WHERE LoteId = 'lote-v2-restore-sintetico' AND Finalidade = 'Avaliacao' AND EscopoSelecao = 'Parcial' AND HashFonteSha256 = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' AND DigestManifestoSha256 = '9999999999999999999999999999999999999999999999999999999999999999';"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM OrigensFisicasImportacaoV2 WHERE LoteId = 'lote-v2-restore-sintetico' AND AbaOriginal = 'ControlePorFora' AND LinhaOriginal = 2 AND Decisao = 'Incluir';"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM VinculosOrigensImportacaoV2 WHERE LoteId = 'lote-v2-restore-sintetico';"));
+        Assert.AreEqual(7L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM TotaisLoteImportacaoV2 WHERE LoteId = 'lote-v2-restore-sintetico';"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM TotaisLoteImportacaoV2 WHERE LoteId = 'lote-v2-restore-sintetico' AND CodigoEscopo = 'PrejuizosParaLancamento2026' AND LinhasOriginaisConferidas = 0;"));
         Assert.AreEqual(90L, await ConsultarEscalarAsync(
             caminhoSalvaguarda,
             "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
@@ -296,6 +314,35 @@ public sealed class RestauradorBancoSqliteTests
                      'NaoFinanceira', NULL, NULL, NULL);
                 INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno)
                 VALUES ('lote-restore-sintetico', 'id-origem-restore', 0, 'id-interno-restore');
+                INSERT INTO LotesImportacao
+                    (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem,
+                     RevisaoConfirmada, Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256)
+                VALUES
+                    ('lote-v2-restore-sintetico', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                     2, '2027-04-30', 'pacote-sintetico-v2', 8, 'Avaliacao', 'Parcial',
+                     'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+                     '9999999999999999999999999999999999999999999999999999999999999999');
+                INSERT INTO OrigensFisicasImportacaoV2
+                    (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo)
+                VALUES ('lote-v2-restore-sintetico', 'ControlePorFora', 2, 'Incluir', NULL);
+                INSERT INTO VinculosOrigensImportacaoV2
+                    (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica)
+                VALUES
+                    ('lote-v2-restore-sintetico', 'ControlePorFora', 2, 'Venda', 'v-origem-v2-restore', 'Canonica', 'ControlePorFora', 2),
+                    ('lote-v2-restore-sintetico', 'ControlePorFora', 2, 'Parcela', 'p-origem-v2-restore', 'Canonica', 'ControlePorFora', 2),
+                    ('lote-v2-restore-sintetico', 'ControlePorFora', 2, 'Recebimento', 'r-origem-v2-restore', 'Canonica', 'ControlePorFora', 2);
+                INSERT INTO TotaisLoteImportacaoV2
+                    (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                     QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                     TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+                VALUES
+                    ('lote-v2-restore-sintetico', 'Global', 'GLOBAL', NULL, 1, 1, 1, 10000, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Aba', 'ControlePorFora', 1, 1, 1, 1, 10000, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Aba', 'PrejuizosParaLancamento2026', 0, 0, 0, 0, 0, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Aba', 'PrejuizosJaLancados', 0, 0, 0, 0, 0, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Aba', 'JaEncerrados', 0, 0, 0, 0, 0, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Status', 'Ativo', NULL, 1, 1, 1, 10000, 0, 0, 0),
+                    ('lote-v2-restore-sintetico', 'Status', 'Prejuizo', NULL, 0, 0, 0, 0, 0, 0, 0);
                 """;
         }
 
