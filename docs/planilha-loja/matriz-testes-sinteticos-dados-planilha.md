@@ -1,0 +1,24 @@
+# Matriz sintética de testes — `dados-planilha`
+
+Esta matriz descreve somente fixtures fabricadas pelos testes. Nenhum teste abre,
+referencia ou copia a planilha privada da loja. As identificações, datas, valores,
+IDs e textos são fictícios; não servem como massa de apresentação ou estimativa da
+carteira.
+
+| Caso | Fixture/oráculo | Resultado esperado |
+| --- | --- | --- |
+| Quatro abas originais | `FixturePlanilhaOriginalSintetica` cria as quatro abas com cabeçalho e linhas sintéticas | Nomes e coordenadas preservados; leitura futura independente de dados reais |
+| Várias entidades na linha | Linha 2 sintética tem venda/parcela/recebimento como entidades relacionadas | Uma origem física; três vínculos tipados; contagem física igual a 1 |
+| Homônimo e reinício de PC | Cliente Sintético Repetido aparece em dois blocos; PC volta a 1 | Candidatos distintos; nunca fundir por nome/data ou numerar a linha duplicada como pagamento |
+| Pagamento pendente | Situação colorida sintética sem montante comprovado | Não inferir valor recebido; contrato fica pendente ou excluído inteiro |
+| Oráculo de seleção | `cand-sintetico-01` inclui linhas 2–3; candidatos 02/03 são excluídos inteiros | 1 venda, 2 parcelas, 1 recebimento, base 20.000 centavos, recebido datado 10.000, sem data 0, acréscimo 0 |
+| Mesclagem/anotação | Fixture contém mesclagem vazia e conteúdo auxiliar sintético na coluna H | Inventariar estrutura/conteúdo sem propagar célula mesclada ou descartar auxiliar |
+| Aba sem selecionados | Oráculo de resumo v2 mantém linha `Aba` com contagens e totais zero | Sete resumos presentes; somente o escopo daquela aba é zero |
+| Nenhuma venda selecionada | Resumo global com quantidade de vendas zero | Não permitir abrir sessão de avaliação sem carteira |
+| Compatibilidade v1 | XLSX sintético canônico existente em `PreviaPlanilhaImportacaoV1Tests` | Digest literal fixado em `927d5235af831ae2755d1c33e72cc2a1f788de26dc348fd2c8b6e72bcfb2f17e`; reempacotar/reordenar não o altera |
+| Privacidade da fixture | Teste confere bytes/hash da fonte sintética e busca SQLite/DB no diretório temporário | Nenhum acesso à fonte real, escrita na fixture ou banco aberto/criado |
+
+Os testes futuros devem ampliar esta matriz sem usar dados reais. Resultados visuais,
+logs, snapshots e traces devem conter apenas os identificadores sintéticos. Um teste
+que só usa mocks pode injetar falhas, mas não prova persistência financeira; o E2E
+conclusivo usa API e SQLite reais de teste.

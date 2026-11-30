@@ -50,6 +50,7 @@ public sealed class PreviaPlanilhaImportacaoV1Tests
         Assert.IsTrue(previaOriginal.DigestSha256.All(caractere =>
             caractere is >= '0' and <= '9' or >= 'a' and <= 'f'));
         Assert.AreEqual("lote-sintetico-001", previaOriginal.LoteId);
+        Assert.AreEqual("927d5235af831ae2755d1c33e72cc2a1f788de26dc348fd2c8b6e72bcfb2f17e", previaOriginal.DigestSha256);
         Assert.AreEqual(new DateOnly(2026, 11, 29), previaOriginal.DataReferencia);
         Assert.AreEqual(1, previaOriginal.Totais.QuantidadeVendas);
         Assert.AreEqual(1, previaOriginal.Totais.QuantidadeParcelas);

@@ -16,7 +16,7 @@ escolha explícita de outra base permite recomeçar, sem reset automático da an
 ## 1. DAD-01 — Contratos de preparação e formato v2
 
 - [x] 1.1 Introduzir contratos tipados de trabalho/manifesto e v2 conforme Design, mantendo v1; documentar esquema exato e gramática em documentos novos de formato/conversão, com exemplos sintéticos. Verificar cabeçalhos, tipos, versões, unicidades, sete resumos e contagem por linha física, incluindo aba sem selecionados e zero entidades globais recusado como avaliação sem carteira (CA-090/091).
-- [ ] 1.2 Criar fixtures sintéticas independentes representando quatro abas, linha com várias entidades, homônimos/PC reiniciada, pendências e fonte com auxiliares/mesclagens; fixar oráculos literais de seleção/totais e digests v1. Verificar que nenhuma fixture abre fonte real e documentar a matriz de casos/privacidade (CA-088–093).
+- [x] 1.2 Criar fixtures sintéticas independentes representando quatro abas, linha com várias entidades, homônimos/PC reiniciada, pendências e fonte com auxiliares/mesclagens; fixar oráculos literais de seleção/totais e digests v1. Verificar que nenhuma fixture abre fonte real e documentar a matriz de casos/privacidade (CA-088–093).
 
 ## 2. DAD-02 — Fonte segura e candidatos revisáveis
 
