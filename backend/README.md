@@ -2324,7 +2324,10 @@ da parcela, e o acréscimo é recalculado como valor corrigido menos base. Suces
 retorna 200 com detalhe e revisão nova; ID, ordem, alocação, contrato-base e demais
 recebimentos são preservados. Não há `Location` porque não se cria novo recurso. Mesmo
 payload de correção é uma confirmação de escrita e avança a revisão uma vez, sem duplicar
-o recebimento.
+o recebimento. Recebimento de origem `HistoricoImportado` também é imutável pela API, mesmo
+em venda Ativa: a tentativa retorna 422 `recebimento-historico-nao-editavel`, sem save ou
+avanço da revisão. A API não possui rota HTTP de upload, validação ou aplicação de carga;
+preparação e importação continuam restritas à CLI offline.
 
 Exemplo sintético:
 
@@ -2444,6 +2447,22 @@ não mascarados na resposta contratada.
 | 500 genérico em ambos ambientes | `FalhasTecnicasTests` e `PrivacidadeHttpTests` conferem status/corpo; 500 indeterminado após commit real é coberto por `ConcorrenciaCommandsEndpointTests`. |
 | `no-store` em sucesso/falhas comerciais | Testes de endpoint conferem respostas de operações; os cenários transversais acima verificam explicitamente 401, 500 e 503. |
 | CORS, cookies, login, OpenAPI e rotas de teste | `RotasNaoImplementadasTests`/`HealthEndpointTests` confirmam health público textual, ausência de `Access-Control-Allow-Origin`, cookies/redirecionamento, `/swagger`, `/openapi/v1.json`, rotas antigas e `/__test/failure` no host normal. |
+| Correção de `HistoricoImportado` e ausência de upload/carga | `LeitorHistoricoImportadoVendasSqliteTests.ApiHttp_ExpoeProvenienciaNullsEHistoricoImportadoSemPerderTiposDoContrato` tenta corrigir um recebimento histórico via HTTP e confirma 422, conteúdo/revisão intactos; `RotasNaoImplementadasTests.RotasDeUploadEImportacaoHttp_NaoExistem` confirma 404 em GET/POST nas rotas candidatas de importação/upload/carga. |
+
+Adendo da tarefa 6.4, verificado em 30/11/2026 com SDK `10.0.404`:
+
+```powershell
+dotnet test tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj -c Release --no-restore --filter "FullyQualifiedName~CorrigirPagamentoEndpointTests|FullyQualifiedName~LeitorHistoricoImportadoVendasSqliteTests|FullyQualifiedName~RotasNaoImplementadasTests|FullyQualifiedName~AutenticacaoBearerLocalTests|FullyQualifiedName~PrivacidadeHttpTests|FullyQualifiedName~HealthEndpointTests|FullyQualifiedName~FalhasTecnicasTests"
+dotnet build VendasEmAberto.slnx -c Release --no-restore
+dotnet format VendasEmAberto.slnx --verify-no-changes --no-restore
+```
+
+Resultado: 40 testes de integração direcionados aprovados; build Release com 0 avisos/erros
+e verificação de formatação passaram. A tentativa HTTP de corrigir `HistoricoImportado`
+retornou 422 `recebimento-historico-nao-editavel` sem alterar recebimento/revisão; as rotas
+candidatas de importação/upload/carga retornaram 404 para GET e POST. Os controles de
+autenticação, cache, privacidade, health e erros foram reexecutados no mesmo recorte.
+Fixtures e SQLite são sintéticos/temporários; não houve carga nem acesso a base real.
 
 ### Captura de logs e limitação
 
