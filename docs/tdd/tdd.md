@@ -223,6 +223,16 @@ estar parada. API e CLI devem cooperar em lease exclusivo por caminho normalizad
 do banco, mantido pelo host enquanto usa a base; operações destrutivas da CLI recusam
 lease ocupado antes de I/O mutável. Não prometer proteção contra ferramentas externas
 que ignorem o lease: exigir encerramento de consumidores e recusar locks SQLite/OS.
+O lease implementado é um arquivo lateral estável ao lado do banco, derivado de
+`Path.GetFullPath` e aberto com exclusão compartilhada (`FileShare.None`); ele não contém
+estado ou dados e não é removido ao liberar, evitando corrida por exclusão/recriação do
+inode. O host adquire antes de criar/inspecionar/migrar o banco e mantém o stream até
+`ApplicationStopped`; falha de startup libera por escopo. A classe pública de Infraestrutura
+é compartilhada pelo projeto Importador, mas ainda não há comando destrutivo CLI para ligar
+ao lease; cada operação será obrigada a adquirir o mesmo lock antes de abrir a base, nas
+tarefas 4.2/4.3. Aliases por links simbólicos e filesystems de rede/remotos podem não
+compartilhar a mesma semântica de caminho/lock; são limites explícitos, não proteção contra
+ferramentas externas.
 Antes de mutação/migração da ferramenta, produzir backup consistente,
 verificar integridade/reabertura e adquirir transação SQLite imediata. Revalidar
 revisão/vazio/registro de lote dentro da mesma transação; gravar vendas, parcelas,

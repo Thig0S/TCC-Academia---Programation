@@ -52,6 +52,11 @@ verificado ainda não foi implementada; portanto, essa atualização operacional
 bloqueada nesta etapa. Cópia simples do arquivo principal com WAL ativo não é backup
 consistente. O downgrade EF é recusado para não substituir desconhecidos por sentinelas ou
 apagar proveniência/lotes; retorno exige restauração offline e explícita do backup verificado.
+O host mantém exclusão cooperativa em arquivo `.lease` lateral durante startup e uso, e a
+libera após o encerramento completo. Ao serem implementados, backup/restauração/carga CLI
+deverão adquirir o mesmo lease antes de abrir ou alterar o banco. Ele coordena apenas esta
+aplicação: ferramentas externas, aliases por link simbólico e alguns filesystems remotos
+podem ignorá-lo; encerre tais consumidores e respeite os locks SQLite/OS.
 
 ## Finalidade e proteção dos dados
 
