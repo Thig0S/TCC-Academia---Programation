@@ -6,6 +6,7 @@ const test = require('node:test');
 const {
   API_CONTEXT,
   DEFAULT_BACKEND_PORT,
+  DEFAULT_UI_PORT,
   HOST,
   ORIGIN,
   REJECTED_PATH,
@@ -88,6 +89,7 @@ test('configuration validates the secret and fixes the loopback target and defau
   const { options } = getProxyOptions();
 
   assert.equal(options.target, `http://127.0.0.1:${DEFAULT_BACKEND_PORT}`);
+  assert.equal(DEFAULT_UI_PORT, 4200);
   assert.equal(options.ws, true);
   assert.equal(new RegExp(API_CONTEXT).test('/api/v1'), true);
   assert.equal(new RegExp(API_CONTEXT).test('/api/v1?x=1'), true);
@@ -129,6 +131,30 @@ test('configuration accepts only canonical 32-byte Base64 and a valid backend po
     assert.throws(
       () => createLocalProxyConfiguration({ ...VALID_ENVIRONMENT, Backend__Porta: port }),
       /Backend__Porta/,
+    );
+  }
+
+  const alternatePortConfiguration = getProxyOptions({
+    ...VALID_ENVIRONMENT,
+    VendasLocal__PortaInterface: '4302',
+  });
+  const alternateHost = '127.0.0.1:4302';
+  const alternateOrigin = 'http://127.0.0.1:4302';
+  const admitted = makeRequest({ host: alternateHost, origin: alternateOrigin });
+  assert.equal(alternatePortConfiguration.options.bypass(admitted, makeResponse()), undefined);
+  const defaultOrigin = makeRequest();
+  const rejected = makeResponse();
+  assert.equal(alternatePortConfiguration.options.bypass(defaultOrigin, rejected), REJECTED_PATH);
+  assert.equal(rejected.statusCode, 403);
+
+  for (const port of ['', '80', '1023', '65536', '+4302', '4302x', ' 4302']) {
+    assert.throws(
+      () =>
+        createLocalProxyConfiguration({
+          ...VALID_ENVIRONMENT,
+          VendasLocal__PortaInterface: port,
+        }),
+      /VendasLocal__PortaInterface/,
     );
   }
 });

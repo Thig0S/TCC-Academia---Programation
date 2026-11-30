@@ -5499,9 +5499,45 @@ Verificações executadas:
   demo; referência e avisos locais verificados, sem cookies, local/session storage,
   IndexedDB, Cache Storage ou service workers.
 
-Na execução adicional de `e2e/persistencia-local.local.spec.ts` junto a `modo-local`, os
-dois casos de modo local passaram, mas os dois cenários de persistência falharam em ambos
-os viewports: o segundo cadastro ficou desabilitado e o teste de paginação não encontrou
-o status/faixa esperado. Esses cenários de escrita/reinício pertencem à verificação 7.6
-e seguem pendentes de investigação; não foram registrados como aprovados nem usados como
-evidência desta tarefa. Tudo executado usou somente um SQLite local temporário sintético.
+Na execução anterior à tarefa 7.6, `persistencia-local.local.spec.ts` junto a `modo-local`
+teve os dois casos de modo local aprovados, mas os dois cenários de persistência falharam
+em ambos os viewports. A investigação da 7.6 identificou a origem comum (gate ainda fixo
+em 4200 durante o teste na porta 4302), alinhou a configuração estrita de loopback e
+confirmou os cenários; veja a seção seguinte. Tudo usou SQLite local temporário sintético.
+
+## OpenSpec `importacao-planilha` — tarefa 7.6 — reconciliação sintética integrada (30/11/2026)
+
+O E2E `e2e/importacao-legada.local.spec.ts` valida browser→proxy→API→SQLite depois de
+aplicar um lote gerado por fixture .NET e CLI em temporários. A venda importada mantém
+CPF ausente e telefone conhecido; o browser edita somente os dados permitidos, baixa a
+primeira parcela pendente, simula resposta perdida depois de a API responder 200,
+consulta explicitamente a incerteza, confere um único recebimento, corrige somente o
+recebimento nativo e compara detalhe/revisão/valores antes e depois de reload e reinício
+da API. O banco SQLite temporário é removido e recriado vazio no `afterEach`, isolando os
+testes que compartilham servidor por worker.
+
+Verificações executadas:
+
+- `npm.cmd test -- --watch=false`: **570 testes em 44 arquivos** aprovados; `npm.cmd run
+build`: build padrão aprovado (**341,22 kB** iniciais); `npx.cmd ng build --configuration
+local`: build local aprovado. O caso confirmou foco após navegação para conteúdo que começa
+  em carregamento: o `<main>` permanece como âncora, e o foco vai ao título definitivo após
+  `aria-busy` terminar.
+- `$env:PLAYWRIGHT_LOCAL_UI_PORT='4302'; npm.cmd run test:e2e:local --
+e2e/importacao-legada.local.spec.ts`: **2/2**, Chromium 1366×768 e 390×844, com temas
+  escuro/claro, teclado, roles/labels/foco, contraste dos textos selecionados ≥4,5:1 e
+  ausência de overflow do documento em 683 px e 320 px. O reflow é equivalente/restritivo
+  para 200%/400%, não é zoom nativo.
+- `npm.cmd run test:e2e:local`: **30/30** nos dois viewports. `node --test
+proxy-local.test.cjs`: **7/7**; `$env:PLAYWRIGHT_LOCAL_UI_PORT='4302'; npm.cmd run
+test:proxy-local:cli`: **2/2**. O proxy conserva Host/Origin exatos de loopback; a porta
+  de interface configurável `VendasLocal__PortaInterface` mantém default 4200 e não muda
+  o destino/endereço da API. O teste CLI aceita a porta alternativa sem reutilizar o
+  servidor externo que já ocupava 4200.
+
+Capturas PNG sintéticas foram anexadas ao relatório Playwright em `frontend/test-results/local/`
+(ignorado pelo Git), incluindo detalhe, incerteza, correção e reflow. Não houve execução com
+leitor de tela/tecnologia assistiva real, zoom nativo do browser, Firefox/WebKit ou avaliação
+operacional. Locators de roles, nomes acessíveis, labels e foco são verificações automatizadas
+de semântica e teclado, não homologação integral WCAG. Todos os dados/arquivos/bancos usados
+foram sintéticos e temporários; nenhuma carga real foi executada.

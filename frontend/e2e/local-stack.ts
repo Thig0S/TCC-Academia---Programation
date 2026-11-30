@@ -17,6 +17,18 @@ const frontendRoot = path.resolve(process.cwd());
 const repositoryRoot = path.resolve(frontendRoot, '..');
 const backendRoot = path.join(repositoryRoot, 'backend');
 const apiProject = path.join(backendRoot, 'src', 'VendasEmAberto.Api', 'VendasEmAberto.Api.csproj');
+const importerProject = path.join(
+  backendRoot,
+  'src',
+  'VendasEmAberto.Importador',
+  'VendasEmAberto.Importador.csproj',
+);
+const integrationTestsProject = path.join(
+  backendRoot,
+  'tests',
+  'VendasEmAberto.IntegrationTests',
+  'VendasEmAberto.IntegrationTests.csproj',
+);
 const uiHost = '127.0.0.1';
 const uiPort = Number(process.env['PLAYWRIGHT_LOCAL_UI_PORT'] ?? 4200);
 const startupTimeoutMs = 120_000;
@@ -33,11 +45,19 @@ export interface LocalStack {
   readonly reference: string;
   readonly runId: string;
   readonly logFiles: readonly string[];
+  importarLoteSintetico(): Promise<ImportacaoSinteticaE2E>;
   apiRequest(path: string, init?: RequestInit): Promise<Response>;
+  resetDatabase(): Promise<void>;
   restartApi(): Promise<void>;
   logsSemSegredo(): boolean;
   dadosSemSegredo(valor: string): boolean;
   lerLogs(): string;
+}
+
+export interface ImportacaoSinteticaE2E {
+  readonly loteId: string;
+  readonly digest: string;
+  readonly referencia: string;
 }
 
 export { expect };
@@ -134,6 +154,7 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           Backend__SegredoLocal: secret,
           Backend__CaminhoBanco: databasePath,
           Backend__Porta: String(apiPort),
+          VendasLocal__PortaInterface: String(uiPort),
         };
         delete ambienteServidor.ASPNETCORE_URLS;
         delete ambienteServidor.DOTNET_URLS;
@@ -153,6 +174,126 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           ]);
           apiIniciada = true;
           await aguardarHttp(`http://${uiHost}:${apiPort}/health`, apiProcesso, 'API .NET');
+        }
+
+        function executarComandoSintetico(
+          argumentos: readonly string[],
+          ambiente: NodeJS.ProcessEnv,
+          etapa: string,
+        ): string {
+          const resultado = spawnSync('dotnet', [...argumentos], {
+            cwd: backendRoot,
+            env: ambiente,
+            encoding: 'utf8',
+            windowsHide: true,
+            timeout: 180_000,
+            maxBuffer: 4 * 1024 * 1024,
+          });
+          if (resultado.error || resultado.status !== 0) {
+            const saida = `${resultado.stdout ?? ''}${resultado.stderr ?? ''}`;
+            if (saida.includes(secret)) {
+              encontrouSegredoNosLogs = true;
+              writeFileSync(leakMarkerPath, 'credential-detected');
+            }
+            throw new Error(`Falha na etapa sintética local: ${etapa}.`);
+          }
+          const saida = `${resultado.stdout ?? ''}${resultado.stderr ?? ''}`;
+          if (saida.includes(secret)) {
+            encontrouSegredoNosLogs = true;
+            writeFileSync(leakMarkerPath, 'credential-detected');
+            throw new Error('A saída de processo local continha o marcador de credencial.');
+          }
+          return resultado.stdout ?? '';
+        }
+
+        async function importarLoteSintetico(): Promise<ImportacaoSinteticaE2E> {
+          if (apiPort === null || apiProcesso === null) {
+            throw new Error('A API local ainda não foi iniciada.');
+          }
+          const apiParaCarga = apiProcesso;
+          await encerrarProcesso(apiParaCarga);
+          await aguardarPortaLivre(uiHost, apiPort, 'API .NET para carga sintética');
+
+          const planilha = path.join(runDirectory, 'lote-importado-sintetico.xlsx');
+          const backup = path.join(runDirectory, 'sqlite-vazio-sintetico.sqlite');
+          const ambienteFixture: NodeJS.ProcessEnv = {
+            ...ambienteServidor,
+            VENDAS_E2E_FIXTURE_PATH: planilha,
+          };
+          executarComandoSintetico(
+            [
+              'test',
+              integrationTestsProject,
+              '--configuration',
+              'Release',
+              '--no-restore',
+              '--filter',
+              'FullyQualifiedName~CriarPlanilhaSinteticaParaE2eLocal',
+            ],
+            ambienteFixture,
+            'geração de planilha de teste',
+          );
+          if (!existsSync(planilha)) {
+            throw new Error('A fixture local não gerou a planilha sintética esperada.');
+          }
+
+          const argumentosImportador = [
+            'run',
+            '--project',
+            importerProject,
+            '--configuration',
+            'Release',
+            '--no-restore',
+            '--',
+          ];
+          const previa = executarComandoSintetico(
+            [...argumentosImportador, 'previa', planilha],
+            ambienteServidor,
+            'prévia de planilha sintética',
+          );
+          const loteId = previa.match(/^LoteId: ([^\r\n]+)$/m)?.[1];
+          const digest = previa.match(/^Digest SHA-256: ([A-Fa-f0-9]{64})$/m)?.[1];
+          const referenciaImportada = previa.match(/^Referência: (\d{4}-\d{2}-\d{2})$/m)?.[1];
+          if (!loteId || !digest || !referenciaImportada) {
+            throw new Error('A prévia não retornou a identidade sintética esperada.');
+          }
+
+          executarComandoSintetico(
+            [...argumentosImportador, 'backup', databasePath, backup],
+            ambienteServidor,
+            'backup SQLite temporário',
+          );
+          const aplicacao = executarComandoSintetico(
+            [
+              ...argumentosImportador,
+              'aplicar',
+              planilha,
+              databasePath,
+              backup,
+              loteId,
+              digest,
+              '0',
+            ],
+            ambienteServidor,
+            'aplicação SQLite sintética',
+          );
+          if (!aplicacao.includes('Lote aplicado')) {
+            throw new Error('A carga sintética não confirmou aplicação integral.');
+          }
+          const consulta = executarComandoSintetico(
+            [...argumentosImportador, 'consultar-lote', databasePath, loteId],
+            ambienteServidor,
+            'consulta de lote sintético',
+          );
+          if (
+            !consulta.includes(`Digest SHA-256: ${digest}`) ||
+            !consulta.includes('Revisão confirmada: 1')
+          ) {
+            throw new Error('A consulta do lote não confirmou o estado SQLite esperado.');
+          }
+
+          await iniciarApi(true);
+          return { loteId, digest, referencia: referenciaImportada };
         }
 
         await iniciarApi(false);
@@ -185,6 +326,19 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           reference: referencia,
           runId,
           logFiles,
+          importarLoteSintetico,
+          resetDatabase: async () => {
+            if (apiPort === null || apiProcesso === null) {
+              throw new Error('A API local ainda não foi iniciada.');
+            }
+            await encerrarProcesso(apiProcesso);
+            await aguardarPortaLivre(uiHost, apiPort, 'API .NET para reinicialização do SQLite');
+            for (const sufixo of ['', '-wal', '-shm']) {
+              const caminho = `${databasePath}${sufixo}`;
+              if (existsSync(caminho)) rmSync(caminho, { force: true });
+            }
+            await iniciarApi(true);
+          },
           restartApi: async () => {
             if (apiPort === null || apiProcesso === null) {
               throw new Error('A API local ainda não foi iniciada.');

@@ -751,10 +751,15 @@ com seu caminho absoluto sintético e a mesma credencial. Nunca aceitar URL upst
 browser. Match ancorado somente `/api/v1` e descendentes, sem reescrever query/IDs.
 
 Gate obrigatório antes de encaminhar/injetar Bearer: Host único exatamente
-`127.0.0.1:4200`; `Sec-Fetch-Site: same-origin` obrigatório; Origin, se presente,
-exatamente `http://127.0.0.1:4200`, obrigatório para POST/PUT; rejeitar null, duplicatas,
-cross-site/same-site/none e metadados ausentes; GET/POST/PUT comerciais apenas, sem
-Upgrade, `Expect` ou OPTIONS proxied. Rejeitar `Expect` porque o Vite 8.3.5 omite seu
+`127.0.0.1:<VendasLocal__PortaInterface>`; a porta é inteira de 1024 a 65535, com
+default 4200. `Sec-Fetch-Site: same-origin` é obrigatório; Origin, se presente, deve ser
+exatamente `http://127.0.0.1:<VendasLocal__PortaInterface>` e é obrigatório para POST/PUT.
+Não aceitar curingas nem hosts externos; rejeitar null, duplicatas, cross-site/same-site/none
+e metadados ausentes; GET/POST/PUT comerciais apenas, sem Upgrade, `Expect` ou OPTIONS
+proxied. O parâmetro só permite selecionar a porta do listener de interface em loopback;
+não altera a porta/endereço da API nem a origem padrão de 4200. E2E em porta alternativa
+deve configurar a mesma porta no gate e no listener, sem reutilizar servidor alheio. Rejeitar
+`Expect` porque o Vite 8.3.5 omite seu
 evento `proxyReq` nesse caso. Manter `ws: true` somente para que o listener de upgrade
 do Vite invoque o gate; com `res` ausente, a recusa retorna `false` e fecha o handshake
 como 404 antes de qualquer `proxy.ws`. Inspecionar rawHeaders para duplicatas. Não usar Referer

@@ -9,7 +9,8 @@ gravação comercial, lease do host, backup verificável, restauração offline 
 backend de carga atômica, consulta durável, reconhecimento/replay e cenários transacionais de
 conflito/falha/cancelamento/confirmação incerta já têm implementação e verificação sintética.
 CLI dos sete comandos, runbook local offline e testes de processo sintéticos estão implementados.
-Integração ponta a ponta do produto e UI seguem pendentes.
+O E2E integrado browser→API→SQLite de carga sintética, consulta, edição legada, baixa,
+correção, resposta perdida e reinício também foi executado nos dois viewports previstos.
 O original foi apenas inspecionado localmente, sem expor dados.
 
 Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
@@ -238,6 +239,29 @@ pendente, histórico imutável, formulários cadastrais com manutenção/complem
 ausências. Configurações distingue base local e demo sem afirmar aprovação operacional.
 Adaptador demonstrativo fornece proveniência nativa e seção sem data vazia; seed e
 estado efêmero mantidos, sem dados reais no browser storage ou evidências de teste.
+
+### 7. Verificação integrada no browser
+
+O fixture E2E gera uma planilha XLSX determinística somente em diretório temporário usando
+o gerador de teste .NET; a CLI calcula prévia, cria backup do SQLite temporário vazio,
+aplica e consulta o lote antes de reiniciar a API no mesmo banco. O browser consulta a venda
+importada, edita somente o cliente sem preencher CPF ausente, paga a primeira parcela
+pendente, intercepta e descarta a resposta HTTP após confirmar que a API respondeu 200,
+consulta o detalhe pelo fluxo explícito de incerteza e reconhece a conferência sem duplicar
+recebimentos. Em seguida corrige apenas o recebimento individual nativo, recarrega e reinicia
+a API, comparando IDs, revisão, proveniência e valores antes/depois. Um afterEach remove os
+arquivos SQLite temporários e reabre um banco vazio para impedir contaminação entre testes.
+
+O gate do proxy conserva origem loopback estrita e default 4200; `VendasLocal__PortaInterface`
+permite configurar outro número de porta somente para alinhar o listener local e E2E, sem
+wildcard ou mudança do alvo/endereço da API (decisão registrada no TDD, seção 9).
+Chromium executa em 1366×768 e 390×844, nos dois temas, com ações por teclado e verificações
+de roles/labels/foco. As verificações de contraste de texto selecionado exigem pelo menos
+4,5:1. Reflow sem overflow de documento é conferido também a 683 px e 320 px, larguras
+equivalentes/restritivas para zoom de 200%/400% sobre viewport desktop; isso não substitui
+zoom nativo do navegador. Capturas sintéticas são anexadas ao relatório Playwright local e
+ficam sob `frontend/test-results/local/`, ignorado pelo Git. A automação não executa leitor
+de tela/tecnologia assistiva real e não certifica acessibilidade integral.
 
 ## Risks / Trade-offs
 
