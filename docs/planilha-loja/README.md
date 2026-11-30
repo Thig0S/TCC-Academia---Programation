@@ -16,8 +16,9 @@ Na Change `dados-planilha`, leitor estrutural, interpretadores tipados e comando
 `preparar-original` foram exercitados somente com XLSX/valores sintéticos: inventário,
 cópia/hash, pacote privado revisável, datas, valores e sugestões para revisão. Não
 alteram a fonte nem confirmam finanças; pacote inicial não abre SQLite nem aprova
-seleção. Não houve leitura nem preparação do arquivo real. Regras de segurança,
-interpretação e formatos recusados estão em
+seleção. A validação estrutural do trabalho confere cobertura da cópia, decisões dos
+candidatos e vínculos, sem representar aprovação da equipe. Não houve leitura nem
+preparação do arquivo real. Regras de segurança, interpretação e formatos recusados estão em
 [formato-importacao-v2-conversao.md](formato-importacao-v2-conversao.md#leitura-estrutural-do-original).
 
 - O original foi disponibilizado novamente e inspecionado em modo somente leitura.

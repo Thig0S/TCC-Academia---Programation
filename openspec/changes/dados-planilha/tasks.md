@@ -26,7 +26,7 @@ escolha explícita de outra base permite recomeçar, sem reset automático da an
 
 ## 3. DAD-03 — Revisão, seleção e exportação
 
-- [ ] 3.1 Implementar leitura/validação das decisões de trabalho, exclusão por contrato inteiro e cobertura integral das quatro abas. Testar fronteira ambígua, exclusão de grupo, referência cruzada, pendência em incluído, linha omitida, falsa classificação não financeira e duplicata; impedir exportação inconsistente. Documentar responsabilidade do solicitante e aprovação da equipe separada (CA-089/090).
+- [x] 3.1 Implementar leitura/validação das decisões de trabalho, exclusão por contrato inteiro e cobertura integral das quatro abas. Testar fronteira ambígua, exclusão de grupo, referência cruzada, pendência em incluído, linha omitida, falsa classificação não financeira e duplicata; impedir exportação inconsistente. Documentar responsabilidade do solicitante e aprovação da equipe separada (CA-089/090).
 - [ ] 3.2 Implementar manifesto fechado canônico e exportação `exportar-selecao` para v2 sem acesso a banco. Testar contagens por coordenada, seleção parcial, sete totais/saldo conforme domínio, valores desconhecidos excluídos sem zero presumido, fonte alterada, hash/digest alterado por edição e estabilidade por reempacotamento; documentar identidade vinculada e nenhum aceite automático (CA-090/091/094).
 
 ## 4. DAD-04 — Importação v2 e persistência
