@@ -185,10 +185,12 @@ public static class PreparadorOriginalPlanilha
             {
                 candidato.CandidatoId, candidato.Decisao, candidato.MotivoCodigo, candidato.VendaOrigemId
             }).ToArray());
-        AdicionarAba(workbookPart, sheets, 3, "Vendas", ["vendaOrigemId", "cliente", "dataVenda", "statusRevisao"], []);
-        AdicionarAba(workbookPart, sheets, 4, "Parcelas", ["parcelaOrigemId", "vendaOrigemId", "numero", "valorCentavos", "vencimento", "statusRevisao"], []);
-        AdicionarAba(workbookPart, sheets, 5, "Recebimentos", ["recebimentoOrigemId", "vendaOrigemId", "valorCentavos", "dataRecebimento", "statusRevisao"], []);
-        AdicionarAba(workbookPart, sheets, 6, "Alocacoes", ["recebimentoOrigemId", "parcelaOrigemId", "valorCentavos"], []);
+        for (var indice = 1; indice <= 4; indice++)
+        {
+            var definicao = ContratoPlanilhaImportacaoV1.Abas[indice];
+            AdicionarAba(workbookPart, sheets, (uint)indice + 2, definicao.Nome,
+                definicao.Colunas.Select(coluna => coluna.Nome).ToArray(), []);
+        }
         AdicionarAba(workbookPart, sheets, 7, "Linhas",
             ["abaOriginal", "linhaOriginal", "classificacao", "candidatoId", "motivoCodigo", "conteudoOriginalJson"],
             linhas.Select(linha => new string?[]

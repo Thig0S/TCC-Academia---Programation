@@ -101,13 +101,20 @@ valida um manifesto fechado; não confia em JSON editável em paralelo.
 | `Linhas` | `abaOriginal`, `linhaOriginal`, `classificacao`, `candidatoId`, `motivoCodigo`, `conteudoOriginalJson` |
 | `Vinculos` | `abaOriginal`, `linhaOriginal`, `tipoRegistro`, `entidadeOrigemId`, `papel`, `abaCanonica`, `linhaCanonica` |
 
+As abas financeiras `Vendas`, `Parcelas`, `Recebimentos` e `Alocacoes` usam exatamente
+os cabeçalhos do contrato v1, para preservar tipos e passar as mesmas regras do domínio.
+Ao exportar, só são convertidas linhas associadas a candidatos incluídos; valores
+incompletos de contratos excluídos não são transformados em zeros nem bloqueiam a
+seleção parcial.
+
 IDs são opacos e não derivados de nome/CPF/telefone. A revisão pode conter dados
 pessoais e deve permanecer fora do Git, do bundle frontend, de logs e de evidências
 públicas. Células textuais são serializadas como texto, nunca fórmulas.
 
-O manifesto fechado `ManifestoSelecaoPlanilhaV1` registra hash da fonte, data civil
-de referência, mapa de todas as linhas não vazias das quatro abas, decisão/motivo,
-candidatos e vínculos, sete resumos e digest canônico. `Classificacao` distingue
+O manifesto fechado `ManifestoSelecaoPlanilhaV1` registra versão, pacote, escopo da
+seleção, hash da fonte, data civil de referência, digest dos dados financeiros
+tipados, decisão/motivo de candidatos, mapa completo de coordenadas, vínculos,
+sete resumos e digest canônico. `Classificacao` distingue
 `Incluir`, `DuplicataConferida`, `NaoFinanceira` e `ExcluirPendente`; as últimas
 mantêm motivo e não viram linhas financeiras. Campos públicos tipados correspondem a
 `LinhaManifestoSelecaoPlanilhaV1` e `ResumoManifestoSelecaoPlanilhaV1` no backend.
@@ -149,6 +156,12 @@ posterior separada. `preparar-original` está ligado à CLI. Seu código zero si
 apenas que o pacote privado foi criado; decisões continuam `Revisar`, sem aprovação
 de equipe, criação de lote, aplicação ou acesso ao SQLite. Não executar contra a fonte
 real sem autorização específica para essa etapa.
+
+`exportar-selecao <diretorio-trabalho> <diretorio-novo>` valida as decisões e regras
+financeiras selecionadas, grava `lote-v2.xlsx` e o manifesto fechado em destino novo,
+sem abrir SQLite. Código zero confirma apenas a geração dos arquivos. A equipe ainda
+precisa aprovar separadamente hashes/digests e sete totais; não há assinatura, gate de
+aprovação ou aplicação automática.
 
 O validador estrutural de revisão confere a identidade SHA-256 da cópia, o esquema
 exato das abas de trabalho, decisão de cada candidato, classificação de cada linha,
