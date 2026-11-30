@@ -14,6 +14,9 @@ import {
   RecebimentoLeitura,
   RecebimentoMensalLeitura,
   RelatorioMensalLeitura,
+  RecebimentoSemDataLeitura,
+  ProvenienciaRecebimentoLeitura,
+  ProvenienciaVendaLeitura,
   SaldoMensalLeitura,
   SituacaoParcelaLeitura,
   SituacaoVendaLeitura,
@@ -64,6 +67,10 @@ function lista(valor: unknown, caminho: string): readonly unknown[] {
 function texto(valor: unknown, caminho: string): string {
   if (typeof valor !== 'string') return erro(caminho, 'texto');
   return valor;
+}
+
+function textoOpcional(valor: unknown, caminho: string): string | null {
+  return valor === null ? null : texto(valor, caminho);
 }
 
 function id(valor: unknown, caminho: string): string {
@@ -169,7 +176,29 @@ function origemRecebimento(valor: unknown, caminho: string): OrigemRecebimentoLe
     Entrada: 'Entrada',
     Individual: 'Individual',
     HistoricoLote: 'Lote',
+    HistoricoImportado: 'Histórico importado',
   });
+}
+
+function provenienciaVenda(valor: unknown, caminho: string): ProvenienciaVendaLeitura {
+  return enumWire(valor, caminho, {
+    Nativa: 'Nativa',
+    Importada: 'Importada',
+  });
+}
+
+function provenienciaRecebimento(valor: unknown, caminho: string): ProvenienciaRecebimentoLeitura {
+  return enumWire(valor, caminho, {
+    Nativo: 'Nativo',
+    Importado: 'Importado',
+  });
+}
+
+function nulosLegadosPermitidos(
+  proveniencia: ProvenienciaRecebimentoLeitura,
+  origem: OrigemRecebimentoLeitura,
+): boolean {
+  return proveniencia === 'Importado' && (origem === 'Entrada' || origem === 'Histórico importado');
 }
 
 function colecaoWire(valor: unknown, caminho: string): ColecaoVendas {
@@ -198,10 +227,28 @@ export function mapearResumoApi(
   revisaoEsperada?: string,
 ): VendaResumoLeitura {
   const obj = objeto(valor, caminho);
+  const proveniencia = provenienciaVenda(
+    propriedade(obj, 'proveniencia', caminho),
+    `${caminho}.proveniencia`,
+  );
   const clienteObj = objeto(propriedade(obj, 'cliente', caminho), `${caminho}.cliente`);
   const descricao = propriedade(clienteObj, 'descricao', `${caminho}.cliente`);
   if (descricao !== null && typeof descricao !== 'string') {
     return erro(`${caminho}.cliente.descricao`, 'texto ou null');
+  }
+  const cpf = textoOpcional(
+    propriedade(clienteObj, 'cpf', `${caminho}.cliente`),
+    `${caminho}.cliente.cpf`,
+  );
+  const telefone = textoOpcional(
+    propriedade(clienteObj, 'telefone', `${caminho}.cliente`),
+    `${caminho}.cliente.telefone`,
+  );
+  if (proveniencia === 'Nativa' && cpf === null) {
+    return erro(`${caminho}.cliente.cpf`, 'texto em venda nativa');
+  }
+  if (proveniencia === 'Nativa' && telefone === null) {
+    return erro(`${caminho}.cliente.telefone`, 'texto em venda nativa');
   }
   const referencia = dataCivil(propriedade(obj, 'referencia', caminho), `${caminho}.referencia`);
   const revisao = revisaoCanonica(propriedade(obj, 'revisao', caminho), `${caminho}.revisao`);
@@ -212,13 +259,11 @@ export function mapearResumoApi(
 
   return {
     id: id(propriedade(obj, 'id', caminho), `${caminho}.id`),
+    proveniencia,
     cliente: {
       nome: texto(propriedade(clienteObj, 'nome', `${caminho}.cliente`), `${caminho}.cliente.nome`),
-      cpf: texto(propriedade(clienteObj, 'cpf', `${caminho}.cliente`), `${caminho}.cliente.cpf`),
-      telefone: texto(
-        propriedade(clienteObj, 'telefone', `${caminho}.cliente`),
-        `${caminho}.cliente.telefone`,
-      ),
+      cpf,
+      telefone,
       descricao,
     } satisfies ClienteLeitura,
     dataVenda: dataCivil(propriedade(obj, 'dataVenda', caminho), `${caminho}.dataVenda`),
@@ -311,11 +356,25 @@ function mapearAlocacaoApi(valor: unknown, caminho: string): AlocacaoLeitura {
 
 function mapearRecebimentoApi(valor: unknown, caminho: string): RecebimentoLeitura {
   const obj = objeto(valor, caminho);
+  const proveniencia = provenienciaRecebimento(
+    propriedade(obj, 'proveniencia', caminho),
+    `${caminho}.proveniencia`,
+  );
+  const origem = origemRecebimento(propriedade(obj, 'origem', caminho), `${caminho}.origem`);
+  const data = dataCivilOpcional(propriedade(obj, 'data', caminho), `${caminho}.data`);
+  const forma = formaPagamentoOpcional(propriedade(obj, 'forma', caminho), `${caminho}.forma`);
+  if (!nulosLegadosPermitidos(proveniencia, origem)) {
+    if (data === null)
+      return erro(`${caminho}.data`, 'data para recebimento nativo ou legado datado');
+    if (forma === null)
+      return erro(`${caminho}.forma`, 'forma para recebimento nativo ou legado datado');
+  }
   return {
     id: id(propriedade(obj, 'id', caminho), `${caminho}.id`),
-    data: dataCivil(propriedade(obj, 'data', caminho), `${caminho}.data`),
-    forma: formaPagamento(propriedade(obj, 'forma', caminho), `${caminho}.forma`),
-    origem: origemRecebimento(propriedade(obj, 'origem', caminho), `${caminho}.origem`),
+    data,
+    forma,
+    origem,
+    proveniencia,
     valorCentavos: inteiroSeguro(
       propriedade(obj, 'valorCentavos', caminho),
       `${caminho}.valorCentavos`,
@@ -456,6 +515,15 @@ function mapearRecebimentoMensalApi(
   revisao: string,
 ): RecebimentoMensalLeitura {
   const obj = objeto(valor, caminho);
+  const proveniencia = provenienciaRecebimento(
+    propriedade(obj, 'proveniencia', caminho),
+    `${caminho}.proveniencia`,
+  );
+  const origem = origemRecebimento(propriedade(obj, 'origem', caminho), `${caminho}.origem`);
+  const forma = formaPagamentoOpcional(propriedade(obj, 'forma', caminho), `${caminho}.forma`);
+  if (forma === null && !nulosLegadosPermitidos(proveniencia, origem)) {
+    return erro(`${caminho}.forma`, 'forma para recebimento nativo ou legado datado');
+  }
   return {
     id: id(propriedade(obj, 'id', caminho), `${caminho}.id`),
     venda: mapearResumoApi(
@@ -464,9 +532,46 @@ function mapearRecebimentoMensalApi(
       referencia,
       revisao,
     ),
-    origem: origemRecebimento(propriedade(obj, 'origem', caminho), `${caminho}.origem`),
+    origem,
+    proveniencia,
     data: dataCivil(propriedade(obj, 'data', caminho), `${caminho}.data`),
-    forma: formaPagamento(propriedade(obj, 'forma', caminho), `${caminho}.forma`),
+    forma,
+    valorCentavos: inteiroSeguro(
+      propriedade(obj, 'valorCentavos', caminho),
+      `${caminho}.valorCentavos`,
+    ),
+  };
+}
+
+function mapearRecebimentoSemDataApi(
+  valor: unknown,
+  caminho: string,
+  referencia: string,
+  revisao: string,
+): RecebimentoSemDataLeitura {
+  const obj = objeto(valor, caminho);
+  if (Object.hasOwn(obj, 'data'))
+    return erro(`${caminho}.data`, 'campo ausente em recebimento sem data');
+  const proveniencia = provenienciaRecebimento(
+    propriedade(obj, 'proveniencia', caminho),
+    `${caminho}.proveniencia`,
+  );
+  const origem = origemRecebimento(propriedade(obj, 'origem', caminho), `${caminho}.origem`);
+  const forma = formaPagamentoOpcional(propriedade(obj, 'forma', caminho), `${caminho}.forma`);
+  if (!nulosLegadosPermitidos(proveniencia, origem)) {
+    return erro(`${caminho}.proveniencia/origem`, 'recebimento legado importado sem data');
+  }
+  return {
+    id: id(propriedade(obj, 'id', caminho), `${caminho}.id`),
+    venda: mapearResumoApi(
+      propriedade(obj, 'venda', caminho),
+      `${caminho}.venda`,
+      referencia,
+      revisao,
+    ),
+    origem,
+    proveniencia,
+    forma,
     valorCentavos: inteiroSeguro(
       propriedade(obj, 'valorCentavos', caminho),
       `${caminho}.valorCentavos`,
@@ -544,6 +649,34 @@ export function mapearRelatorioMensalApi(
     propriedade(obj, 'revisao', 'relatorioMensal'),
     'relatorioMensal.revisao',
   );
+  const recebimentosSemData = lista(
+    propriedade(obj, 'recebimentosSemData', 'relatorioMensal'),
+    'relatorioMensal.recebimentosSemData',
+  ).map((item, indice) =>
+    mapearRecebimentoSemDataApi(
+      item,
+      `relatorioMensal.recebimentosSemData[${indice}]`,
+      referencia,
+      revisao,
+    ),
+  );
+  const totalRecebidoSemDataCentavos = inteiroSeguro(
+    propriedade(obj, 'totalRecebidoSemDataCentavos', 'relatorioMensal'),
+    'relatorioMensal.totalRecebidoSemDataCentavos',
+  );
+  const somaSemDataCentavos = recebimentosSemData.reduce(
+    (total, item) => total + item.valorCentavos,
+    0,
+  );
+  if (
+    !Number.isSafeInteger(somaSemDataCentavos) ||
+    somaSemDataCentavos !== totalRecebidoSemDataCentavos
+  ) {
+    return erro(
+      'relatorioMensal.totalRecebidoSemDataCentavos',
+      'soma exata dos recebimentos sem data',
+    );
+  }
   const inicioMes = dataCivil(
     propriedade(obj, 'inicioMes', 'relatorioMensal'),
     'relatorioMensal.inicioMes',
@@ -570,6 +703,7 @@ export function mapearRelatorioMensalApi(
         revisao,
       ),
     ),
+    recebimentosSemData,
     recebimentosDiarios: lista(
       propriedade(obj, 'recebimentosDiarios', 'relatorioMensal'),
       'relatorioMensal.recebimentosDiarios',
@@ -611,6 +745,7 @@ export function mapearRelatorioMensalApi(
       propriedade(obj, 'totalRecebidoCentavos', 'relatorioMensal'),
       'relatorioMensal.totalRecebidoCentavos',
     ),
+    totalRecebidoSemDataCentavos,
     quantidadeVendasMes: inteiroSeguro(
       propriedade(obj, 'quantidadeVendasMes', 'relatorioMensal'),
       'relatorioMensal.quantidadeVendasMes',

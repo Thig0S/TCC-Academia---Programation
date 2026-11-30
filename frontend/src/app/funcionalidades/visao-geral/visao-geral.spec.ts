@@ -17,6 +17,7 @@ const referencia = '2027-03-31';
 function resumo(id: string, nome: string, indice = 0): VendaResumoLeitura {
   return {
     id,
+    proveniencia: 'Nativa',
     cliente: {
       nome,
       cpf: '90000000175',

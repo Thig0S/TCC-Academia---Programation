@@ -33,6 +33,7 @@ function detalhe(
   return {
     resumo: {
       id,
+      proveniencia: 'Nativa',
       cliente,
       dataVenda: '2027-01-01',
       statusAdministrativo: 'Ativo',

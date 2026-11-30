@@ -20,6 +20,7 @@ const referenciaTeste = '2026-01-31';
 function detalheTeste(id = 'venda/teste', nome = 'Cliente HTTP sintético'): VendaDetalheLeitura {
   const resumo: VendaResumoLeitura = {
     id,
+    proveniencia: 'Nativa',
     cliente: {
       nome,
       cpf: '90000000175',
@@ -76,6 +77,7 @@ function detalheTeste(id = 'venda/teste', nome = 'Cliente HTTP sintético'): Ven
         data: '2026-01-10',
         forma: 'Pix',
         origem: 'Entrada',
+        proveniencia: 'Nativo',
         valorCentavos: 3000,
         acrescimoCentavos: 0,
         observacao: '',
@@ -86,6 +88,7 @@ function detalheTeste(id = 'venda/teste', nome = 'Cliente HTTP sintético'): Ven
         data: '2026-01-10',
         forma: 'Dinheiro',
         origem: 'Lote',
+        proveniencia: 'Nativo',
         valorCentavos: 5000,
         acrescimoCentavos: 0,
         observacao: '',
@@ -99,6 +102,7 @@ function detalheTeste(id = 'venda/teste', nome = 'Cliente HTTP sintético'): Ven
         data: '2026-01-11',
         forma: 'Cartão de crédito',
         origem: 'Individual',
+        proveniencia: 'Nativo',
         valorCentavos: 5250,
         acrescimoCentavos: 250,
         observacao: 'Recebido online',

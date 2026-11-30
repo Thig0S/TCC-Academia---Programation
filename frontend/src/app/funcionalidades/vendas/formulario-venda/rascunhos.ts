@@ -56,11 +56,16 @@ export function iniciarCadastro(referencia: string): RascunhoCadastro {
   };
 }
 
-export function copiarCliente(cliente: ComandoCadastro['cliente']): RascunhoCliente {
+export function copiarCliente(cliente: {
+  readonly nome: string;
+  readonly cpf: string | null;
+  readonly telefone: string | null;
+  readonly descricao?: string | null;
+}): RascunhoCliente {
   return {
     nome: cliente.nome,
-    cpf: cliente.cpf,
-    telefone: cliente.telefone,
+    cpf: cliente.cpf ?? '',
+    telefone: cliente.telefone ?? '',
     descricao: cliente.descricao?.trim() || '',
   };
 }
@@ -118,8 +123,8 @@ export function iniciarEdicaoRecebimento(
   pagamento: PagamentoIndividualDemonstrativo | RecebimentoLeitura,
 ): RascunhoRecebimento {
   return {
-    data: pagamento.data,
-    forma: pagamento.forma,
+    data: pagamento.data ?? '',
+    forma: pagamento.forma ?? '',
     valorRecebido: `${Math.floor(pagamento.valorCentavos / 100)},${String(
       pagamento.valorCentavos % 100,
     ).padStart(2, '0')}`,

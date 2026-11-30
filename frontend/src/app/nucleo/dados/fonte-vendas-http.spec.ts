@@ -19,6 +19,7 @@ const vendaId = 'venda/externa %?&';
 function resumoWire(substituicoes: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: vendaId,
+    proveniencia: 'Nativa',
     cliente: {
       nome: 'Cliente sintético',
       cpf: '52998224725',
@@ -66,6 +67,7 @@ function detalheWire(): Record<string, unknown> {
     recebimentos: [
       {
         id: 'recebimento-lote',
+        proveniencia: 'Nativo',
         data: '0001-01-01',
         forma: 'CartaoDebito',
         origem: 'HistoricoLote',
@@ -109,11 +111,14 @@ function relatorioWire(ano = 2024, mes = 2): Record<string, unknown> {
         id: `venda/externa %/recebimento/${id}`,
         venda: resumoWire(),
         origem,
+        proveniencia: 'Nativo',
         data,
         forma,
         valorCentavos,
       })),
     ],
+    recebimentosSemData: [],
+    totalRecebidoSemDataCentavos: 0,
     recebimentosDiarios: Array.from({ length: ultimoDia }, (_, indice) => ({
       data: `${prefixo}-${String(indice + 1).padStart(2, '0')}`,
       totalCentavos: indice === 0 ? 9007199254740991 : 0,
@@ -233,6 +238,7 @@ describe('FonteVendasHttp', () => {
     if (resultado.tipo !== 'sucesso') throw new Error(resultado.mensagem);
     expect(resultado.valor.resumo).toMatchObject({
       id: vendaId,
+      proveniencia: 'Nativa',
       dataVenda: '0001-01-01',
       statusAdministrativo: 'Prejuízo',
       situacao: 'Próximos dias',
@@ -251,7 +257,122 @@ describe('FonteVendasHttp', () => {
     expect(resultado.valor.recebimentos[0]).toMatchObject({
       forma: 'Cartão de débito',
       origem: 'Lote',
+      proveniencia: 'Nativo',
     });
+  });
+
+  it('mapeia proveniência importada, contatos desconhecidos e histórico de recebimentos sem inventar dados', async () => {
+    const pendente = firstValueFrom(fonte.consultarVenda(vendaId));
+    backend
+      .expectOne(
+        `/api/v1/vendas/detalhe?vendaId=venda%2Fexterna%20%25%3F%26&referencia=${referencia}`,
+      )
+      .flush({
+        resumo: resumoWire({
+          proveniencia: 'Importada',
+          cliente: {
+            nome: 'Cliente legado',
+            cpf: null,
+            telefone: null,
+            descricao: 'Contrato sintético',
+          },
+        }),
+        parcelas: [],
+        recebimentos: [
+          {
+            id: 'entrada-importada',
+            data: null,
+            forma: null,
+            origem: 'Entrada',
+            proveniencia: 'Importado',
+            valorCentavos: 10000,
+            acrescimoCentavos: 0,
+            observacao: '',
+            alocacoes: [],
+          },
+          {
+            id: 'historico-importado',
+            data: null,
+            forma: 'Pix',
+            origem: 'HistoricoImportado',
+            proveniencia: 'Importado',
+            valorCentavos: 13000,
+            acrescimoCentavos: 0,
+            observacao: '',
+            alocacoes: [],
+          },
+          {
+            id: 'historico-forma-desconhecida',
+            data: '2027-03-20',
+            forma: null,
+            origem: 'HistoricoImportado',
+            proveniencia: 'Importado',
+            valorCentavos: 17000,
+            acrescimoCentavos: 0,
+            observacao: '',
+            alocacoes: [],
+          },
+        ],
+      });
+
+    const resultado = await pendente;
+    expect(resultado.tipo).toBe('sucesso');
+    if (resultado.tipo !== 'sucesso') throw new Error(resultado.mensagem);
+    expect(resultado.valor.resumo).toMatchObject({
+      proveniencia: 'Importada',
+      cliente: { cpf: null, telefone: null },
+    });
+    expect(resultado.valor.recebimentos).toMatchObject([
+      {
+        id: 'entrada-importada',
+        data: null,
+        forma: null,
+        origem: 'Entrada',
+        proveniencia: 'Importado',
+      },
+      {
+        id: 'historico-importado',
+        data: null,
+        forma: 'Pix',
+        origem: 'Histórico importado',
+        proveniencia: 'Importado',
+        valorCentavos: 13000,
+      },
+      {
+        id: 'historico-forma-desconhecida',
+        data: '2027-03-20',
+        forma: null,
+        origem: 'Histórico importado',
+        proveniencia: 'Importado',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'data ausente em recebimento Individual importado',
+      { data: null, origem: 'Individual', proveniencia: 'Importado' },
+    ],
+    [
+      'forma ausente em recebimento nativo',
+      { forma: null, origem: 'Individual', proveniencia: 'Nativo' },
+    ],
+    [
+      'data ausente em recebimento Histórico importado nativo',
+      { data: null, origem: 'HistoricoImportado', proveniencia: 'Nativo' },
+    ],
+  ])('recusa nulabilidade não autorizada (%s)', async (_caso, alteracoes) => {
+    const resposta = detalheWire();
+    const recebimentos = resposta['recebimentos'] as Record<string, unknown>[];
+    Object.assign(recebimentos[0], alteracoes);
+    const pendente = firstValueFrom(fonte.consultarVenda(vendaId));
+    backend
+      .expectOne(
+        `/api/v1/vendas/detalhe?vendaId=venda%2Fexterna%20%25%3F%26&referencia=${referencia}`,
+      )
+      .flush(resposta);
+
+    await expect(pendente).rejects.toBeInstanceOf(ErroContratoApi);
   });
 
   it('consulta painel e relatório com referência fixa e mapeamento wire explícito', async () => {
@@ -296,6 +417,7 @@ describe('FonteVendasHttp', () => {
     expect(relatorio.recebimentos[1]).toMatchObject({
       forma: 'Cartão de crédito',
       valorCentavos: 200,
+      proveniencia: 'Nativo',
     });
     expect(relatorio.saldos[0].primeiroVencimentoPendente).toBeNull();
     expect(relatorio.saldos[0].venda.proximoVencimento).toBeNull();
@@ -304,6 +426,120 @@ describe('FonteVendasHttp', () => {
       formaPagamento: null,
     });
     expect(relatorio.recebimentosDiarios).toHaveLength(29);
+    expect(relatorio.recebimentosSemData).toEqual([]);
+    expect(relatorio.totalRecebidoSemDataCentavos).toBe(0);
+  });
+
+  it('mapeia recebimentos sem data separados do mês, com forma e origem preservadas', async () => {
+    const wire = relatorioWire();
+    const resumoImportado = resumoWire({
+      proveniencia: 'Importada',
+      cliente: {
+        nome: 'Cliente legado',
+        cpf: null,
+        telefone: null,
+        descricao: null,
+      },
+    });
+    const recebimentos = wire['recebimentos'] as Record<string, unknown>[];
+    Object.assign(recebimentos[0], {
+      venda: resumoImportado,
+      origem: 'HistoricoImportado',
+      proveniencia: 'Importado',
+      forma: null,
+    });
+    Object.assign(wire, {
+      recebimentosSemData: [
+        {
+          id: 'entrada-sem-data',
+          venda: resumoImportado,
+          origem: 'Entrada',
+          proveniencia: 'Importado',
+          forma: null,
+          valorCentavos: 10000,
+        },
+        {
+          id: 'historico-sem-data',
+          venda: resumoImportado,
+          origem: 'HistoricoImportado',
+          proveniencia: 'Importado',
+          forma: 'Dinheiro',
+          valorCentavos: 13000,
+        },
+      ],
+      totalRecebidoSemDataCentavos: 23000,
+    });
+    const pendente = firstValueFrom(fonte.consultarRelatorioMensal('2024-02-01'));
+    backend
+      .expectOne(`/api/v1/relatorios/mensal?ano=2024&mes=2&referencia=${referencia}`)
+      .flush(wire);
+
+    const relatorio = await pendente;
+    expect(relatorio.recebimentos[0]).toMatchObject({
+      origem: 'Histórico importado',
+      proveniencia: 'Importado',
+      forma: null,
+    });
+    expect(relatorio.recebimentosSemData).toMatchObject([
+      {
+        id: 'entrada-sem-data',
+        origem: 'Entrada',
+        proveniencia: 'Importado',
+        forma: null,
+        valorCentavos: 10000,
+      },
+      {
+        id: 'historico-sem-data',
+        origem: 'Histórico importado',
+        proveniencia: 'Importado',
+        forma: 'Dinheiro',
+        valorCentavos: 13000,
+      },
+    ]);
+    expect(relatorio.recebimentosSemData[0].venda.cliente.cpf).toBeNull();
+    expect(relatorio.recebimentosSemData[0].venda.cliente.telefone).toBeNull();
+    expect(relatorio.recebimentosSemData[0]).not.toHaveProperty('data');
+    expect(relatorio.totalRecebidoSemDataCentavos).toBe(23000);
+    expect(relatorio.totalRecebidoCentavos).toBe(9007199254740991);
+    expect(
+      relatorio.recebimentosDiarios.reduce((total, item) => total + item.totalCentavos, 0),
+    ).toBe(relatorio.totalRecebidoCentavos);
+  });
+
+  it('recusa coleção sem data com total divergente ou propriedade data inventada', async () => {
+    const resumoImportado = resumoWire({
+      proveniencia: 'Importada',
+      cliente: { nome: 'Legado', cpf: null, telefone: null, descricao: null },
+    });
+    const base = relatorioWire();
+    const historico = {
+      id: 'historico-sem-data',
+      venda: resumoImportado,
+      origem: 'HistoricoImportado',
+      proveniencia: 'Importado',
+      forma: null,
+      valorCentavos: 10000,
+    };
+    const casos = [
+      {
+        ...base,
+        recebimentosSemData: [historico],
+        totalRecebidoSemDataCentavos: 9000,
+      },
+      {
+        ...base,
+        recebimentosSemData: [{ ...historico, data: null }],
+        totalRecebidoSemDataCentavos: 10000,
+      },
+    ];
+
+    for (const resposta of casos) {
+      const pendente = firstValueFrom(fonte.consultarRelatorioMensal('2024-02-01'));
+      backend
+        .expectOne(`/api/v1/relatorios/mensal?ano=2024&mes=2&referencia=${referencia}`)
+        .flush(resposta);
+      await expect(pendente).rejects.toBeInstanceOf(ErroContratoApi);
+    }
   });
 
   it.each([
@@ -561,6 +797,21 @@ describe('FonteVendasHttp', () => {
   });
 
   it.each([
+    ['proveniência de venda desconhecida', resumoWire({ proveniencia: 'Legada' })],
+    [
+      'proveniência de venda ausente',
+      (() => {
+        const resposta = resumoWire();
+        delete resposta['proveniencia'];
+        return resposta;
+      })(),
+    ],
+    [
+      'CPF nulo em venda nativa',
+      resumoWire({
+        cliente: { nome: 'Cliente sintético', cpf: null, telefone: '11987654321', descricao: null },
+      }),
+    ],
     ['revisão numérica', resumoWire({ revisao: 9223372036854775807 })],
     ['revisão além de Int64', resumoWire({ revisao: '9223372036854775808' })],
     ['centavos fracionários', resumoWire({ valorTotalBaseCentavos: 1.5 })],

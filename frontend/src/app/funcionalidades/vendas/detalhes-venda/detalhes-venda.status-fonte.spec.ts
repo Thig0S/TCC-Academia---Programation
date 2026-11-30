@@ -31,6 +31,7 @@ function resumo(
 ): VendaResumoLeitura {
   return {
     id,
+    proveniencia: 'Nativa',
     cliente: {
       nome: `Cliente ${id}`,
       cpf: '90000000175',

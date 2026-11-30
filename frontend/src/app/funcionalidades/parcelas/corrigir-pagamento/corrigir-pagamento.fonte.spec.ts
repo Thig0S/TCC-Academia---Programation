@@ -29,6 +29,7 @@ const outroRecebimentoId = 'rec/historico/2';
 function resumo(revisao: string | null = '17'): VendaResumoLeitura {
   return {
     id: vendaId,
+    proveniencia: 'Nativa',
     cliente: {
       nome: 'Cliente local sintético',
       cpf: '90000000175',
@@ -100,6 +101,7 @@ function detalhe(
           data: configuracao.pagamento?.data ?? '2027-01-20',
           forma: configuracao.pagamento?.forma ?? 'Pix',
           origem: configuracao.pagamento?.origem ?? 'Individual',
+          proveniencia: 'Nativo',
           valorCentavos: valor,
           acrescimoCentavos: Math.max(0, valor - 10000),
           observacao: configuracao.pagamento?.observacao ?? 'acerto anterior',
@@ -118,6 +120,7 @@ function detalhe(
         data: '2027-01-25',
         forma: 'Dinheiro',
         origem: 'Individual',
+        proveniencia: 'Nativo',
         valorCentavos: 5000,
         acrescimoCentavos: 0,
         observacao: 'inalterado',
@@ -128,6 +131,7 @@ function detalhe(
         data: '2027-01-02',
         forma: 'Dinheiro',
         origem: 'Entrada',
+        proveniencia: 'Nativo',
         valorCentavos: 1000,
         acrescimoCentavos: 0,
         observacao: '',
@@ -138,6 +142,7 @@ function detalhe(
         data: '2027-01-03',
         forma: 'Dinheiro',
         origem: 'Lote',
+        proveniencia: 'Nativo',
         valorCentavos: 1000,
         acrescimoCentavos: 0,
         observacao: '',
@@ -157,12 +162,13 @@ function sucesso(valor: VendaDetalheLeitura): Resultado<VendaDetalheLeitura> {
 function relatorioMensal(mes: string, detalheAtual: VendaDetalheLeitura): RelatorioMensalLeitura {
   const dias = 28;
   const recebimentos = detalheAtual.recebimentos
-    .filter((item) => item.data.slice(0, 7) === mes.slice(0, 7))
+    .filter((item) => item.data !== null && item.data.slice(0, 7) === mes.slice(0, 7))
     .map((item) => ({
       id: item.id,
       venda: detalheAtual.resumo,
       origem: item.origem,
-      data: item.data,
+      proveniencia: item.proveniencia,
+      data: item.data!,
       forma: item.forma,
       valorCentavos: item.valorCentavos,
     }));
@@ -176,6 +182,7 @@ function relatorioMensal(mes: string, detalheAtual: VendaDetalheLeitura): Relato
     inicioMes: mes,
     fimMes: `${mes.slice(0, 7)}-${String(dias).padStart(2, '0')}`,
     recebimentos,
+    recebimentosSemData: [],
     recebimentosDiarios: Array.from({ length: dias }, (_, indice) => {
       const data = `${mes.slice(0, 7)}-${String(indice + 1).padStart(2, '0')}`;
       return { data, totalCentavos: porDia.get(data) ?? 0 };
@@ -185,6 +192,7 @@ function relatorioMensal(mes: string, detalheAtual: VendaDetalheLeitura): Relato
     parcelasAtrasadas: [],
     parcelasPrejuizo: [],
     totalRecebidoCentavos: recebimentos.reduce((total, item) => total + item.valorCentavos, 0),
+    totalRecebidoSemDataCentavos: 0,
     quantidadeVendasMes: 0,
     totalVendasMesCentavos: 0,
     totalEmAbertoCentavos: 0,
