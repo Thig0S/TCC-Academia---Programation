@@ -11,9 +11,10 @@ implementados no domínio/contratos backend; relatório mensal backend já separ
 total não mensais de recebimentos sem data. Migration SQLite de proveniência/nulabilidade
 e tabelas de lote/origem passou em fixtures sintéticas; o leitor também reabre legado e
 pagamentos nativos completos em venda importada, recusando corrupções. Gravador comercial
-preserva proveniência e metadados do lote em comandos; CLI de backup verificável também está
-implementada, sem aplicar migrations. Carga/gravação atômica de novos lotes, restauração,
-UI e recuperação seguem pendentes. Contato e metadados
+preserva proveniência e metadados do lote em comandos; CLI de backup verificável e serviço
+backend de restauração offline também estão implementados, sem aplicar migrations. Carga/
+gravação atômica de novos lotes, CLI de restauração, UI e integração operacional seguem
+pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.
@@ -74,6 +75,16 @@ libera após o encerramento completo. Backup já adquire o mesmo lease antes de 
 carga/restauração CLI também deverão fazê-lo antes de abrir ou alterar o banco. Ele coordena apenas esta
 aplicação: ferramentas externas, aliases por link simbólico e alguns filesystems remotos
 podem ignorá-lo; encerre tais consumidores e respeite os locks SQLite/OS.
+
+O serviço backend `RestauradorBancoSqlite` exige confirmação explícita, backup íntegro
+compatível e destino existente com schema conhecido. Antes de publicar, verifica um
+candidato temporário no mesmo diretório e guarda o estado anterior em
+`<destino>.salvaguarda-restauracao-<id>.sqlite`; essa salvaguarda é mantida após sucesso e
+falhas. O destino precisa estar offline: a rotina tenta checkpoint e saída de WAL e recusa
+se houver lock/conexão ativa ou arquivos `-wal`, `-shm`/`-journal` ainda presentes, sem
+apagá-los. A publicação usa substituição atômica no mesmo volume. A CLI ainda não expõe
+`restaurar`; execução e confirmação por processo serão concluídas na tarefa 5.4. Nenhuma
+restauração operacional foi realizada.
 
 ## Finalidade e proteção dos dados
 

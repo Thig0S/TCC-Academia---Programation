@@ -19,8 +19,9 @@ de migrar. O gravador comercial agora persiste proveniência nos inserts, preser
 mapeamentos/metadados do lote durante edição/status/baixa/correção e recusa reclassificação
 ou inclusão importada fora da transação de carga. CLI `backup` cria somente destino novo,
 valida integrity/FKs/schema/revisão e compara conteúdo após reabertura, inclusive schema
-Inicial conhecido sem migration implícita. Escritor de lotes, CLI de prévia/carga/restauração,
-UI coordenada e recuperação seguem pendentes. Carga real,
+Inicial conhecido sem migration implícita. Restaurador offline backend também está pronto;
+escritor de lotes e CLI de prévia/carga/restauração, UI coordenada e integração operacional
+seguem pendentes. Carga real,
 preparação de arquivo preenchido, Tauri e publicação cloud continuam fora da autorização.
 
 ### 2. Contexto, objetivos e limites
@@ -312,11 +313,19 @@ criado; uma versão compatível deve produzir backup verificado antes de atualiz
 Ferramenta não habilita migração de banco alheio; CLI de carga ainda deve exigir backup
 compatível verificado como precondição, tarefa 5.1.
 
-Restauração offline exige confirmação de origem/destino e salvaguarda do banco de
-destino. Restaurar/verificar em arquivo temporário no mesmo volume antes da substituição;
-recusar conexões ativas/locks e tratar WAL/SHM com conexões fechadas, sem remover arquivos
-arbitrários. Falha preserva destino anterior e backup; não restaura automaticamente
-após commit indeterminado. Testar o protocolo de recuperação com interrupção e WAL.
+`RestauradorBancoSqlite` exige confirmação explícita, backup compatível verificado e
+destino existente com schema conhecido; caminhos iguais, backup inválido, destino
+incompatível e lease ocupado são recusados antes de alterar o destino. Sob lease, cria e
+verifica o candidato e uma salvaguarda do destino no mesmo diretório/volume, compara
+objetos e linhas, então tenta checkpoint WAL e mudar o journal para DELETE. Se houver
+lock/conexão ativa ou `-wal`/`-shm`/`-journal` residual, recusa sem apagar auxiliares.
+Publica com `File.Replace`; a salvaguarda
+`<destino>.salvaguarda-restauracao-<id>.sqlite` permanece identificável após sucesso ou
+falha. Testes sintéticos cobrem IDs/mapeamentos/revisão/lote, origem preservada,
+confirmação ausente, lease ocupado, WAL ativo, destino incompatível, backup corrompido,
+falha antes da substituição e resposta perdida após substituição (resultado indeterminado,
+sem rollback automático). A CLI `restaurar` e seu teste de processo seguem na tarefa 5.4;
+nenhuma restauração real foi feita.
 
 ### 11. Interface e documentação
 
@@ -360,7 +369,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | --- | --- | --- | --- | --- |
 | IMP-01 | Contrato do modelo, gerador XLSX vazio, leitor/validador, digest e prévia sintéticos | Revisão PRD/TDD/SDD e novo apply | Modelo round-trip; parsing/limites/privacidade; digest estável a reempacotamento e sensível a campos semânticos; prévia sem banco | Em implementação: tarefas 1.1–1.6 concluídas; domínio legado/SQLite ainda pendentes |
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Em implementação: tarefas 2.1–2.5 concluídas; relatório backend sem data testado; persistência/UI pendentes |
-| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.3, lease do host e criação/verificação de backup passam em SQLite sintético; lote atômico e restauração pendentes |
+| IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Em implementação: tarefas 3.1–3.3, lease do host e backup/restauração passam em SQLite sintético; lote atômico e integração CLI pendentes |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Planejada, não implementada |
 | IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mapeador backend da seção sem data concluídos na tarefa 2.5; persistência/API integrada e UI pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
