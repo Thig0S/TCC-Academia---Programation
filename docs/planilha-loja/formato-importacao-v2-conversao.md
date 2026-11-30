@@ -173,4 +173,33 @@ descomprimidos, 100.000 linhas com conteúdo e 32.000 caracteres por célula.
 Diagnósticos contêm apenas códigos/localização estrutural, nunca texto de célula,
 caminho local ou dados pessoais. Mesclagens são inventariadas e não propagadas para
 células vazias. Esses comportamentos não significam que a conversão financeira já
-esteja implementada; esta etapa só entrega candidatos estruturais locais.
+esteja implementada; esta etapa só entrega dados estruturais locais.
+
+### Interpretação assistida tipada
+
+Interpretadores separados aceitam valores de célula apenas quando o preparador pede
+um tipo e a representação é inequívoca:
+
+- Datas numéricas exigem serial inteiro e sistema de datas do workbook conhecido;
+  usa epoch 1900 ou 1904. Serial 60 no sistema 1900 é inválido; fração/horário,
+  negativos e fora do intervalo são pendências. Datas textuais aceitas exatamente
+  como `yyyy-MM-dd` ou `dd/MM/yyyy`; nenhuma conversão usa fuso.
+- Dinheiro numérico usa decimal OpenXML com ponto decimal invariável; texto aceita
+  somente gramática pt-BR sem símbolo, por exemplo `1.234,56`. Conversão a centavos
+  exige até duas casas e não arredonda. Texto misto (`PAGO 10,00`), `10.00` textual,
+  valor negativo, overflow ou formatação não suportada resulta em pendência.
+- Em `CLIENTE`, sugestão de CPF/telefone exige rótulo explícito `CPF:`/`TEL:`,
+  dígitos completos e validação (CPF por dígitos verificadores; telefone com DDD,
+  10 ou 11 dígitos). Sem rótulo, inválido, duplicado conflitante ou sobra ambígua,
+  conserva o texto integral e não atribui identificador. Qualquer sugestão válida
+  ainda exige confirmação humana.
+- PC e lacunas físicas podem separar grupos candidatos; sequência não é contrato
+  confirmado. Reinício de PC, lacuna, sequência irregular ou PC ilegível exige revisão;
+  nenhuma regra usa nome/CPF/data como chave ou mescla pessoas/contratos.
+- Índice de estilo da célula e presença de formatação condicional são evidências
+  estruturais, não cores financeiras normalizadas. Cor/estilo nunca cria pagamento,
+  valor ou situação confirmados; variações de tema/tint permanecem ambíguas.
+
+Diagnósticos de interpretação usam códigos (`data-original-ambigua`,
+`valor-original-ambiguo`, `contato-rotulado-invalido` ou
+`contato-rotulado-conflitante`) sem repetir os valores de entrada.
