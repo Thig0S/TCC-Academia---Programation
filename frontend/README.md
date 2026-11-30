@@ -5475,3 +5475,33 @@ Verificações executadas:
 As respostas de browser são fixtures interceptadas; esse E2E não comprova carga nem
 integração browser→API→SQLite. A lista histórica usa apenas dados sintéticos; não houve
 acesso a planilha, banco operacional ou aceite de carga.
+
+## OpenSpec `importacao-planilha` — tarefa 7.5 — limites do modo local (30/11/2026)
+
+Configurações agora diferencia a demonstração (dados sintéticos em memória) da origem da
+base local. A interface informa que a base local pode conter dados sintéticos, importados
+ou outros e que sua presença não comprova autorização/homologação; dados reais exigem
+autorização e homologação próprias. O aviso local de baixa também não presume que a venda
+seja sintética nem certifica a operação. Referência da sessão, ausência de negócios e
+credenciais em storage do browser, e falha local sem fallback para demonstração foram
+mantidas. A proteção do proxy não foi alterada.
+
+Verificações executadas:
+
+- `npm.cmd test -- --watch=false`: **570 testes em 44 arquivos** aprovados, incluindo
+  conteúdo de Configurações para os modos demonstrativo/local e aviso do modal de baixa.
+- `npm.cmd run build`: aprovado, **340,50 kB** iniciais; `npm.cmd run format:check` e
+  `git diff --check`: aprovados.
+- `$env:PLAYWRIGHT_DEMO_UI_PORT='4303'; npm.cmd run test:e2e -- --grep "confere contraste de textos das páginas novas nos dois temas e viewports"`:
+  **2/2** em 1366×768 e 390×844, incluindo Configurações demo nos temas claro/escuro.
+- `$env:PLAYWRIGHT_LOCAL_UI_PORT='4302'; npm.cmd run test:e2e:local -- e2e/modo-local.spec.ts`:
+  **2/2** em 1366×768 e 390×844; API 502 continua em erro explícito, sem aviso/fallback
+  demo; referência e avisos locais verificados, sem cookies, local/session storage,
+  IndexedDB, Cache Storage ou service workers.
+
+Na execução adicional de `e2e/persistencia-local.local.spec.ts` junto a `modo-local`, os
+dois casos de modo local passaram, mas os dois cenários de persistência falharam em ambos
+os viewports: o segundo cadastro ficou desabilitado e o teste de paginação não encontrou
+o status/faixa esperado. Esses cenários de escrita/reinício pertencem à verificação 7.6
+e seguem pendentes de investigação; não foram registrados como aprovados nem usados como
+evidência desta tarefa. Tudo executado usou somente um SQLite local temporário sintético.

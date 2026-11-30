@@ -4,7 +4,7 @@ test('modo local explica persistência, renova ao recarregar e não recorre ao d
   page,
   localStack,
 }) => {
-  expect(localStack.baseURL).toBe('http://127.0.0.1:4200');
+  expect(new URL(localStack.baseURL).hostname).toBe('127.0.0.1');
   await page.route('**/api/v1/**', (route) =>
     route.fulfill({
       status: 502,
@@ -16,6 +16,20 @@ test('modo local explica persistência, renova ao recarregar e não recorre ao d
   await page.goto('/configuracoes');
   await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Limites do modo local' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Origem da base');
+  await expect(page.getByRole('main')).toContainText(
+    'A base local pode conter dados sintéticos, importados ou outros',
+  );
+  await expect(page.getByRole('main')).not.toContainText(
+    'Este ambiente demonstrativo usa somente dados sintéticos',
+  );
+  await expect(page.getByRole('main')).toContainText(
+    'O uso de dados reais exige autorização e homologação próprias',
+  );
+  const referenciaFormatada = localStack.reference.split('-').reverse().join('/');
+  await expect(page.getByRole('main')).toContainText(
+    `A referência é ${referenciaFormatada} nesta abertura`,
+  );
   await expect(page.locator('.barra-superior')).toContainText('Modo local persistido');
   await expect(page.getByRole('main')).toContainText('Negócios persistidos localmente');
   await expect(page.getByRole('main')).toContainText('referência');
@@ -34,6 +48,16 @@ test('modo local explica persistência, renova ao recarregar e não recorre ao d
   await expect(page).toHaveURL(/\/configuracoes$/);
   await expect(page.getByRole('heading', { name: 'Limites do modo local' })).toBeVisible();
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  expect(await page.context().cookies()).toEqual([]);
+  expect(
+    await page.evaluate(async () => ({
+      local: Object.keys(localStorage),
+      sessao: Object.keys(sessionStorage),
+      bancos: await indexedDB.databases(),
+      caches: await caches.keys(),
+      serviceWorkers: await navigator.serviceWorker.getRegistrations(),
+    })),
+  ).toEqual({ local: [], sessao: [], bancos: [], caches: [], serviceWorkers: [] });
 
   const destinos: [string, string, 1 | 2][] = [
     ['/', 'Visão Geral', 1],
@@ -50,9 +74,18 @@ test('modo local explica persistência, renova ao recarregar e não recorre ao d
       await page.goto(rota);
       if (recarregar) await page.reload();
       await expect(page.getByRole('heading', { level: nivel, name: titulo })).toBeVisible();
+      await expect(page.getByTestId('aviso-demonstracao')).toHaveCount(0);
       if (rota === '/vendas') {
         await expect(page.getByRole('main').getByRole('alert')).toContainText(
           'Não foi possível carregar vendas em aberto',
+        );
+      } else if (rota === '/visao-geral') {
+        await expect(page.getByRole('main').getByRole('alert')).toContainText(
+          'Não foi possível carregar a Visão Geral',
+        );
+      } else if (rota === '/relatorios') {
+        await expect(page.getByRole('main').getByRole('alert')).toContainText(
+          'Não foi possível carregar o relatório do mês selecionado',
         );
       }
     }
