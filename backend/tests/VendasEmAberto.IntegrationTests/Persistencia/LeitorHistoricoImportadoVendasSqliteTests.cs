@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using MediatR;
@@ -237,6 +240,103 @@ public sealed class LeitorHistoricoImportadoVendasSqliteTests
     }
 
     [TestMethod]
+    public async Task ApiHttp_ExpoeProvenienciaNullsEHistoricoImportadoSemPerderTiposDoContrato()
+    {
+        const long revisaoAcimaDaPrecisaoJavaScript = 9_007_199_254_740_993;
+        await PrepararFixtureAsync();
+        await ExecutarSqlAsync($"UPDATE EstadoArmazenamento SET Revisao = {revisaoAcimaDaPrecisaoJavaScript} WHERE Id = 1;");
+
+        var segredo = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        await using var fixture = await HostApiFixture.CriarAsync(
+            caminhoBanco: _caminhoBanco,
+            segredoLocal: segredo);
+
+        using var detalheResposta = await EnviarApiAsync(
+            fixture.Cliente,
+            segredo,
+            $"/api/v1/vendas/detalhe?vendaId={Uri.EscapeDataString("venda-importada")}&referencia={Referencia:yyyy-MM-dd}");
+        Assert.AreEqual(HttpStatusCode.OK, detalheResposta.StatusCode);
+        Assert.AreEqual("no-store", detalheResposta.Headers.CacheControl?.ToString());
+        using var detalheDocumento = JsonDocument.Parse(await detalheResposta.Content.ReadAsStringAsync());
+        var detalhe = detalheDocumento.RootElement;
+        var resumo = detalhe.GetProperty("resumo");
+        Assert.AreEqual("venda-importada", resumo.GetProperty("id").GetString());
+        Assert.AreEqual("Importada", resumo.GetProperty("proveniencia").GetString());
+        Assert.AreEqual("2027-01-15", resumo.GetProperty("dataVenda").GetString());
+        Assert.AreEqual(revisaoAcimaDaPrecisaoJavaScript.ToString(), resumo.GetProperty("revisao").GetString());
+        Assert.AreEqual(75_000L, resumo.GetProperty("valorTotalBaseCentavos").GetInt64());
+        Assert.AreEqual("75000", resumo.GetProperty("valorTotalBaseCentavos").GetRawText());
+        Assert.AreEqual(JsonValueKind.Null, resumo.GetProperty("cliente").GetProperty("cpf").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, resumo.GetProperty("cliente").GetProperty("telefone").ValueKind);
+
+        var recebimentosDetalhe = detalhe.GetProperty("recebimentos").EnumerateArray().ToArray();
+        Assert.AreEqual(4, recebimentosDetalhe.Length);
+        Assert.AreEqual("recebimento-entrada-importada", recebimentosDetalhe[0].GetProperty("id").GetString());
+        Assert.AreEqual("Entrada", recebimentosDetalhe[0].GetProperty("origem").GetString());
+        Assert.AreEqual("Importado", recebimentosDetalhe[0].GetProperty("proveniencia").GetString());
+        Assert.AreEqual(JsonValueKind.Null, recebimentosDetalhe[0].GetProperty("data").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, recebimentosDetalhe[0].GetProperty("forma").ValueKind);
+        Assert.AreEqual("parcela-importada-1",
+            recebimentosDetalhe[0].GetProperty("alocacoes")[0].GetProperty("parcelaId").GetString());
+        Assert.AreEqual("recebimento-importado-sem-data", recebimentosDetalhe[1].GetProperty("id").GetString());
+        Assert.AreEqual("HistoricoImportado", recebimentosDetalhe[1].GetProperty("origem").GetString());
+        Assert.AreEqual("Importado", recebimentosDetalhe[1].GetProperty("proveniencia").GetString());
+        Assert.AreEqual(JsonValueKind.Null, recebimentosDetalhe[1].GetProperty("data").ValueKind);
+        Assert.AreEqual(13_000L, recebimentosDetalhe[1].GetProperty("valorCentavos").GetInt64());
+        Assert.AreEqual("recebimento-importado-forma-desconhecida", recebimentosDetalhe[2].GetProperty("id").GetString());
+        Assert.AreEqual("Importado", recebimentosDetalhe[2].GetProperty("proveniencia").GetString());
+        Assert.AreEqual("2027-03-20", recebimentosDetalhe[2].GetProperty("data").GetString());
+        Assert.AreEqual(JsonValueKind.Null, recebimentosDetalhe[2].GetProperty("forma").ValueKind);
+        Assert.AreEqual("recebimento-nativo-individual", recebimentosDetalhe[3].GetProperty("id").GetString());
+        Assert.AreEqual("Individual", recebimentosDetalhe[3].GetProperty("origem").GetString());
+        Assert.AreEqual("Nativo", recebimentosDetalhe[3].GetProperty("proveniencia").GetString());
+        Assert.AreEqual(18_000L, recebimentosDetalhe[3].GetProperty("valorCentavos").GetInt64());
+
+        using var mensalResposta = await EnviarApiAsync(
+            fixture.Cliente,
+            segredo,
+            $"/api/v1/relatorios/mensal?ano=2027&mes=3&referencia={Referencia:yyyy-MM-dd}");
+        Assert.AreEqual(HttpStatusCode.OK, mensalResposta.StatusCode);
+        Assert.AreEqual("no-store", mensalResposta.Headers.CacheControl?.ToString());
+        using var mensalDocumento = JsonDocument.Parse(await mensalResposta.Content.ReadAsStringAsync());
+        var mensal = mensalDocumento.RootElement;
+        Assert.AreEqual(revisaoAcimaDaPrecisaoJavaScript.ToString(), mensal.GetProperty("revisao").GetString());
+        Assert.AreEqual("2027-04-30", mensal.GetProperty("referencia").GetString());
+        Assert.AreEqual(17_000L, mensal.GetProperty("totalRecebidoCentavos").GetInt64());
+        Assert.AreEqual(23_000L, mensal.GetProperty("totalRecebidoSemDataCentavos").GetInt64());
+        Assert.AreEqual(1, mensal.GetProperty("recebimentos").GetArrayLength());
+        var recebimentoMensal = mensal.GetProperty("recebimentos")[0];
+        Assert.AreEqual("recebimento-importado-forma-desconhecida", recebimentoMensal.GetProperty("id").GetString());
+        Assert.AreEqual("HistoricoImportado", recebimentoMensal.GetProperty("origem").GetString());
+        Assert.AreEqual("Importado", recebimentoMensal.GetProperty("proveniencia").GetString());
+        Assert.AreEqual("2027-03-20", recebimentoMensal.GetProperty("data").GetString());
+        Assert.AreEqual(JsonValueKind.Null, recebimentoMensal.GetProperty("forma").ValueKind);
+        Assert.AreEqual(revisaoAcimaDaPrecisaoJavaScript.ToString(),
+            recebimentoMensal.GetProperty("venda").GetProperty("revisao").GetString());
+
+        var semData = mensal.GetProperty("recebimentosSemData").EnumerateArray().ToArray();
+        Assert.AreEqual(2, semData.Length);
+        CollectionAssert.AreEqual(
+            new[] { "recebimento-entrada-importada", "recebimento-importado-sem-data" },
+            semData.Select(item => item.GetProperty("id").GetString()).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "Entrada", "HistoricoImportado" },
+            semData.Select(item => item.GetProperty("origem").GetString()).ToArray());
+        Assert.IsTrue(semData.All(item => item.GetProperty("proveniencia").GetString() == "Importado"));
+        Assert.IsTrue(semData.All(item => item.GetProperty("venda").GetProperty("proveniencia").GetString() == "Importada"));
+        Assert.IsTrue(semData.All(item =>
+            item.GetProperty("venda").GetProperty("revisao").GetString() == revisaoAcimaDaPrecisaoJavaScript.ToString()));
+        Assert.AreEqual(10_000L, semData[0].GetProperty("valorCentavos").GetInt64());
+        Assert.AreEqual(13_000L, semData[1].GetProperty("valorCentavos").GetInt64());
+        Assert.IsFalse(semData[0].TryGetProperty("data", out _));
+
+        var jsonCompleto = detalheDocumento.RootElement.GetRawText() + mensalDocumento.RootElement.GetRawText();
+        Assert.IsFalse(jsonCompleto.Contains("lote-sintetico", StringComparison.Ordinal));
+        Assert.IsFalse(jsonCompleto.Contains("origem-sintetica-v1", StringComparison.Ordinal));
+        Assert.IsFalse(jsonCompleto.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
     [DynamicData(nameof(CorrupcoesPersistidas))]
     public async Task Carregar_RecusaNulabilidadeProvenienciaOuEnumCorrompidoSemReparar(CasoCorrupcao caso)
     {
@@ -316,6 +416,16 @@ public sealed class LeitorHistoricoImportadoVendasSqliteTests
                 ('lote-sintetico', 'recebimento-origem-sem-data', 2, 'recebimento-importado-sem-data'),
                 ('lote-sintetico', 'recebimento-origem-forma-desconhecida', 2, 'recebimento-importado-forma-desconhecida');
             """);
+    }
+
+    private static async Task<HttpResponseMessage> EnviarApiAsync(
+        HttpClient cliente,
+        string segredo,
+        string caminho)
+    {
+        using var requisicao = new HttpRequestMessage(HttpMethod.Get, caminho);
+        requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", segredo);
+        return await cliente.SendAsync(requisicao);
     }
 
     private static void AssertResumoImportado(VendaResumoResposta resumo)

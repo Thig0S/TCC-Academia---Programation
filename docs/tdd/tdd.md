@@ -12,7 +12,8 @@ imutáveis em memória e reconstrução financeira legada com proveniência/cont
 e recebimentos com data/forma ausentes estão implementados no domínio; baixa nativa segue
 sequencial em importadas e correção continua limitada a recebimento Individual nativo.
 Relatório e DTOs da Aplicação transportam coleção/total não mensal e proveniência de vendas
-e recebimentos; as respostas HTTP ainda serão evoluídas coordenadamente na tarefa 6.2.
+e recebimentos; respostas HTTP `/api/v1` também já expõem esses campos após a tarefa 6.2.
+Modelos/mappers Angular permanecem pendentes para a evolução coordenada de release.
 Migration SQLite de proveniência/nulabilidade e tabelas de lote/origem está implementada;
 leitor reidrata os dois caminhos e rejeita proveniência/nulabilidade/enum corrompidos, e a
 inspeção confere o schema aplicado antes de migrar. O gravador comercial preserva
@@ -192,12 +193,18 @@ mensais. Forma pode ser desconhecida mesmo quando a data é conhecida: nesse cas
 recebimento continua no mês correto. Total pago/quitação e elegibilidade RN-026
 consideram todos os recebimentos, datados ou não.
 
-Evolução coordenada do contrato local `/api/v1`: respostas incluem proveniência,
-nulls autorizados e origem nova; comandos de cadastro/baixa/correção continuam completos.
-Não se promete compatibilidade dos clientes antigos com o novo legado. Atualizar
-backend/frontend/testes juntos, sem duas versões em paralelo; cliente antigo pode
-rejeitar resposta em vez de inventar dados. Contrato local exato, centavos, revisão
-textual, IDs opacos, autenticação, loopback, no-store e CORS desligado são preservados.
+Evolução **BREAKING** do contrato local `/api/v1`: respostas de resumo/detalhe/listas,
+painel, período e mês incluem `proveniencia` da venda (`Nativa`/`Importada`); recebimentos
+incluem sua própria `proveniencia` (`Nativo`/`Importado`), distinta de `origem`, que pode
+ser `HistoricoImportado`. CPF/telefone desconhecidos e data/forma legadas autorizadas são
+JSON `null`, sem sentinelas. Bodies e regras dos comandos comuns de cadastro/baixa/correção
+continuam completos e não aceitam flag de legado; não há endpoint de upload/carga. O
+backend e os modelos/mappers do cliente devem ser atualizados e publicados juntos, sem
+promessa de compatibilidade com cliente antigo, que pode rejeitar as novas propriedades
+ou nulabilidade em vez de inventar dados. Preservam-se centavos como números inteiros
+seguros, datas civis `yyyy-MM-dd`, IDs opacos, revisão como string decimal (inclusive
+acima da precisão JavaScript), autenticação, loopback, `no-store` e CORS desligado; wire
+não expõe caminho da planilha nem metadados internos do lote.
 
 ### 9. Fluxos, transação e recuperação
 
@@ -412,7 +419,7 @@ fora do repositório; saída padrão usa códigos/coordenadas e totais agregados
 | IMP-02 | Reconstrução legada, desconhecidos, projeções datadas/sem data, invariantes | IMP-01/contrato | Unitários de legado/nativo, entradas, saldo, quitação e prejuízo conciliados | Concluída no domínio/Aplicação: tarefas 2.1–2.5 implementadas; persistência e UI são fases próprias |
 | IMP-03 | Migration/reader/writer, proveniência, lote atômico, backup/restauração | IMP-02; contrato de digest definido em IMP-01 | SQLite real preserva bases antigas; corrida, rollback, repetição e restauração passam | Concluída para serviços backend; testes SQLite sintéticos verificam migração, unidade atômica, replay, falhas e recuperação; integrações de produto continuam em IMP-04–06 |
 | IMP-04 | CLI aplicar/consultar/recuperar e runbook offline | IMP-01/03 | Processo real com lote sintético confirma uma vez e distingue indeterminado | Concluída no backend: sete comandos, runbook de preparo/backup/carga/consulta/restauração e processos sintéticos; sem uso de base operacional |
-| IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mappers de Aplicação com proveniência, nulabilidade e seção sem data concluídos nas tarefas 2.5/6.1; HTTP coordenado, UI e E2E pendentes |
+| IMP-05 | DTOs/API/mappers/UI e seção sem data; formulários legados | IMP-02/03; contrato coordenado | E2E sintético, comandos novos, consulta/reload/temas/foco, sem UI de upload | Parcial: DTOs/mappers de Aplicação e respostas HTTP com proveniência/nulabilidade/seção sem data concluídos nas tarefas 2.5/6.1/6.2; cliente Angular, formulários, UI e E2E pendentes |
 | IMP-06 | Regressão, rastreabilidade, auditoria de privacidade, entrega | IMP-01–05 | Testes/builds/format/OpenSpec registrados; zero carga real; archive e PR único após escopo completo | Planejada, não implementada |
 
 Qualidade acompanha cada fase. IMP-01/02 podem evoluir após contrato coerente; não

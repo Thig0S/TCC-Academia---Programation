@@ -58,6 +58,7 @@ public sealed class ConsultarVendaDetalheEndpointTests
                 {
                   "resumo": {
                     "id": "venda/%+?#🧾",
+                    "proveniencia": "Nativa",
                     "cliente": {
                       "nome": "Raquel 🧑🏽‍🚀 Duarte",
                       "cpf": "52998224725",
@@ -138,6 +139,7 @@ public sealed class ConsultarVendaDetalheEndpointTests
                       "data": "2027-01-15",
                       "forma": "Pix",
                       "origem": "Entrada",
+                      "proveniencia": "Nativo",
                       "valorCentavos": 10000,
                       "acrescimoCentavos": 0,
                       "observacao": "",
@@ -150,6 +152,7 @@ public sealed class ConsultarVendaDetalheEndpointTests
                       "data": "2027-03-10",
                       "forma": "Dinheiro",
                       "origem": "HistoricoLote",
+                      "proveniencia": "Nativo",
                       "valorCentavos": 20000,
                       "acrescimoCentavos": 0,
                       "observacao": "",
@@ -163,6 +166,7 @@ public sealed class ConsultarVendaDetalheEndpointTests
                       "data": "2027-02-10",
                       "forma": "CartaoCredito",
                       "origem": "Individual",
+                      "proveniencia": "Nativo",
                       "valorCentavos": 11000,
                       "acrescimoCentavos": 1000,
                       "observacao": "🧾 nota — Unicode",

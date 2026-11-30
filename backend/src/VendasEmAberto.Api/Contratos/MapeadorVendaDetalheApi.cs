@@ -17,6 +17,7 @@ public static class MapeadorVendaDetalheApi
                 recebimento.Data,
                 recebimento.Forma is { } forma ? Mapear(forma) : null,
                 Mapear(recebimento.Origem),
+                MapeadorProvenienciaApi.Mapear(recebimento.Proveniencia),
                 recebimento.ValorCentavos,
                 recebimento.AcrescimoCentavos,
                 recebimento.Observacao,

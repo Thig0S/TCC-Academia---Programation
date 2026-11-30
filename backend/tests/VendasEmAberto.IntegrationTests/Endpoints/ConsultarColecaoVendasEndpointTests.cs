@@ -208,8 +208,9 @@ public sealed class ConsultarColecaoVendasEndpointTests
 
     private static void AssertResumo(JsonElement json, ResumoEsperado esperado)
     {
-        Assert.AreEqual(15, json.EnumerateObject().Count(), esperado.Id);
+        Assert.AreEqual(16, json.EnumerateObject().Count(), esperado.Id);
         Assert.AreEqual(esperado.Id, json.GetProperty("id").GetString());
+        Assert.AreEqual("Nativa", json.GetProperty("proveniencia").GetString());
         Assert.AreEqual("2027-03-15", json.GetProperty("referencia").GetString());
         Assert.AreEqual("1", json.GetProperty("revisao").GetString());
         Assert.AreEqual(esperado.DataVenda.ToString("yyyy-MM-dd"), json.GetProperty("dataVenda").GetString());

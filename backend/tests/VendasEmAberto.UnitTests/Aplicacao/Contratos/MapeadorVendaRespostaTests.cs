@@ -122,9 +122,11 @@ public sealed class MapeadorVendaRespostaTests
         Assert.AreEqual(1_000, recebimento.AcrescimoCentavos);
 
         var api = MapeadorVendaDetalheApi.Mapear(detalhe);
+        Assert.AreEqual(ProvenienciaVendaApi.Importada, api.Resumo.Proveniencia);
         Assert.IsNull(api.Recebimentos.Single().Data);
         Assert.IsNull(api.Recebimentos.Single().Forma);
         Assert.AreEqual(OrigemRecebimentoApi.HistoricoImportado, api.Recebimentos.Single().Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoApi.Importado, api.Recebimentos.Single().Proveniencia);
     }
 
     [TestMethod]

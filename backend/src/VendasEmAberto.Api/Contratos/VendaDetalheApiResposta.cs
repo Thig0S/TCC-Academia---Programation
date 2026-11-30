@@ -25,6 +25,7 @@ public sealed class VendaDetalheApiResposta
 
 public sealed record VendaResumoApiResposta(
     string Id,
+    ProvenienciaVendaApi Proveniencia,
     ClienteApiResposta Cliente,
     DateOnly DataVenda,
     StatusAdministrativoApi StatusAdministrativo,
@@ -65,6 +66,8 @@ public sealed class RecebimentoDetalheApiResposta
 
     public OrigemRecebimentoApi Origem { get; }
 
+    public ProvenienciaRecebimentoApi Proveniencia { get; }
+
     public long ValorCentavos { get; }
 
     public long AcrescimoCentavos { get; }
@@ -78,6 +81,7 @@ public sealed class RecebimentoDetalheApiResposta
         DateOnly? data,
         FormaPagamentoApi? forma,
         OrigemRecebimentoApi origem,
+        ProvenienciaRecebimentoApi proveniencia,
         long valorCentavos,
         long acrescimoCentavos,
         string observacao,
@@ -89,6 +93,7 @@ public sealed class RecebimentoDetalheApiResposta
         Data = data;
         Forma = forma;
         Origem = origem;
+        Proveniencia = proveniencia;
         ValorCentavos = valorCentavos;
         AcrescimoCentavos = acrescimoCentavos;
         Observacao = observacao;
@@ -135,4 +140,16 @@ public enum OrigemRecebimentoApi
     Individual,
     HistoricoLote,
     HistoricoImportado
+}
+
+public enum ProvenienciaVendaApi
+{
+    Nativa,
+    Importada
+}
+
+public enum ProvenienciaRecebimentoApi
+{
+    Nativo,
+    Importado
 }
