@@ -104,6 +104,12 @@ nunca o sobrescreve. Código 0 significa criado e verificado; 2 caminho/schema i
 colisão ou lease ocupado e 4 indisponibilidade/falha. A saída padrão não contém caminhos nem
 registros. Guarde o backup de recuperação fora do repositório e com acesso restrito.
 
+O snapshot inclui o banco completo: lotes v1 e v2, digest do XLSX e do manifesto, finalidade,
+escopo, hash da fonte, origens físicas, vínculos de entidades e os sete totais. Escritas
+comerciais posteriores atualizam o snapshot financeiro/revisão, sem reescrever a proveniência
+nem os metadados do lote; confirme isso por nova consulta e, quando necessário, por restauração
+offline do backup verificado.
+
 Esse backup pré-migration é salvaguarda para retorno, não é automaticamente o backup exigido
 por `aplicar`: depois da migration, qualquer mudança de estado torna-o diferente do destino.
 Em banco novo, não existe estado anterior a salvaguardar; prepare o arquivo novo na etapa 1.

@@ -6,6 +6,9 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Aplicacao.Comum.Identificadores;
+using VendasEmAberto.Dominio.Recebimentos;
+using VendasEmAberto.Dominio.Valores;
+using VendasEmAberto.Dominio.Vendas;
 using Microsoft.EntityFrameworkCore.Storage;
 using VendasEmAberto.Infraestrutura.Importacao;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
@@ -299,10 +302,112 @@ public sealed class ExportadorSelecaoPlanilhaTests
         Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.JaAplicado, replay.Codigo);
         Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
 
+        var armazenamento = new ArmazenamentoVendasSqlite();
+        var carregamento = await armazenamento.CarregarAsync(banco, new DateOnly(2026, 11, 30));
+        var snapshotComercial = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(carregamento).Valor;
+        var vendaImportada = snapshotComercial.Conjunto.Vendas.First();
+        var vendaEditada = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(
+            vendaImportada.EditarCliente(
+                $"{vendaImportada.Cliente.Nome} revisada",
+                cpf: null,
+                telefone: null,
+                "edição comercial sintética após importação v2")).Valor;
+        var clienteNativo = Assert.IsInstanceOfType<ResultadoDominio<DadosClienteVenda>.Sucesso>(
+            DadosClienteVenda.Criar("Cliente nativo sintético", "52998224725", "11987654321", null)).Valor;
+        var vendaNativa = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(Venda.Cadastrar(
+            "venda-nativa-v2-comercial-sintetica",
+            clienteNativo,
+            new DateOnly(2026, 11, 1),
+            Assert.IsInstanceOfType<ResultadoDominio<Dinheiro>.Sucesso>(Dinheiro.Criar(10_000)).Valor,
+            1,
+            ["parcela-nativa-v2-comercial-sintetica"],
+            new DateOnly(2026, 11, 30))).Valor;
+        var vendasEditadas = snapshotComercial.Conjunto.Vendas
+            .Select(venda => venda.Id == vendaImportada.Id ? vendaEditada : venda)
+            .Append(vendaNativa)
+            .ToArray();
+        Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(await armazenamento.SalvarAsync(
+            banco,
+            vendasEditadas,
+            snapshotComercial.Revisao,
+            new DateOnly(2026, 11, 30)));
+        var aposEdicao = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(
+            await armazenamento.CarregarAsync(banco, new DateOnly(2026, 11, 30))).Valor;
+        var vendaAposEdicao = aposEdicao.Conjunto.Vendas.Single(venda => venda.Id == vendaImportada.Id);
+        var inativada = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(
+            vendaAposEdicao.AlterarStatusAdministrativo(StatusAdministrativoVenda.Inativo)).Valor;
+        var aposStatus = Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(await armazenamento.SalvarAsync(
+            banco,
+            aposEdicao.Conjunto.Vendas.Select(venda => venda.Id == vendaImportada.Id ? inativada : venda).ToArray(),
+            aposEdicao.Revisao,
+            new DateOnly(2026, 11, 30))).Valor;
+        Assert.AreEqual(3L, aposStatus);
+
+        var snapshotInativado = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(
+            await armazenamento.CarregarAsync(banco, new DateOnly(2026, 11, 30))).Valor;
+        var reativada = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(
+            snapshotInativado.Conjunto.Vendas.Single(venda => venda.Id == vendaImportada.Id)
+                .AlterarStatusAdministrativo(StatusAdministrativoVenda.Ativo)).Valor;
+        var reativacao = Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(await armazenamento.SalvarAsync(
+            banco,
+            snapshotInativado.Conjunto.Vendas.Select(venda => venda.Id == vendaImportada.Id ? reativada : venda).ToArray(),
+            snapshotInativado.Revisao,
+            new DateOnly(2026, 11, 30))).Valor;
+        Assert.AreEqual(4L, reativacao);
+
+        var snapshotReativado = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(
+            await armazenamento.CarregarAsync(banco, new DateOnly(2026, 11, 30))).Valor;
+        var nativaAposReativacao = snapshotReativado.Conjunto.Vendas.Single(venda => venda.Id == vendaNativa.Id);
+        var pagamentoNativo = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(nativaAposReativacao.RegistrarPagamento(
+            "recebimento-nativo-v2-comercial-sintetico",
+            "parcela-nativa-v2-comercial-sintetica",
+            Assert.IsInstanceOfType<ResultadoDominio<Dinheiro>.Sucesso>(Dinheiro.Criar(10_000)).Valor,
+            new DateOnly(2026, 11, 1),
+            FormaPagamento.Pix,
+            new DateOnly(2026, 11, 30))).Valor;
+        var baixaNativa = Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(await armazenamento.SalvarAsync(
+            banco,
+            snapshotReativado.Conjunto.Vendas.Select(venda => venda.Id == vendaNativa.Id ? pagamentoNativo : venda).ToArray(),
+            snapshotReativado.Revisao,
+            new DateOnly(2026, 11, 30))).Valor;
+        Assert.AreEqual(5L, baixaNativa);
+
+        var snapshotPago = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(
+            await armazenamento.CarregarAsync(banco, new DateOnly(2026, 11, 30))).Valor;
+        var nativaPaga = snapshotPago.Conjunto.Vendas.Single(venda => venda.Id == vendaNativa.Id);
+        var pagamentoCorrigido = Assert.IsInstanceOfType<ResultadoDominio<Venda>.Sucesso>(nativaPaga.CorrigirPagamento(
+            "recebimento-nativo-v2-comercial-sintetico",
+            Assert.IsInstanceOfType<ResultadoDominio<Dinheiro>.Sucesso>(Dinheiro.Criar(10_500)).Valor,
+            new DateOnly(2026, 11, 2),
+            FormaPagamento.Dinheiro,
+            new DateOnly(2026, 11, 30),
+            snapshotPago.Conjunto.Vendas,
+            "correção sintética")).Valor;
+        var correcaoNativa = Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(await armazenamento.SalvarAsync(
+            banco,
+            snapshotPago.Conjunto.Vendas.Select(venda => venda.Id == vendaNativa.Id ? pagamentoCorrigido : venda).ToArray(),
+            snapshotPago.Revisao,
+            new DateOnly(2026, 11, 30))).Valor;
+        Assert.AreEqual(6L, correcaoNativa);
+
+        Assert.AreEqual(6L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(
+            banco,
+            $"SELECT COUNT(*) FROM LotesImportacao WHERE LoteId = '{previa.LoteId}' AND VersaoFormato = 2 AND DigestSha256 = '{previa.DigestSha256}' AND DigestManifestoSha256 = '{manifesto!.DigestManifestoSha256}' AND RevisaoConfirmada = 1;"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(
+            banco,
+            $"SELECT COUNT(*) FROM OrigensFisicasImportacaoV2 WHERE LoteId = '{previa.LoteId}';"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(
+            banco,
+            $"SELECT COUNT(*) FROM VinculosOrigensImportacaoV2 WHERE LoteId = '{previa.LoteId}';"));
+        Assert.AreEqual(7L, await ConsultarEscalarAsync(
+            banco,
+            $"SELECT COUNT(*) FROM TotaisLoteImportacaoV2 WHERE LoteId = '{previa.LoteId}';"));
+
         var manifestoAlterado = manifesto with { HashFonteSha256 = new string('b', 64) };
         var divergente = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifestoAlterado, previa.LoteId!, previa.DigestSha256, 0);
         Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida, divergente.Codigo);
-        Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+        Assert.AreEqual(6L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
     }
 
     private ResultadoExportacaoSelecaoPlanilha Exportar(string nome)

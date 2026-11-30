@@ -66,6 +66,21 @@ public sealed class BackupBancoSqliteTests
         Assert.AreEqual(1L, await ConsultarEscalarAsync(
             _caminhoDestino,
             "SELECT COUNT(*) FROM MapeamentosOrigem WHERE LoteId = 'lote-backup-sintetico';"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM OrigensFisicasImportacaoV2 WHERE LoteId = 'lote-v2-backup-sintetico' AND AbaOriginal = 'ControlePorFora' AND LinhaOriginal = 2;"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM VinculosOrigensImportacaoV2 WHERE LoteId = 'lote-v2-backup-sintetico';"));
+        Assert.AreEqual(7L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM TotaisLoteImportacaoV2 WHERE LoteId = 'lote-v2-backup-sintetico';"));
+        Assert.AreEqual(2L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM LotesImportacao WHERE LoteId IN ('lote-backup-sintetico', 'lote-v2-backup-sintetico');"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(
+            _caminhoDestino,
+            "SELECT COUNT(*) FROM TotaisLoteImportacaoV2 WHERE LoteId = 'lote-v2-backup-sintetico' AND LinhasOriginaisConferidas = 0;"));
         Assert.AreEqual(3L, await ConsultarEscalarAsync(
             _caminhoDestino,
             "SELECT COUNT(*) FROM __EFMigrationsHistory;"));
@@ -267,6 +282,35 @@ public sealed class BackupBancoSqliteTests
                  'NaoFinanceira', NULL, NULL, NULL);
             INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno)
             VALUES ('lote-backup-sintetico', 'id-origem-backup', 0, 'id-interno-backup');
+            INSERT INTO LotesImportacao
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem,
+                 RevisaoConfirmada, Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256)
+            VALUES
+                ('lote-v2-backup-sintetico', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                 2, '2027-04-30', 'pacote-sintetico-v2', 8, 'Avaliacao', 'Parcial',
+                 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+                 '9999999999999999999999999999999999999999999999999999999999999999');
+            INSERT INTO OrigensFisicasImportacaoV2
+                (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo)
+            VALUES ('lote-v2-backup-sintetico', 'ControlePorFora', 2, 'Incluir', NULL);
+            INSERT INTO VinculosOrigensImportacaoV2
+                (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica)
+            VALUES
+                ('lote-v2-backup-sintetico', 'ControlePorFora', 2, 'Venda', 'v-origem-v2-backup', 'Canonica', 'ControlePorFora', 2),
+                ('lote-v2-backup-sintetico', 'ControlePorFora', 2, 'Parcela', 'p-origem-v2-backup', 'Canonica', 'ControlePorFora', 2),
+                ('lote-v2-backup-sintetico', 'ControlePorFora', 2, 'Recebimento', 'r-origem-v2-backup', 'Canonica', 'ControlePorFora', 2);
+            INSERT INTO TotaisLoteImportacaoV2
+                (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                 QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                 TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES
+                ('lote-v2-backup-sintetico', 'Global', 'GLOBAL', NULL, 1, 1, 1, 10000, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Aba', 'ControlePorFora', 1, 1, 1, 1, 10000, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Aba', 'PrejuizosParaLancamento2026', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Aba', 'PrejuizosJaLancados', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Aba', 'JaEncerrados', 0, 0, 0, 0, 0, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Status', 'Ativo', NULL, 1, 1, 1, 10000, 0, 0, 0),
+                ('lote-v2-backup-sintetico', 'Status', 'Prejuizo', NULL, 0, 0, 0, 0, 0, 0, 0);
             """);
     }
 
