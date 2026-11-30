@@ -10,11 +10,13 @@ internal sealed class RecebimentoLinha
 
     public int Ordem { get; set; }
 
-    public DateOnly Data { get; set; }
+    public DateOnly? Data { get; set; }
 
-    public FormaPagamento Forma { get; set; }
+    public FormaPagamento? Forma { get; set; }
 
     public OrigemRecebimento Origem { get; set; }
+
+    public ProvenienciaRecebimento Proveniencia { get; set; }
 
     public long ValorCentavos { get; set; }
 

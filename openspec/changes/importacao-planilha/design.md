@@ -3,15 +3,18 @@
 ## Context
 
 Motivação e capabilities em `proposal.md`; requisitos em PRD/RF-044–050/CA-079–087,
-decisão central e roadmap em TDD/DEC-045/IMP-01–06. Este design é planejado, sem código
-ou migração executados. O original foi apenas inspecionado localmente, sem expor dados.
+decisão central e roadmap em TDD/DEC-045/IMP-01–06. O apply está autorizado. Contrato,
+parser/preflight, domínio legado, relatório e schema/migration já têm implementação
+backend; reidratação/escrita importada, CLI, backup, recuperação e UI seguem pendentes.
+O original foi apenas inspecionado localmente, sem expor dados.
 
-Existem domínio/aplicação/SQLite, API local autenticada em loopback e composição
-Angular demo/HTTP. Não existem importador, backup/restauração ou proveniência de lote.
-`DadosClienteVenda` exige CPF/telefone; `RecebimentoVenda` exige data/forma;
-`Venda.Reconstrucao` impõe calendário/distribuição e prefixo pago. O gravador confirma
-snapshot completo em transação imediata; chamar esse Save e depois salvar um lote
-separadamente criaria confirmação parcial. A integração usa DTOs/validação wire estritos.
+Existem domínio/aplicação/SQLite, parser/preflight XLSX, API local autenticada em loopback
+e composição Angular demo/HTTP. Ainda não existem CLI de carga, backup/restauração ou
+fluxo de gravação do lote. O domínio agora permite ausências apenas no caminho importado;
+SQLite mantém criação nativa completa e a migration nova adiciona proveniência, nulls
+condicionados e tabelas de lote/origem. O gravador confirma snapshot completo em transação
+imediata; chamar esse Save e depois salvar um lote separadamente criaria confirmação
+parcial. A integração usa DTOs/validação wire estritos.
 
 ## Goals / Non-Goals
 
@@ -124,8 +127,26 @@ conjunto e proveniência/mapeamento de IDs/lote → commit único. Não introduz
 interno ao reutilizar rotinas do gravador; extrair apenas o necessário para uma unidade
 de trabalho comum. Revalidar candidato e totais em memória antes de I/O mutável.
 
-Tabelas de lote/origem registram ID/digest, formato, referência, revisão confirmada,
-mapeamentos e totais necessários à conferência. Unique loteId e IDs de origem no lote.
+Schema de importação (tarefa 3.1): `LotesImportacao` guarda loteId, digest, formato,
+referência, identificador da versão de origem e revisão confirmada; `TotaisLoteImportacao`
+guarda os sete escopos da planilha, suas quantidades/totais e linhas conferidas por aba;
+`OrigensImportacao` guarda cada coordenada física revisada e suas decisões/referências;
+`MapeamentosOrigem` associa IDs financeiros canônicos de origem aos IDs internos tipados.
+IDs de origem são únicos dentro do lote; coordenadas são únicas por lote. FKs para o lote
+e para o identificador interno são restritivas, sem cascade. Origens não duplicam dados
+pessoais de venda.
+
+Migration adiciona proveniência Nativa/Nativo com default 0 para as linhas anteriores,
+sem classificá-las como importadas. CPF/telefone e data/forma tornam-se nullable com
+CHECKs condicionais: contato null só em venda importada; data/forma null só em
+recebimento importado Entrada/HistoricoImportado. O CHECK de origem inclui
+HistoricoImportado; os checks de valores, status, ordem, chaves, FKs e IDs continuam
+ativos. Não se criam registros de lote para vendas nativas existentes. Até existir a CLI
+de backup, a nova versão não deve ser iniciada contra banco operacional: exigir parada
+dos consumidores e backup consistente verificado por versão compatível; cópia simples
+com WAL ativo não satisfaz o requisito. O downgrade é recusado para não converter nulls
+em sentinelas, descartar proveniência ou remover registros de lote; retorno exige
+restauração explícita de backup verificado.
 Mesmo lote+digest confirmado retorna já aplicado, sem escrita mesmo depois de novos
 pagamentos; alteração com mesmo ID ou outro lote em base populada produz conflito.
 Cancelamento pré-commit reverte tudo; falha de confirmação é indeterminada e consulta

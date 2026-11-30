@@ -10,8 +10,9 @@ validador semântico, canonicalização/prévia imutável em memória e reconstr
 incluindo recebimentos com data/forma desconhecidas e preservação de baixa/correção nativas
 em vendas importadas, implementados no domínio/contratos.
 Projeção e contrato backend agora separam coleção/total não mensal de recebimentos sem data;
-CLI de prévia/carga, suporte SQLite/migração e seção visual permanecem pendentes, sem carga
-real autorizada ou executada.
+schema SQLite de proveniência/lote tem migration nova validada com fixtures sintéticas;
+CLI de prévia/carga, reidratação/escrita SQLite e seção visual permanecem pendentes, sem
+carga real autorizada ou executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

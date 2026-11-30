@@ -1,6 +1,8 @@
 using System.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite.DesignTime;
 
@@ -32,7 +34,7 @@ public sealed class VendasDbContextSchemaTests
     }
 
     [TestMethod]
-    public async Task MigrationInicial_CriaTabelasETiposEsperadosEmArquivoTemporario()
+    public async Task Migrations_CriamTabelasETiposEsperadosEmArquivoTemporario()
     {
         await using var contexto = CriarContexto();
 
@@ -49,8 +51,12 @@ public sealed class VendasDbContextSchemaTests
                 "Alocacoes",
                 "EstadoArmazenamento",
                 "Identificadores",
+                "LotesImportacao",
+                "MapeamentosOrigem",
+                "OrigensImportacao",
                 "Parcelas",
                 "Recebimentos",
+                "TotaisLoteImportacao",
                 "Vendas"
             },
             tabelas.Where(tabela => !tabela.StartsWith("__", StringComparison.Ordinal)).ToArray());
@@ -60,11 +66,214 @@ public sealed class VendasDbContextSchemaTests
         Assert.AreEqual("TEXT", colunasVendas["DataVenda"].Tipo);
         Assert.AreEqual("INTEGER", colunasVendas["ValorTotalBaseCentavos"].Tipo);
         Assert.IsTrue(colunasVendas["ClienteDescricao"].PermiteNulo);
+        Assert.IsTrue(colunasVendas["ClienteCpf"].PermiteNulo);
+        Assert.IsTrue(colunasVendas["ClienteTelefone"].PermiteNulo);
+        Assert.IsFalse(colunasVendas["Proveniencia"].PermiteNulo);
 
         var colunasRecebimentos = await ConsultarColunasAsync(contexto, "Recebimentos");
         Assert.AreEqual("TEXT", colunasRecebimentos["Data"].Tipo);
         Assert.AreEqual("INTEGER", colunasRecebimentos["ValorCentavos"].Tipo);
         Assert.IsTrue(colunasRecebimentos["Observacao"].PermiteNulo);
+        Assert.IsTrue(colunasRecebimentos["Data"].PermiteNulo);
+        Assert.IsTrue(colunasRecebimentos["Forma"].PermiteNulo);
+        Assert.IsFalse(colunasRecebimentos["Proveniencia"].PermiteNulo);
+    }
+
+    [TestMethod]
+    public async Task MigrationNova_PreservaDadosNativosIdsOrdensConstraintsEFKsDaMigrationInicial()
+    {
+        await using var contexto = CriarContexto();
+        var migrador = contexto.GetService<IMigrator>();
+        await migrador.MigrateAsync("20261126013015_Inicial");
+        await ExecutarAsync(contexto, "INSERT INTO EstadoArmazenamento (Id, Revisao) VALUES (1, 37);");
+        await InserirIdentificadorAsync(contexto, "venda-preservada", 0);
+        await InserirIdentificadorAsync(contexto, "parcela-preservada", 1);
+        await InserirIdentificadorAsync(contexto, "recebimento-preservado", 2);
+        await ExecutarAsync(
+            contexto,
+            """
+            INSERT INTO Vendas (
+                Id, Ordem, StatusAdministrativo, ClienteNome, ClienteCpf, ClienteTelefone,
+                ClienteDescricao, DataVenda, ValorTotalBaseCentavos)
+            VALUES ('venda-preservada', 4, 0, 'Cliente Sintético', '12345678909', '1198765432',
+                    'Descrição sintética', '2027-01-15', 10000);
+            INSERT INTO Parcelas (Id, VendaId, Numero, ValorBaseCentavos, Vencimento)
+            VALUES ('parcela-preservada', 'venda-preservada', 1, 10000, '2027-01-15');
+            INSERT INTO Recebimentos (
+                Id, VendaId, Ordem, Data, Forma, Origem, ValorCentavos, AcrescimoCentavos, Observacao)
+            VALUES ('recebimento-preservado', 'venda-preservada', 0, '2027-01-15', 0, 0, 10000, 0, 'histórico');
+            INSERT INTO Alocacoes (RecebimentoId, Ordem, VendaId, ParcelaId, ValorCentavos)
+            VALUES ('recebimento-preservado', 0, 'venda-preservada', 'parcela-preservada', 10000);
+            """);
+
+        await contexto.Database.MigrateAsync();
+
+        Assert.AreEqual(37L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;")));
+        Assert.AreEqual(4L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT Ordem FROM Vendas WHERE Id = 'venda-preservada';")));
+        Assert.AreEqual("12345678909", await ConsultarEscalarAsync(
+            contexto, "SELECT ClienteCpf FROM Vendas WHERE Id = 'venda-preservada';"));
+        Assert.AreEqual("1198765432", await ConsultarEscalarAsync(
+            contexto, "SELECT ClienteTelefone FROM Vendas WHERE Id = 'venda-preservada';"));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT Proveniencia FROM Vendas WHERE Id = 'venda-preservada';")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT Proveniencia FROM Recebimentos WHERE Id = 'recebimento-preservado';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM Parcelas WHERE Id = 'parcela-preservada' AND Numero = 1;")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM Recebimentos WHERE Id = 'recebimento-preservado' AND Data = '2027-01-15' AND Forma = 0;")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM Alocacoes WHERE RecebimentoId = 'recebimento-preservado' AND ValorCentavos = 10000;")));
+        Assert.AreEqual(3L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM Identificadores;")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM LotesImportacao;")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM pragma_foreign_key_check;")));
+        Assert.AreEqual(2L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM __EFMigrationsHistory;")));
+
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(contexto, "DELETE FROM Vendas WHERE Id = 'venda-preservada';"));
+        await AssertViolacaoConstraintAsync(
+            () => InserirParcelaAsync(contexto, "parcela-duplicada", "venda-preservada", 1));
+    }
+
+    [TestMethod]
+    public async Task Constraints_PermitemNullSomenteComProvenienciaEOrigemLegadasAutorizadas()
+    {
+        await using var contexto = CriarContexto();
+        await contexto.Database.MigrateAsync();
+        await ExecutarAsync(contexto, "INSERT INTO EstadoArmazenamento (Id, Revisao) VALUES (1, 0);");
+        await InserirIdentificadorAsync(contexto, "venda-importada", 0);
+        await InserirIdentificadorAsync(contexto, "venda-nativa", 0);
+        await InserirIdentificadorAsync(contexto, "recebimento-importado", 2);
+        await InserirIdentificadorAsync(contexto, "recebimento-invalido-nativo", 2);
+        await InserirIdentificadorAsync(contexto, "recebimento-invalido-tipo", 2);
+        await ExecutarAsync(
+            contexto,
+            """
+            INSERT INTO Vendas (
+                Id, Ordem, StatusAdministrativo, Proveniencia, ClienteNome, ClienteCpf, ClienteTelefone,
+                ClienteDescricao, DataVenda, ValorTotalBaseCentavos)
+            VALUES ('venda-importada', 0, 0, 1, 'Cliente Sintético', NULL, NULL, NULL, '2027-01-15', 10000);
+            INSERT INTO Vendas (
+                Id, Ordem, StatusAdministrativo, Proveniencia, ClienteNome, ClienteCpf, ClienteTelefone,
+                ClienteDescricao, DataVenda, ValorTotalBaseCentavos)
+            VALUES ('venda-nativa', 1, 0, 0, 'Cliente Sintético', '12345678909', '1198765432', NULL, '2027-01-15', 10000);
+            INSERT INTO Recebimentos (
+                Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia, ValorCentavos, AcrescimoCentavos, Observacao)
+            VALUES ('recebimento-importado', 'venda-importada', 0, NULL, NULL, 3, 1, 10000, 0, 'legado');
+            """);
+
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                "UPDATE Vendas SET ClienteCpf = NULL WHERE Id = 'venda-nativa';"));
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO Recebimentos (
+                    Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia, ValorCentavos, AcrescimoCentavos, Observacao)
+                VALUES ('recebimento-invalido-nativo', 'venda-nativa', 0, NULL, NULL, 3, 0, 10000, 0, 'inválido');
+                """));
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO Recebimentos (
+                    Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia, ValorCentavos, AcrescimoCentavos, Observacao)
+                VALUES ('recebimento-invalido-tipo', 'venda-importada', 1, NULL, 0, 1, 1, 10000, 0, 'inválido');
+                """));
+    }
+
+    [TestMethod]
+    public async Task Constraints_ValidamMetadadosCoordenadasMapeamentosETotaisDoLote()
+    {
+        await using var contexto = CriarContexto();
+        await contexto.Database.MigrateAsync();
+        await InserirIdentificadorAsync(contexto, "venda-mapeada", 0);
+        await InserirVendaAsync(contexto, "venda-mapeada", 0, 10_000, "12345678909");
+        await ExecutarAsync(
+            contexto,
+            """
+            INSERT INTO LotesImportacao (
+                LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada)
+            VALUES ('lote-sintetico', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                    1, '2027-03-31', 'origem-sintetica-v1', 1);
+            INSERT INTO TotaisLoteImportacao (
+                LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES ('lote-sintetico', 'Global', 'GLOBAL', NULL, 1, 1, 0, 10000, 0, 0, 0);
+            INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno)
+            VALUES ('lote-sintetico', 'venda-origem', 0, 'venda-mapeada');
+            INSERT INTO OrigensImportacao (
+                LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, VendaOrigemId, ParcelaOrigemId,
+                RecebimentoOrigemId, Decisao, AbaCanonica, LinhaCanonica, JustificativaCodigo)
+            VALUES ('lote-sintetico', 'ControlePorFora', 2, 'Venda', 'venda-origem', NULL,
+                    NULL, 'Incluir', NULL, NULL, NULL);
+            """);
+
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT RevisaoConfirmada FROM LotesImportacao WHERE LoteId = 'lote-sintetico';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM MapeamentosOrigem WHERE IdOrigem = 'venda-origem' AND IdInterno = 'venda-mapeada';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM OrigensImportacao WHERE AbaOriginal = 'ControlePorFora' AND LinhaOriginal = 2;")));
+
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO LotesImportacao (
+                    LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada)
+                VALUES ('lote-digest-invalido', 'nao-e-sha256', 1, '2027-03-31', 'origem-v1', 1);
+                """));
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO TotaisLoteImportacao (
+                    LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                    QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                    TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+                VALUES ('lote-sintetico', 'Aba', 'ControlePorFora', NULL, 0, 0, 0, 0, 0, 0, 0);
+                """));
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno)
+                VALUES ('lote-sintetico', 'id-interno-inexistente', 0, 'id-interno-inexistente');
+                """));
+        await AssertViolacaoConstraintAsync(
+            () => ExecutarAsync(
+                contexto,
+                """
+                INSERT INTO OrigensImportacao (
+                    LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, VendaOrigemId, ParcelaOrigemId,
+                    RecebimentoOrigemId, Decisao, AbaCanonica, LinhaCanonica, JustificativaCodigo)
+                VALUES ('lote-sintetico', 'ControlePorFora', 2, 'Venda', 'venda-origem', NULL,
+                        NULL, 'Incluir', NULL, NULL, NULL);
+                """));
+    }
+
+    [TestMethod]
+    public async Task MigrationNova_RecusaDowngradeQueDescartariaProvenienciaOuLotes()
+    {
+        await using var contexto = CriarContexto();
+        await contexto.Database.MigrateAsync();
+        var migrador = contexto.GetService<IMigrator>();
+
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(async () =>
+            await migrador.MigrateAsync("20261126013015_Inicial"));
+
+        Assert.AreEqual(2L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM __EFMigrationsHistory;")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'LotesImportacao';")));
     }
 
     [TestMethod]
