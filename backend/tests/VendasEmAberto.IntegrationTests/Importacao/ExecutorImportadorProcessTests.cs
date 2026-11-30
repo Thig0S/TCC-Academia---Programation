@@ -207,6 +207,21 @@ public sealed class ExecutorImportadorProcessTests
     }
 
     [TestMethod]
+    public async Task Cli_AplicarRejeitaManifestoRelativoAntesDeAcessarArquivos()
+    {
+        var banco = Path.Combine(_diretorioTemporario, "banco-nao-criado.sqlite");
+        var resultado = await ExecutarCliAsync(
+            "aplicar", Path.Combine(_diretorioTemporario, "planilha-ausente.xlsx"), banco,
+            Path.Combine(_diretorioTemporario, "backup-ausente.sqlite"), "lote-sintetico", new string('a', 64), "0",
+            "--manifesto", "manifesto.json");
+
+        Assert.AreEqual(2, resultado.CodigoSaida, resultado.SaidaCompleta);
+        StringAssert.Contains(resultado.SaidaCompleta, "--manifesto seguido de caminho absoluto");
+        Assert.IsFalse(File.Exists(banco));
+        Assert.IsFalse(resultado.SaidaCompleta.Contains(_diretorioTemporario, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
     public async Task Cli_AplicarExigeCaminhosAbsolutosERecusaConteudoAlteradoAposPrevia()
     {
         var planilha = CriarPlanilhaAplicavel("planilha-alterada.xlsx");

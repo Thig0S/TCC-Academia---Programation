@@ -182,7 +182,7 @@ public static class ValidadorSemanticoPlanilhaImportacaoV2
 
         var errosFinanceiros = ValidadorSemanticoPlanilhaImportacaoV1.Validar(CriarModeloFinanceiroV1(planilha, origensPorCoordenada, vinculos));
         erros.AddRange(errosFinanceiros.Where(erro =>
-            erro.Aba != "Origens" && erro.Codigo != "contagem-origem-ausente"));
+            erro.Aba != "Origens" && erro.Codigo is not ("contagem-origem-ausente" or "contagem-origem-divergente")));
         return Array.AsReadOnly(erros.Distinct().ToArray());
     }
 
@@ -245,7 +245,9 @@ public static class ValidadorSemanticoPlanilhaImportacaoV2
             var escopo = Texto(linha, "escopoConferencia");
             var codigo = Texto(linha, "codigoEscopo");
             object? contagem = escopo == "Aba"
-                ? (long)entities.Count(item => Texto(item, "abaOriginal") == codigo)
+                // O modelo v1 interno exige contagem positiva em toda aba. O total
+                // autoritativo v2 preserva zero; o sentinela não é persistido.
+                ? Math.Max(1L, entities.LongCount(item => Texto(item, "abaOriginal") == codigo))
                 : linha.Campos.GetValueOrDefault("linhasOriginaisConferidas");
             var campos = linha.Campos.ToDictionary(par => par.Key, par => par.Value, StringComparer.Ordinal);
             campos["linhasOriginaisConferidas"] = contagem;
