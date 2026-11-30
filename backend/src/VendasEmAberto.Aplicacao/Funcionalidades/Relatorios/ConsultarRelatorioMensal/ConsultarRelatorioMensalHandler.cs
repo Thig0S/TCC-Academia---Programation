@@ -50,6 +50,14 @@ public sealed class ConsultarRelatorioMensalHandler(
 
         var relatorio = relatorioValido.Valor;
         var raizesPorId = snapshot.Conjunto.Vendas.ToDictionary(venda => venda.Id, StringComparer.Ordinal);
+        var provenienciasRecebimentos = snapshot.Conjunto.Vendas
+            .SelectMany(venda => venda.Recebimentos.Select(recebimento => new
+            {
+                VendaId = venda.Id,
+                recebimento.Id,
+                recebimento.Proveniencia
+            }))
+            .ToDictionary(item => (item.VendaId, item.Id), item => item.Proveniencia);
         VendaResumoResposta Resumo(ProjecaoVenda projecao) => MapeadorVendaResposta.MapearResumo(
             raizesPorId[projecao.Id],
             projecao,
@@ -65,6 +73,7 @@ public sealed class ConsultarRelatorioMensalHandler(
                 item.Id,
                 Resumo(item.Venda),
                 MapeadorVendaResposta.Mapear(item.Origem),
+                MapeadorVendaResposta.Mapear(provenienciasRecebimentos[(item.Venda.Id, item.Id)]),
                 item.Data,
                 MapeadorVendaResposta.Mapear(item.Forma),
                 item.Valor.Centavos)),
@@ -72,6 +81,7 @@ public sealed class ConsultarRelatorioMensalHandler(
                 item.Id,
                 Resumo(item.Venda),
                 MapeadorVendaResposta.Mapear(item.Origem),
+                MapeadorVendaResposta.Mapear(provenienciasRecebimentos[(item.Venda.Id, item.Id)]),
                 MapeadorVendaResposta.Mapear(item.Forma),
                 item.Valor.Centavos)),
             relatorio.TotalRecebidoSemData.Centavos,

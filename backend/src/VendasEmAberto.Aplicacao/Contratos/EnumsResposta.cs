@@ -38,3 +38,15 @@ public enum OrigemRecebimentoResposta
     HistoricoLote,
     HistoricoImportado
 }
+
+public enum ProvenienciaVendaResposta
+{
+    Nativa,
+    Importada
+}
+
+public enum ProvenienciaRecebimentoResposta
+{
+    Nativo,
+    Importado
+}

@@ -1,9 +1,20 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using MediatR;
+using VendasEmAberto.Aplicacao.Composicao;
+using VendasEmAberto.Aplicacao.Contratos;
+using VendasEmAberto.Aplicacao.Funcionalidades.Relatorios.ConsultarPeriodo;
+using VendasEmAberto.Aplicacao.Funcionalidades.Relatorios.ConsultarRelatorioMensal;
+using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.AlterarStatusVenda;
+using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.ConsultarColecaoVendas;
+using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.ConsultarVenda;
+using VendasEmAberto.Aplicacao.Funcionalidades.VisaoGeral.ConsultarVisaoGeral;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Dominio.Projecoes;
 using VendasEmAberto.Dominio.Recebimentos;
 using VendasEmAberto.Dominio.Valores;
 using VendasEmAberto.Dominio.Vendas;
+using VendasEmAberto.Infraestrutura.Composicao;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 
 namespace VendasEmAberto.IntegrationTests.Persistencia;
@@ -143,6 +154,89 @@ public sealed class LeitorHistoricoImportadoVendasSqliteTests
     }
 
     [TestMethod]
+    public async Task AplicacaoSqlite_PropagaProvenienciaENulosEmConsultasComMesmaRevisaoEReferencia()
+    {
+        await PrepararFixtureAsync();
+        using var provider = new ServiceCollection()
+            .AdicionarAplicacao()
+            .AdicionarPersistenciaSqlite(_caminhoBanco)
+            .BuildServiceProvider(validateScopes: true);
+        var sender = provider.GetRequiredService<ISender>();
+
+        var ativacao = await sender.Send(new AlterarStatusVendaCommand(
+            "venda-importada",
+            StatusAdministrativoVenda.Ativo,
+            Referencia,
+            12));
+
+        Assert.IsTrue(ativacao.IsSuccess);
+        Assert.AreEqual(13L, ativacao.Value.Resumo.Revisao);
+        Assert.AreEqual(ProvenienciaVendaResposta.Importada, ativacao.Value.Resumo.Proveniencia);
+
+        var detalhe = await sender.Send(new ConsultarVendaQuery("venda-importada", Referencia));
+        var colecao = await sender.Send(new ConsultarColecaoVendasQuery(ColecaoVendas.Abertas, Referencia));
+        var painel = await sender.Send(new ConsultarVisaoGeralQuery(Referencia));
+        var periodo = await sender.Send(new ConsultarPeriodoQuery(
+            new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31), Referencia));
+        var mensal = await sender.Send(new ConsultarRelatorioMensalQuery(2027, 3, Referencia));
+
+        Assert.IsTrue(detalhe.IsSuccess);
+        Assert.IsTrue(colecao.IsSuccess);
+        Assert.IsTrue(painel.IsSuccess);
+        Assert.IsTrue(periodo.IsSuccess);
+        Assert.IsTrue(mensal.IsSuccess);
+
+        var resumoDetalhe = detalhe.Value.Resumo;
+        Assert.AreEqual(ProvenienciaVendaResposta.Importada, resumoDetalhe.Proveniencia);
+        Assert.IsNull(resumoDetalhe.Cliente.Cpf);
+        Assert.IsNull(resumoDetalhe.Cliente.Telefone);
+        Assert.AreEqual(13L, resumoDetalhe.Revisao);
+        Assert.AreEqual(Referencia, resumoDetalhe.Referencia);
+        Assert.AreEqual(4, detalhe.Value.Recebimentos.Count);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, detalhe.Value.Recebimentos[0].Proveniencia);
+        Assert.IsNull(detalhe.Value.Recebimentos[0].Data);
+        Assert.IsNull(detalhe.Value.Recebimentos[0].Forma);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, detalhe.Value.Recebimentos[1].Proveniencia);
+        Assert.IsNull(detalhe.Value.Recebimentos[1].Data);
+        Assert.AreEqual(OrigemRecebimentoResposta.HistoricoImportado, detalhe.Value.Recebimentos[1].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, detalhe.Value.Recebimentos[2].Proveniencia);
+        Assert.IsNotNull(detalhe.Value.Recebimentos[2].Data);
+        Assert.IsNull(detalhe.Value.Recebimentos[2].Forma);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Nativo, detalhe.Value.Recebimentos[3].Proveniencia);
+
+        var vendaColecao = colecao.Value.Vendas.Single(venda => venda.Id == "venda-importada");
+        AssertResumoImportado(vendaColecao);
+        var vendaPainel = painel.Value.VendasRecentes.Single(venda => venda.Id == "venda-importada");
+        AssertResumoImportado(vendaPainel);
+        var vendaPeriodo = periodo.Value.Vendas.Single(venda => venda.Id == "venda-importada");
+        AssertResumoImportado(vendaPeriodo);
+
+        Assert.AreEqual(13L, painel.Value.Revisao);
+        Assert.AreEqual(Referencia, painel.Value.Referencia);
+        AssertResumoImportado(mensal.Value.Recebimentos.Single().Venda);
+        var recebimentosSemData = mensal.Value.RecebimentosSemData;
+        Assert.AreEqual(2, recebimentosSemData.Count);
+        Assert.AreEqual(23_000L, mensal.Value.TotalRecebidoSemDataCentavos);
+        Assert.IsTrue(recebimentosSemData.All(item =>
+            item.Proveniencia == ProvenienciaRecebimentoResposta.Importado &&
+            item.Venda.Proveniencia == ProvenienciaVendaResposta.Importada));
+        Assert.IsTrue(recebimentosSemData.All(item =>
+            item.Venda.Revisao == 13L && item.Venda.Referencia == Referencia));
+        Assert.AreEqual(13L, mensal.Value.Revisao);
+        Assert.AreEqual(Referencia, mensal.Value.Referencia);
+        var recebimentoMensal = mensal.Value.Recebimentos.Single();
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, recebimentoMensal.Proveniencia);
+        Assert.IsNull(recebimentoMensal.Forma);
+        Assert.AreEqual(13L, recebimentoMensal.Venda.Revisao);
+        Assert.AreEqual(Referencia, recebimentoMensal.Venda.Referencia);
+
+        Assert.AreEqual(13L, colecao.Value.Revisao);
+        Assert.AreEqual(Referencia, colecao.Value.Referencia);
+        Assert.AreEqual(13L, periodo.Value.Revisao);
+        Assert.AreEqual(Referencia, periodo.Value.Referencia);
+    }
+
+    [TestMethod]
     [DynamicData(nameof(CorrupcoesPersistidas))]
     public async Task Carregar_RecusaNulabilidadeProvenienciaOuEnumCorrompidoSemReparar(CasoCorrupcao caso)
     {
@@ -222,6 +316,15 @@ public sealed class LeitorHistoricoImportadoVendasSqliteTests
                 ('lote-sintetico', 'recebimento-origem-sem-data', 2, 'recebimento-importado-sem-data'),
                 ('lote-sintetico', 'recebimento-origem-forma-desconhecida', 2, 'recebimento-importado-forma-desconhecida');
             """);
+    }
+
+    private static void AssertResumoImportado(VendaResumoResposta resumo)
+    {
+        Assert.AreEqual(ProvenienciaVendaResposta.Importada, resumo.Proveniencia);
+        Assert.IsNull(resumo.Cliente.Cpf);
+        Assert.IsNull(resumo.Cliente.Telefone);
+        Assert.AreEqual(13L, resumo.Revisao);
+        Assert.AreEqual(Referencia, resumo.Referencia);
     }
 
     private async Task ExecutarSqlAsync(string sql, bool ignorarChecks = false)

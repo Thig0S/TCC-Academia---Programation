@@ -48,11 +48,14 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual(17L, relatorio.Recebimentos[0].Venda.Revisao);
         Assert.AreEqual(Referencia, relatorio.Recebimentos[0].Venda.Referencia);
         Assert.AreEqual(OrigemRecebimentoResposta.Entrada, relatorio.Recebimentos[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Nativo, relatorio.Recebimentos[0].Proveniencia);
         Assert.AreEqual(FormaPagamentoResposta.Pix, relatorio.Recebimentos[0].Forma);
         Assert.AreEqual(20_000L, relatorio.Recebimentos[0].ValorCentavos);
         Assert.AreEqual(OrigemRecebimentoResposta.HistoricoLote, relatorio.Recebimentos[1].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Nativo, relatorio.Recebimentos[1].Proveniencia);
         Assert.AreEqual(40_000L, relatorio.Recebimentos[1].ValorCentavos);
         Assert.AreEqual(OrigemRecebimentoResposta.Individual, relatorio.Recebimentos[2].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Nativo, relatorio.Recebimentos[2].Proveniencia);
         Assert.AreEqual(11_000L, relatorio.Recebimentos[2].ValorCentavos);
         Assert.AreEqual(StatusAdministrativoResposta.Inativo, relatorio.Recebimentos[3].Venda.StatusAdministrativo);
         Assert.AreEqual(StatusAdministrativoResposta.Prejuizo, relatorio.Recebimentos[4].Venda.StatusAdministrativo);
@@ -118,6 +121,7 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual(11_000L, marco.Value.TotalRecebidoSemDataCentavos);
         Assert.AreEqual(11_000L, abril.Value.TotalRecebidoSemDataCentavos);
         Assert.AreEqual(0L, abril.Value.TotalRecebidoCentavos);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, marco.Value.Recebimentos.Single().Proveniencia);
         Assert.AreEqual(3, marco.Value.RecebimentosSemData.Count);
         Assert.AreEqual(3, abril.Value.RecebimentosSemData.Count);
         CollectionAssert.AreEqual(
@@ -125,6 +129,7 @@ public sealed class ConsultarRelatorioMensalHandlerTests
             abril.Value.RecebimentosSemData.Select(item => (item.Id, item.Venda.Id, item.Venda.Revisao)).ToArray());
         Assert.AreEqual(9_007_199_254_740_993L, marco.Value.RecebimentosSemData[0].Venda.Revisao);
         Assert.AreEqual(OrigemRecebimentoResposta.Entrada, marco.Value.RecebimentosSemData[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoResposta.Importado, marco.Value.RecebimentosSemData[0].Proveniencia);
         Assert.IsNull(marco.Value.RecebimentosSemData[0].Forma);
         Assert.AreEqual(StatusAdministrativoResposta.Inativo, marco.Value.RecebimentosSemData[1].Venda.StatusAdministrativo);
         Assert.AreEqual(StatusAdministrativoResposta.Prejuizo, marco.Value.RecebimentosSemData[2].Venda.StatusAdministrativo);

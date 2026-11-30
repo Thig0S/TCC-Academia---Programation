@@ -46,6 +46,8 @@ public sealed class RecebimentoDetalheResposta
 
     public OrigemRecebimentoResposta Origem { get; }
 
+    public ProvenienciaRecebimentoResposta Proveniencia { get; }
+
     public long ValorCentavos { get; }
 
     public long AcrescimoCentavos { get; }
@@ -59,6 +61,7 @@ public sealed class RecebimentoDetalheResposta
         DateOnly? data,
         FormaPagamentoResposta? forma,
         OrigemRecebimentoResposta origem,
+        ProvenienciaRecebimentoResposta proveniencia,
         long valorCentavos,
         long acrescimoCentavos,
         string observacao,
@@ -70,6 +73,7 @@ public sealed class RecebimentoDetalheResposta
         Data = data;
         Forma = forma;
         Origem = origem;
+        Proveniencia = proveniencia;
         ValorCentavos = valorCentavos;
         AcrescimoCentavos = acrescimoCentavos;
         Observacao = observacao;
