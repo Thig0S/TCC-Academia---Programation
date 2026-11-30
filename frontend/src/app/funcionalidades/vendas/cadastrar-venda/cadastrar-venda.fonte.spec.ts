@@ -11,6 +11,7 @@ import { ColecaoVendasLeitura, VendaDetalheLeitura } from '../../../nucleo/dados
 import { ErroContratoApi } from '../../../nucleo/dados/contratos-api';
 import { Resultado } from '../venda.modelos';
 import { RetornoFormulario } from '../../../nucleo/navegacao/retorno-formulario';
+import { ServicoTema } from '../../../nucleo/configuracao/servico-tema';
 
 const referencia = '2027-01-31';
 
@@ -79,6 +80,25 @@ describe('Cadastro pela fonte assíncrona', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it.each([
+    ['tema escuro', 'dark'],
+    ['tema claro', 'light'],
+  ] as const)('mantém CPF/telefone obrigatórios em cadastro novo no %s', async (_rotulo, tema) => {
+    const servicoTema = TestBed.inject(ServicoTema);
+    if (tema === 'light') servicoTema.alternar();
+    const { harness, pagina, preencher, enviar } = await abrir();
+    await preencher('nome-cliente', 'Cliente sintético novo');
+
+    expect(servicoTema.tema()).toBe(tema);
+    enviar();
+    await harness.fixture.whenStable();
+
+    expect(pagina.querySelector('#erro-cpf')?.textContent).toContain('CPF');
+    expect(pagina.querySelector('#erro-telefone')?.textContent).toContain('telefone');
+    expect(document.activeElement).toBe(pagina.querySelector('#cpf-cliente'));
+    expect(fonte.cadastrarVenda).not.toHaveBeenCalled();
+  });
 
   async function abrir() {
     const harness = await RouterTestingHarness.create('/vendas/nova');

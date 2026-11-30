@@ -18,7 +18,11 @@ export function prepararEdicaoCliente(
         mensagem: 'Venda demonstrativa não encontrada.',
       };
     }
-    const cliente = prepararCliente(comando.cliente);
+    const cliente = prepararCliente({
+      ...comando.cliente,
+      cpf: comando.cliente.cpf ?? '',
+      telefone: comando.cliente.telefone ?? '',
+    });
     if (cliente.tipo !== 'sucesso') return cliente;
     return {
       tipo: 'sucesso',

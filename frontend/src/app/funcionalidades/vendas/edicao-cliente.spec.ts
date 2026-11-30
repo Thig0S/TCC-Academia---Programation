@@ -1,6 +1,6 @@
 import { criarDadosDemonstrativos } from '../../nucleo/demonstracao/dados-demonstrativos';
 import { projetarVenda, resumirVendas } from './venda.calculos';
-import { ComandoEdicaoCliente, Resultado, Venda } from './venda.modelos';
+import { ComandoCadastro, ComandoEdicaoCliente, Resultado, Venda } from './venda.modelos';
 import { prepararCadastro, prepararEdicaoCliente } from './venda.validacoes';
 
 const referencia = '2027-01-31';
@@ -9,7 +9,7 @@ function sucesso<T>(resultado: Resultado<T>): T {
   if (resultado.tipo !== 'sucesso') throw new Error(resultado.mensagem);
   return resultado.valor;
 }
-function cliente(): ComandoEdicaoCliente['cliente'] {
+function cliente(): ComandoCadastro['cliente'] {
   return { nome: ' DEMO corrigido ', cpf: '900.000.001-75', telefone: '(00) 1234-5678' };
 }
 function estados(): readonly Venda[] {
@@ -49,6 +49,21 @@ function estados(): readonly Venda[] {
 }
 
 describe('Preparação pura da edição exclusiva de cliente', () => {
+  it('recusa null como opção de legado no adaptador demonstrativo', () => {
+    const vendas = estados();
+    const resultado = prepararEdicaoCliente(vendas, {
+      vendaId: vendas[0].id,
+      cliente: { ...cliente(), cpf: null, telefone: null },
+    });
+
+    expect(resultado).toMatchObject({
+      tipo: 'validacao',
+      codigo: 'identificacao-obrigatoria',
+    });
+    expect(vendas[0].cliente.cpf).not.toBeNull();
+    expect(vendas[0].cliente.telefone).not.toBeNull();
+  });
+
   it.each([0, 1, 2, 3])(
     'preserva todo o histórico na situação %s e não compartilha rascunho',
     (indice) => {

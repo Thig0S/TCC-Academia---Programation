@@ -25,7 +25,7 @@ import {
   copiarCliente,
   ErrosCampos,
   converterEdicao,
-  errosCliente,
+  errosEdicaoCliente,
   RascunhoCliente,
 } from '../formulario-venda/rascunhos';
 import { Resultado } from '../venda.modelos';
@@ -84,11 +84,26 @@ export class EditarVenda {
   protected readonly campos = form(this.rascunho, (p) => {
     for (const chave of ['nome', 'cpf', 'telefone', 'descricao'] as const) {
       validate(p[chave], () => {
-        const errosLocais = errosCliente(this.rascunho());
+        const errosLocais = errosEdicaoCliente(this.rascunho(), this.resumoEditavel());
         const mensagem = errosLocais[chave] ?? this.errosApi()[chave];
         return mensagem ? { kind: 'dominio', message: mensagem } : null;
       });
     }
+  });
+
+  protected readonly cpfLegadoAusente = computed(() => {
+    const resumo = this.resumoEditavel();
+    return (
+      resumo?.proveniencia === 'Importada' && resumo.revisao !== null && resumo.cliente.cpf === null
+    );
+  });
+  protected readonly telefoneLegadoAusente = computed(() => {
+    const resumo = this.resumoEditavel();
+    return (
+      resumo?.proveniencia === 'Importada' &&
+      resumo.revisao !== null &&
+      resumo.cliente.telefone === null
+    );
   });
 
   protected readonly podeConfirmar = computed(() => {
@@ -190,7 +205,18 @@ export class EditarVenda {
           }
           const vendaId = estado.chave.vendaId;
           const revisaoEsperada = estado.valor.valor.resumo.revisao;
-          const conversao = converterEdicao(this.rascunho(), vendaId);
+          if (this.modo === 'local' && revisaoEsperada === null) {
+            this.mensagem.set(
+              'A consulta não forneceu uma revisão válida. Nenhuma edição foi enviada.',
+            );
+            return;
+          }
+          const resumo = this.resumoEditavel();
+          if (resumo === null || resumo.id !== vendaId || resumo.revisao !== revisaoEsperada) {
+            this.mensagem.set('O detalhe precisa ser consultado novamente antes da confirmação.');
+            return;
+          }
+          const conversao = converterEdicao(this.rascunho(), vendaId, resumo);
           if (conversao.tipo !== 'sucesso') return;
           const rascunhoConfirmado = structuredClone(this.rascunho());
           try {
@@ -283,6 +309,21 @@ export class EditarVenda {
         ),
       (resultado) => resultado.tipo === 'inexistencia' && resultado.codigo === 'venda-inexistente',
     );
+  }
+
+  private resumoEditavel(): VendaDetalheLeitura['resumo'] | null {
+    const estado = this.estadoConsulta();
+    if (
+      estado.tipo !== 'pronto' ||
+      estado.chave.tipo !== 'detalhe' ||
+      estado.chave.vendaId !== this.id() ||
+      estado.valor.tipo !== 'sucesso' ||
+      estado.valor.valor.resumo.id !== this.id()
+    ) {
+      return null;
+    }
+    const resumo = estado.valor.valor.resumo;
+    return this.modo === 'local' && resumo.revisao === null ? null : resumo;
   }
 
   private apresentarRecusa(
