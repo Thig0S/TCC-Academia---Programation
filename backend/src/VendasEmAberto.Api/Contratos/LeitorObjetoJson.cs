@@ -76,6 +76,22 @@ public sealed class LeitorObjetoJson
         return texto;
     }
 
+    public string? LerTextoObrigatorioOuNulo(string campo)
+    {
+        var valor = LerPropriedadeObrigatoria(campo);
+        if (valor.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (valor.ValueKind != JsonValueKind.String || valor.GetString() is not { } texto)
+        {
+            throw new ErroEntradaApiException(campo);
+        }
+
+        return texto;
+    }
+
     public string? LerTextoOpcional(string campo)
     {
         var valor = LerPropriedadeOpcional(campo);

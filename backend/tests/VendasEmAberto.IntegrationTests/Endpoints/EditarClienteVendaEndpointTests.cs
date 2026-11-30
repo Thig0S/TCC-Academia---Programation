@@ -211,7 +211,9 @@ public sealed class EditarClienteVendaEndpointTests
         var casos = new[]
         {
             (Body: CriarCorpoEdicao("alvo", "Novo cliente", "00000000000", "11900001111", null, 1), Codigo: "cpf-invalido", Campo: "cpf"),
+            (Body: CriarCorpoEdicao("alvo", "Novo cliente", null, "11900001111", null, 1), Codigo: "cpf-invalido", Campo: "cpf"),
             (Body: corpoDuplicado, Codigo: "requisicao-invalida", Campo: "vendaId"),
+            (Body: CriarCorpoEdicao("alvo", "Novo cliente", "52998224725", "11900001111", null, 1, incluirCpf: false), Codigo: "requisicao-invalida", Campo: "cpf"),
             (Body: CriarCorpoEdicao("alvo", "Novo cliente", "52998224725", "11900001111", null, 1, incluirTelefone: false), Codigo: "requisicao-invalida", Campo: "telefone"),
             (Body: CriarCorpoEdicao("alvo", "Novo cliente", "52998224725", "11900001111", null, 1, revisaoEsperada: "01"), Codigo: "requisicao-invalida", Campo: "revisaoEsperada")
         };
@@ -236,6 +238,120 @@ public sealed class EditarClienteVendaEndpointTests
         Assert.AreEqual(0, armazenamento.Salvamentos);
     }
 
+    [TestMethod]
+    public async Task PutCliente_ImportadaMantemCompletaEProtegeContatosConhecidosAposRevisao()
+    {
+        var segredo = CriarSegredo();
+        await PersistirAsync([CriarVenda("legado", StatusAdministrativoVenda.Ativo, "52998224725", paga: false)], segredo);
+        await MarcarImportadaComContatosAusentesAsync("legado");
+
+        var contador = new ContadorSalvamentos();
+        await using var fixture = await HostApiFixture.CriarAsync(
+            caminhoBanco: _caminhoBanco,
+            segredoLocal: segredo,
+            configurar: builder => builder.ConfigureTestServices(services => DecorarArmazenamento(services, contador)));
+        var armazenamento = fixture.Servicos.GetRequiredService<ArmazenamentoComContador>();
+
+        using (var manterAusencias = await EnviarAsync(
+            fixture.Cliente,
+            segredo,
+            CriarCorpoEdicao("legado", " Cliente legado ", null, null, null, 1)))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, manterAusencias.StatusCode);
+            using var documento = JsonDocument.Parse(await manterAusencias.Content.ReadAsStringAsync());
+            var resumo = documento.RootElement.GetProperty("resumo");
+            Assert.AreEqual("Importada", resumo.GetProperty("proveniencia").GetString());
+            Assert.IsNull(resumo.GetProperty("cliente").GetProperty("cpf").GetString());
+            Assert.IsNull(resumo.GetProperty("cliente").GetProperty("telefone").GetString());
+            Assert.AreEqual("1", resumo.GetProperty("revisao").GetString());
+        }
+
+        Assert.AreEqual(0, armazenamento.Salvamentos);
+
+        using (var complementarCpf = await EnviarAsync(
+            fixture.Cliente,
+            segredo,
+            CriarCorpoEdicao("legado", "Cliente legado atualizado", "52998224725", null, "Descrição legada", 1)))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, complementarCpf.StatusCode);
+            using var documento = JsonDocument.Parse(await complementarCpf.Content.ReadAsStringAsync());
+            var resumo = documento.RootElement.GetProperty("resumo");
+            Assert.AreEqual("Importada", resumo.GetProperty("proveniencia").GetString());
+            Assert.AreEqual("Cliente legado atualizado", resumo.GetProperty("cliente").GetProperty("nome").GetString());
+            Assert.AreEqual("52998224725", resumo.GetProperty("cliente").GetProperty("cpf").GetString());
+            Assert.IsNull(resumo.GetProperty("cliente").GetProperty("telefone").GetString());
+            Assert.AreEqual("2", resumo.GetProperty("revisao").GetString());
+        }
+
+        Assert.AreEqual(1, armazenamento.Salvamentos);
+
+        using (var complementarTelefone = await EnviarAsync(
+            fixture.Cliente,
+            segredo,
+            CriarCorpoEdicao("legado", "Cliente legado atualizado", "529.982.247-25", "(11) 90000-1111", "Descrição legada", 2)))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, complementarTelefone.StatusCode);
+            using var documento = JsonDocument.Parse(await complementarTelefone.Content.ReadAsStringAsync());
+            var resumo = documento.RootElement.GetProperty("resumo");
+            Assert.AreEqual("11900001111", resumo.GetProperty("cliente").GetProperty("telefone").GetString());
+            Assert.AreEqual("3", resumo.GetProperty("revisao").GetString());
+        }
+
+        Assert.AreEqual(2, armazenamento.Salvamentos);
+        contador.Zerar();
+
+        using (var remocaoComRevisaoAntiga = await EnviarAsync(
+            fixture.Cliente,
+            segredo,
+            CriarCorpoEdicao("legado", "Cliente legado atualizado", null, null, "Descrição legada", 2)))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, remocaoComRevisaoAntiga.StatusCode);
+            using var problema = JsonDocument.Parse(await remocaoComRevisaoAntiga.Content.ReadAsStringAsync());
+            Assert.AreEqual("conflito-revisao", problema.RootElement.GetProperty("codigo").GetString());
+            Assert.AreEqual("revisaoEsperada", problema.RootElement.GetProperty("campo").GetString());
+        }
+
+        using (var noOp = await EnviarAsync(
+            fixture.Cliente,
+            segredo,
+            CriarCorpoEdicao("legado", " Cliente legado atualizado ", "529.982.247-25", "(11) 90000-1111", " Descrição legada ", 3)))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, noOp.StatusCode);
+            using var documento = JsonDocument.Parse(await noOp.Content.ReadAsStringAsync());
+            var resumo = documento.RootElement.GetProperty("resumo");
+            Assert.AreEqual("3", resumo.GetProperty("revisao").GetString());
+            Assert.AreEqual("Importada", resumo.GetProperty("proveniencia").GetString());
+        }
+
+        Assert.AreEqual(0, armazenamento.Salvamentos);
+
+        var remocoes = new[]
+        {
+            (Cpf: (string?)null, Telefone: "11900001111", Campo: "cpf", Codigo: "cpf-invalido"),
+            (Cpf: (string?)"52998224725", Telefone: null, Campo: "telefone", Codigo: "telefone-invalido")
+        };
+        foreach (var remocao in remocoes)
+        {
+            using var resposta = await EnviarAsync(
+                fixture.Cliente,
+                segredo,
+                CriarCorpoEdicao("legado", "Cliente legado atualizado", remocao.Cpf, remocao.Telefone, "Descrição legada", 3));
+            Assert.AreEqual(HttpStatusCode.BadRequest, resposta.StatusCode, remocao.Campo);
+            using var problema = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync());
+            Assert.AreEqual(remocao.Codigo, problema.RootElement.GetProperty("codigo").GetString(), remocao.Campo);
+            Assert.AreEqual(remocao.Campo, problema.RootElement.GetProperty("campo").GetString(), remocao.Campo);
+        }
+
+        Assert.AreEqual(0, armazenamento.Salvamentos);
+        var snapshot = Assert.IsInstanceOfType<ResultadoArmazenamento<SnapshotVendas>.Sucesso>(
+            await fixture.Servicos.GetRequiredService<IArmazenamentoVendas>()
+                .CarregarAsync(_caminhoBanco, Referencia)).Valor;
+        var persistida = snapshot.Conjunto.Vendas.Single();
+        Assert.AreEqual(3L, snapshot.Revisao);
+        Assert.AreEqual("52998224725", persistida.Cliente.Cpf);
+        Assert.AreEqual("11900001111", persistida.Cliente.Telefone);
+    }
+
     private async Task PersistirAsync(IEnumerable<Venda> vendas, string segredo)
     {
         await using var inicial = await HostApiFixture.CriarAsync(
@@ -244,6 +360,22 @@ public sealed class EditarClienteVendaEndpointTests
         var resultado = await inicial.Servicos.GetRequiredService<IArmazenamentoVendas>()
             .SalvarAsync(_caminhoBanco, vendas, revisaoEsperada: 0, Referencia);
         Assert.AreEqual(1L, Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(resultado).Valor);
+    }
+
+    private async Task MarcarImportadaComContatosAusentesAsync(string vendaId)
+    {
+        await using var conexao = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _caminhoBanco,
+            Mode = SqliteOpenMode.ReadWrite,
+            ForeignKeys = true,
+            Pooling = false
+        }.ToString());
+        await conexao.OpenAsync();
+        await using var comando = conexao.CreateCommand();
+        comando.CommandText = "UPDATE Vendas SET Proveniencia = 1, ClienteCpf = NULL, ClienteTelefone = NULL WHERE Id = $vendaId;";
+        comando.Parameters.AddWithValue("$vendaId", vendaId);
+        Assert.AreEqual(1, await comando.ExecuteNonQueryAsync());
     }
 
     private static void AssertDetalhe(
@@ -285,23 +417,28 @@ public sealed class EditarClienteVendaEndpointTests
     private static string CriarCorpoEdicao(
         string vendaId,
         string nome,
-        string cpf,
-        string telefone,
+        string? cpf,
+        string? telefone,
         string? descricao,
         long revisao,
         bool incluirExtras = false,
         string? revisaoEsperada = null,
+        bool incluirCpf = true,
         bool incluirTelefone = true)
     {
         var corpo = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["vendaId"] = vendaId,
             ["nome"] = nome,
-            ["cpf"] = cpf,
             ["descricao"] = descricao,
             ["referencia"] = Referencia.ToString("yyyy-MM-dd"),
             ["revisaoEsperada"] = revisaoEsperada ?? revisao.ToString(System.Globalization.CultureInfo.InvariantCulture)
         };
+
+        if (incluirCpf)
+        {
+            corpo["cpf"] = cpf;
+        }
 
         if (incluirTelefone)
         {

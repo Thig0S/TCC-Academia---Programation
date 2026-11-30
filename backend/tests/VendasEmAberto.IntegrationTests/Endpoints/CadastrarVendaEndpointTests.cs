@@ -80,6 +80,7 @@ public sealed class CadastrarVendaEndpointTests
             var raiz = documento.RootElement;
             var resumo = raiz.GetProperty("resumo");
             Assert.AreEqual(idVenda, resumo.GetProperty("id").GetString());
+            Assert.AreEqual("Nativa", resumo.GetProperty("proveniencia").GetString());
             Assert.AreEqual("1", resumo.GetProperty("revisao").GetString());
             Assert.AreEqual("2027-03-15", resumo.GetProperty("referencia").GetString());
             Assert.AreEqual("Cliente HTTP 🪻", resumo.GetProperty("cliente").GetProperty("nome").GetString());
@@ -188,6 +189,7 @@ public sealed class CadastrarVendaEndpointTests
         var casos = new[]
         {
             (Body: CriarCorpoCadastro(cpf: "00000000000"), ContentType: "application/json", Status: HttpStatusCode.BadRequest, Codigo: "cpf-invalido"),
+            (Body: CriarCorpoCadastro(cpf: null, camposExtras: true), ContentType: "application/json", Status: HttpStatusCode.BadRequest, Codigo: "requisicao-invalida"),
             (Body: CriarCorpoCadastro(entradaJson: """{"valorCentavos":10000,"forma":"Pix"}"""), ContentType: "application/json", Status: HttpStatusCode.BadRequest, Codigo: "valor-invalido"),
             (Body: CriarCorpoCadastro(entradaJson: """{"valorCentavos":20000,"forma":"Pix"}"""), ContentType: "application/json", Status: HttpStatusCode.BadRequest, Codigo: "valor-invalido"),
             (Body: CriarCorpoCadastro(dataVenda: "9999-12-31", referencia: "9999-12-31", valorTotalCentavos: 10_000, quantidadeParcelas: 1), ContentType: "application/json", Status: HttpStatusCode.BadRequest, Codigo: "data-invalida"),
@@ -229,7 +231,7 @@ public sealed class CadastrarVendaEndpointTests
     private static string CriarCorpoCadastro(
         long valorTotalCentavos = 10_000,
         int quantidadeParcelas = 3,
-        string cpf = "52998224725",
+        string? cpf = "52998224725",
         string dataVenda = "2027-01-15",
         string referencia = "2027-03-15",
         string revisaoEsperadaJson = "\"0\"",
@@ -238,15 +240,16 @@ public sealed class CadastrarVendaEndpointTests
         bool incluirEntrada = true)
     {
         var camposExtrasJson = camposExtras
-            ? "\"id\":\"id-controlado-pelo-cliente\",\"statusAdministrativo\":\"Prejuizo\",\"valorRecebidoCentavos\":999999,"
+            ? "\"id\":\"id-controlado-pelo-cliente\",\"statusAdministrativo\":\"Prejuizo\",\"valorRecebidoCentavos\":999999,\"proveniencia\":\"Importada\",\"legado\":true,"
             : string.Empty;
         var entradaCampoJson = incluirEntrada ? $",\n  \"entrada\":{entradaJson}" : string.Empty;
+        var cpfJson = JsonSerializer.Serialize(cpf);
 
         return $$"""
             {
-              {{camposExtrasJson}}
-              "nome":" Cliente HTTP 🪻 ",
-              "cpf":"{{cpf}}",
+            {{camposExtrasJson}}
+            "nome":" Cliente HTTP 🪻 ",
+            "cpf":{{cpfJson}},
               "telefone":"(11) 98765-4321",
               "descricao":null,
               "dataVenda":"{{dataVenda}}",
