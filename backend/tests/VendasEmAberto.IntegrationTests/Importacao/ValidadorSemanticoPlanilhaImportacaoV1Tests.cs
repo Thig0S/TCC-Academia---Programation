@@ -21,6 +21,24 @@ public sealed class ValidadorSemanticoPlanilhaImportacaoV1Tests
     }
 
     [TestMethod]
+    public void Validar_RejeitaIdDeOrigemDuplicadoEntreTiposFinanceiros()
+    {
+        var venda = new VendaFixture("id-origem-compartilhado", "Cliente Sintético", "ControlePorFora");
+        var parcela = new ParcelaFixture(
+            venda.Id,
+            venda.Id,
+            1,
+            10_000,
+            VencimentoFuturo,
+            "Pendente");
+
+        var erros = ValidadorSemanticoPlanilhaImportacaoV1.Validar(
+            MontarPlanilha([venda], [parcela], [], []));
+
+        Assert.IsTrue(erros.Any(erro => erro.Codigo == "chave-origem-duplicada"), Descrever(erros));
+    }
+
+    [TestMethod]
     public void Validar_RejeitaDuplicataSemReferenciaCanonicaCompleta()
     {
         var duplicataSemReferencia = new OrigemAdicional(

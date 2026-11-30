@@ -66,6 +66,7 @@ public static class ValidadorSemanticoPlanilhaImportacaoV1
         private readonly Dictionary<string, VendaImportacao> _vendasPorId = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ParcelaImportacao> _parcelasPorId = new(StringComparer.Ordinal);
         private readonly Dictionary<string, RecebimentoImportacao> _recebimentosPorId = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _idsFinanceiros = new(StringComparer.Ordinal);
         private readonly Dictionary<string, OrigemImportacao> _origensCanonicas = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ResumoImportacao> _resumos = new(StringComparer.Ordinal);
         private readonly List<VendaImportacao> _vendas = [];
@@ -209,7 +210,7 @@ public static class ValidadorSemanticoPlanilhaImportacaoV1
 
                 var venda = new VendaImportacao(linha, id, nome, dataVenda.Value, temEntrada.Value, origem);
                 _vendas.Add(venda);
-                if (!_vendasPorId.TryAdd(id, venda))
+                if (!_vendasPorId.TryAdd(id, venda) || !_idsFinanceiros.Add(id))
                 {
                     AdicionarErro("chave-origem-duplicada", "Vendas", linha.NumeroLinha, "vendaOrigemId");
                 }
@@ -238,7 +239,7 @@ public static class ValidadorSemanticoPlanilhaImportacaoV1
                     vencimento.Value,
                     situacao);
                 _parcelas.Add(parcela);
-                if (!_parcelasPorId.TryAdd(id, parcela))
+                if (!_parcelasPorId.TryAdd(id, parcela) || !_idsFinanceiros.Add(id))
                 {
                     AdicionarErro("chave-origem-duplicada", "Parcelas", linha.NumeroLinha, "parcelaOrigemId");
                 }
@@ -271,7 +272,7 @@ public static class ValidadorSemanticoPlanilhaImportacaoV1
 
                 var recebimento = new RecebimentoImportacao(linha, id, vendaId, ordem.Value, tipo, valor.Value, data, forma);
                 _recebimentos.Add(recebimento);
-                if (!_recebimentosPorId.TryAdd(id, recebimento))
+                if (!_recebimentosPorId.TryAdd(id, recebimento) || !_idsFinanceiros.Add(id))
                 {
                     AdicionarErro("chave-origem-duplicada", "Recebimentos", linha.NumeroLinha, "recebimentoOrigemId");
                 }
