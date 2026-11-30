@@ -224,8 +224,9 @@ public sealed class ConsultarVisaoGeralEndpointTests
 
     private static void AssertResumo(JsonElement atual, VendaResumoResposta esperado)
     {
-        Assert.AreEqual(15, atual.EnumerateObject().Count());
+        Assert.AreEqual(16, atual.EnumerateObject().Count());
         Assert.AreEqual(esperado.Id, atual.GetProperty("id").GetString());
+        Assert.AreEqual(esperado.Proveniencia.ToString(), atual.GetProperty("proveniencia").GetString());
         var cliente = atual.GetProperty("cliente");
         Assert.AreEqual(4, cliente.EnumerateObject().Count());
         Assert.AreEqual(esperado.Cliente.Nome, cliente.GetProperty("nome").GetString());

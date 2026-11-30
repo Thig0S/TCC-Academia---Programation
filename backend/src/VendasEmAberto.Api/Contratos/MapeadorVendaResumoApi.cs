@@ -10,6 +10,7 @@ public static class MapeadorVendaResumoApi
 
         return new VendaResumoApiResposta(
             resumo.Id,
+            MapeadorProvenienciaApi.Mapear(resumo.Proveniencia),
             new ClienteApiResposta(
                 resumo.Cliente.Nome,
                 resumo.Cliente.Cpf,

@@ -140,9 +140,11 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual(11_000L, api.TotalRecebidoSemDataCentavos);
         Assert.AreEqual(3, api.RecebimentosSemData.Count);
         Assert.AreEqual(OrigemRecebimentoApi.Entrada, api.RecebimentosSemData[0].Origem);
+        Assert.AreEqual(ProvenienciaRecebimentoApi.Importado, api.RecebimentosSemData[0].Proveniencia);
         Assert.IsNull(api.RecebimentosSemData[0].Forma);
         Assert.AreEqual(7_000L, api.Recebimentos.Single().ValorCentavos);
         Assert.IsNull(api.Recebimentos.Single().Forma);
+        Assert.AreEqual(ProvenienciaRecebimentoApi.Importado, api.Recebimentos.Single().Proveniencia);
         Assert.AreEqual(9_007_199_254_740_993L, api.RecebimentosSemData[0].Venda.Revisao.Valor);
         Assert.AreEqual("\"9007199254740993\"", JsonSerializer.Serialize(api.Revisao));
         Assert.AreEqual(2, armazenamento.Carregamentos);

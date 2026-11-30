@@ -86,6 +86,9 @@ public sealed class ConsultarRelatorioMensalEndpointTests
         CollectionAssert.AreEqual(
             new[] { "Entrada", "HistoricoLote", "Individual", "Individual", "Individual", "Entrada" },
             recebimentos.Select(item => item.GetProperty("origem").GetString()).ToArray());
+        CollectionAssert.AreEqual(
+            Enumerable.Repeat("Nativo", recebimentos.Length).ToArray(),
+            recebimentos.Select(item => item.GetProperty("proveniencia").GetString()).ToArray());
         Assert.AreEqual("Cliente Entrada/Lote", recebimentos[0].GetProperty("venda").GetProperty("cliente").GetProperty("nome").GetString());
         Assert.AreEqual("1", recebimentos[0].GetProperty("venda").GetProperty("revisao").GetString());
 
@@ -297,9 +300,10 @@ public sealed class ConsultarRelatorioMensalEndpointTests
         {
             var atual = recebimentos[indice];
             var baseline = esperado.Recebimentos[indice];
-            Assert.AreEqual(6, atual.EnumerateObject().Count());
+            Assert.AreEqual(7, atual.EnumerateObject().Count());
             Assert.AreEqual(baseline.Id, atual.GetProperty("id").GetString());
             Assert.AreEqual(baseline.Origem.ToString(), atual.GetProperty("origem").GetString());
+            Assert.AreEqual(baseline.Proveniencia.ToString(), atual.GetProperty("proveniencia").GetString());
             Assert.AreEqual(baseline.Data.ToString("yyyy-MM-dd"), atual.GetProperty("data").GetString());
             Assert.AreEqual(baseline.Forma.ToString(), atual.GetProperty("forma").GetString());
             Assert.AreEqual(baseline.ValorCentavos, atual.GetProperty("valorCentavos").GetInt64());
@@ -312,9 +316,10 @@ public sealed class ConsultarRelatorioMensalEndpointTests
         {
             var atual = recebimentosSemData[indice];
             var baseline = esperado.RecebimentosSemData[indice];
-            Assert.AreEqual(5, atual.EnumerateObject().Count());
+            Assert.AreEqual(6, atual.EnumerateObject().Count());
             Assert.AreEqual(baseline.Id, atual.GetProperty("id").GetString());
             Assert.AreEqual(baseline.Origem.ToString(), atual.GetProperty("origem").GetString());
+            Assert.AreEqual(baseline.Proveniencia.ToString(), atual.GetProperty("proveniencia").GetString());
             Assert.AreEqual(baseline.Forma?.ToString(), atual.GetProperty("forma").ValueKind == JsonValueKind.Null
                 ? null
                 : atual.GetProperty("forma").GetString());
@@ -398,8 +403,9 @@ public sealed class ConsultarRelatorioMensalEndpointTests
 
     private static void AssertResumo(JsonElement json, VendaResumoResposta esperado)
     {
-        Assert.AreEqual(15, json.EnumerateObject().Count());
+        Assert.AreEqual(16, json.EnumerateObject().Count());
         Assert.AreEqual(esperado.Id, json.GetProperty("id").GetString());
+        Assert.AreEqual(esperado.Proveniencia.ToString(), json.GetProperty("proveniencia").GetString());
         var cliente = json.GetProperty("cliente");
         Assert.AreEqual(4, cliente.EnumerateObject().Count());
         Assert.AreEqual(esperado.Cliente.Nome, cliente.GetProperty("nome").GetString());
