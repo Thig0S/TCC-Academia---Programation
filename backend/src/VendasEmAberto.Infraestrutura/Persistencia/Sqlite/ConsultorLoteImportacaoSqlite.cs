@@ -67,6 +67,7 @@ public sealed class ConsultorLoteImportacaoSqlite
                     conexao,
                     transacao,
                     loteId,
+                    registro.VersaoFormato,
                     cancellationToken);
                 await transacao.CommitAsync(cancellationToken);
 
@@ -79,7 +80,11 @@ public sealed class ConsultorLoteImportacaoSqlite
                         registro.DataReferencia,
                         registro.IdentificadorVersaoOrigem,
                         registro.RevisaoConfirmada,
-                        totais));
+                        totais,
+                        registro.Finalidade,
+                        registro.EscopoSelecao,
+                        registro.HashFonteSha256,
+                        registro.DigestManifestoSha256));
             }
             catch (OperationCanceledException)
             {

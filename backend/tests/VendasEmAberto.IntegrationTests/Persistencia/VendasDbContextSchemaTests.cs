@@ -54,9 +54,12 @@ public sealed class VendasDbContextSchemaTests
                 "LotesImportacao",
                 "MapeamentosOrigem",
                 "OrigensImportacao",
+                "OrigensFisicasImportacaoV2",
+                "VinculosOrigensImportacaoV2",
                 "Parcelas",
                 "Recebimentos",
                 "TotaisLoteImportacao",
+                "TotaisLoteImportacaoV2",
                 "Vendas"
             },
             tabelas.Where(tabela => !tabela.StartsWith("__", StringComparison.Ordinal)).ToArray());
@@ -106,6 +109,28 @@ public sealed class VendasDbContextSchemaTests
             VALUES ('recebimento-preservado', 0, 'venda-preservada', 'parcela-preservada', 10000);
             """);
 
+        await migrador.MigrateAsync("20261130021039_ProvenienciaELoteImportacao");
+        await ExecutarAsync(
+            contexto,
+            """
+            INSERT INTO LotesImportacao
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada)
+            VALUES ('lote-v1-preservado', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
+                    '2027-01-15', 'fonte-v1-sintetica', 19);
+            INSERT INTO TotaisLoteImportacao
+                (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                 QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                 TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES ('lote-v1-preservado', 'Global', 'GLOBAL', NULL, 1, 1, 1, 10000, 10000, 0, 0);
+            INSERT INTO OrigensImportacao
+                (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, VendaOrigemId, ParcelaOrigemId,
+                 RecebimentoOrigemId, Decisao, AbaCanonica, LinhaCanonica, JustificativaCodigo)
+            VALUES ('lote-v1-preservado', 'ControlePorFora', 2, 'Venda', 'venda-preservada', NULL,
+                    NULL, 'Incluir', NULL, NULL, NULL);
+            INSERT INTO MapeamentosOrigem (LoteId, IdOrigem, TipoRegistro, IdInterno)
+            VALUES ('lote-v1-preservado', 'venda-preservada', 0, 'venda-preservada');
+            """);
+
         await contexto.Database.MigrateAsync();
 
         Assert.AreEqual(37L, Convert.ToInt64(await ConsultarEscalarAsync(
@@ -127,9 +152,21 @@ public sealed class VendasDbContextSchemaTests
         Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
             contexto, "SELECT COUNT(*) FROM Alocacoes WHERE RecebimentoId = 'recebimento-preservado' AND ValorCentavos = 10000;")));
         Assert.AreEqual(3L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM Identificadores;")));
-        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM LotesImportacao;")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM LotesImportacao;")));
+        Assert.AreEqual("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", await ConsultarEscalarAsync(
+            contexto, "SELECT DigestSha256 FROM LotesImportacao WHERE LoteId = 'lote-v1-preservado';"));
+        Assert.AreEqual(19L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT RevisaoConfirmada FROM LotesImportacao WHERE LoteId = 'lote-v1-preservado';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT VersaoFormato FROM LotesImportacao WHERE LoteId = 'lote-v1-preservado';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM TotaisLoteImportacao WHERE LoteId = 'lote-v1-preservado';")));
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
+            contexto, "SELECT COUNT(*) FROM OrigensImportacao WHERE LoteId = 'lote-v1-preservado';")));
+        Assert.IsTrue(await ConsultarEscalarAsync(contexto,
+            "SELECT HashFonteSha256 FROM LotesImportacao WHERE LoteId = 'lote-v1-preservado';") is DBNull);
         Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM pragma_foreign_key_check;")));
-        Assert.AreEqual(2L, Convert.ToInt64(await ConsultarEscalarAsync(
+        Assert.AreEqual(3L, Convert.ToInt64(await ConsultarEscalarAsync(
             contexto, "SELECT COUNT(*) FROM __EFMigrationsHistory;")));
 
         await AssertViolacaoConstraintAsync(
@@ -185,6 +222,66 @@ public sealed class VendasDbContextSchemaTests
                     Id, VendaId, Ordem, Data, Forma, Origem, Proveniencia, ValorCentavos, AcrescimoCentavos, Observacao)
                 VALUES ('recebimento-invalido-tipo', 'venda-importada', 1, NULL, 0, 1, 1, 10000, 0, 'inválido');
                 """));
+    }
+
+    [TestMethod]
+    public async Task SchemaV2_PersisteOrigemFisicaUnicaMultiplosVinculosEContagemZeroComConstraints()
+    {
+        await using var contexto = CriarContexto();
+        await contexto.Database.MigrateAsync();
+        var hash = new string('a', 64);
+        await ExecutarAsync(
+            contexto,
+            $"""
+            INSERT INTO LotesImportacao
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada,
+                 Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256)
+            VALUES ('lote-v2-sintetico', '{hash}', 2, '2027-03-31', 'pacote-sintetico-v2', 1,
+                    'Avaliacao', 'Parcial', '{hash}', '{hash}');
+            INSERT INTO OrigensFisicasImportacaoV2 (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo)
+            VALUES ('lote-v2-sintetico', 'ControlePorFora', 2, 'Incluir', NULL);
+            INSERT INTO VinculosOrigensImportacaoV2
+                (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica)
+            VALUES
+                ('lote-v2-sintetico', 'ControlePorFora', 2, 'Venda', 'v-origem-v2', 'Canonica', 'ControlePorFora', 2),
+                ('lote-v2-sintetico', 'ControlePorFora', 2, 'Parcela', 'p-origem-v2', 'Canonica', 'ControlePorFora', 2),
+                ('lote-v2-sintetico', 'ControlePorFora', 2, 'Recebimento', 'r-origem-v2', 'Canonica', 'ControlePorFora', 2);
+            INSERT INTO TotaisLoteImportacaoV2
+                (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                 QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                 TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+            VALUES ('lote-v2-sintetico', 'Aba', 'PrejuizosParaLancamento2026', 0, 0, 0, 0, 0, 0, 0, 0);
+            """);
+
+        Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(contexto,
+            "SELECT COUNT(DISTINCT AbaOriginal || ':' || LinhaOriginal) FROM OrigensFisicasImportacaoV2 WHERE LoteId = 'lote-v2-sintetico';")));
+        Assert.AreEqual(3L, Convert.ToInt64(await ConsultarEscalarAsync(contexto,
+            "SELECT COUNT(*) FROM VinculosOrigensImportacaoV2 WHERE LoteId = 'lote-v2-sintetico';")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto,
+            "SELECT LinhasOriginaisConferidas FROM TotaisLoteImportacaoV2 WHERE LoteId = 'lote-v2-sintetico';")));
+        Assert.AreEqual(0L, Convert.ToInt64(await ConsultarEscalarAsync(contexto, "SELECT COUNT(*) FROM pragma_foreign_key_check;")));
+
+        await using var conexaoConsulta = new SqliteConnection($"Data Source={_caminhoBanco};Pooling=False");
+        await conexaoConsulta.OpenAsync();
+        var registroV2 = await LeitorRegistroLoteImportacaoSqlite.LerAsync(conexaoConsulta, null, "lote-v2-sintetico", CancellationToken.None);
+        var totaisV2 = await LeitorRegistroLoteImportacaoSqlite.LerTotaisAsync(conexaoConsulta, null, "lote-v2-sintetico", registroV2!.VersaoFormato, CancellationToken.None);
+        Assert.AreEqual(2, registroV2.VersaoFormato);
+        Assert.AreEqual("Avaliacao", registroV2.Finalidade);
+        Assert.AreEqual("Parcial", registroV2.EscopoSelecao);
+        Assert.AreEqual(hash, registroV2.HashFonteSha256);
+        Assert.AreEqual(hash, registroV2.DigestManifestoSha256);
+        Assert.AreEqual(0L, totaisV2.Single().LinhasOriginaisConferidas);
+
+        await AssertViolacaoConstraintAsync(() => ExecutarAsync(contexto,
+            "INSERT INTO LotesImportacao (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada, Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256) VALUES ('lote-v2-sem-hash', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 2, '2027-03-31', 'origem', 1, 'Avaliacao', 'Parcial', NULL, NULL);"));
+        await AssertViolacaoConstraintAsync(() => ExecutarAsync(contexto,
+            $"INSERT INTO LotesImportacao (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada, Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256) VALUES ('lote-v2-versao-futura', '{hash}', 3, '2027-03-31', 'origem', 1, 'Avaliacao', 'Parcial', '{hash}', '{hash}');"));
+        await AssertViolacaoConstraintAsync(() => ExecutarAsync(contexto,
+            $"INSERT INTO LotesImportacao (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada, Finalidade) VALUES ('lote-v1-metadata', '{hash}', 1, '2027-03-31', 'origem', 1, 'Avaliacao');"));
+        await AssertViolacaoConstraintAsync(() => ExecutarAsync(contexto,
+            "INSERT INTO VinculosOrigensImportacaoV2 (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica) VALUES ('lote-v2-sintetico', 'ControlePorFora', 2, 'Venda', 'inventado', 'Relacionada', 'JaEncerrados', 999);"));
+        await AssertViolacaoConstraintAsync(() => ExecutarAsync(contexto,
+            "INSERT INTO OrigensFisicasImportacaoV2 (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo) VALUES ('lote-v2-sintetico', 'JaEncerrados', 3, 'NaoFinanceira', NULL);"));
     }
 
     [TestMethod]
@@ -269,7 +366,7 @@ public sealed class VendasDbContextSchemaTests
         await Assert.ThrowsExactlyAsync<NotSupportedException>(async () =>
             await migrador.MigrateAsync("20261126013015_Inicial"));
 
-        Assert.AreEqual(2L, Convert.ToInt64(await ConsultarEscalarAsync(
+        Assert.AreEqual(3L, Convert.ToInt64(await ConsultarEscalarAsync(
             contexto, "SELECT COUNT(*) FROM __EFMigrationsHistory;")));
         Assert.AreEqual(1L, Convert.ToInt64(await ConsultarEscalarAsync(
             contexto,

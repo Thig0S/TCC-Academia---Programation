@@ -66,7 +66,7 @@ public sealed class BackupBancoSqliteTests
         Assert.AreEqual(1L, await ConsultarEscalarAsync(
             _caminhoDestino,
             "SELECT COUNT(*) FROM MapeamentosOrigem WHERE LoteId = 'lote-backup-sintetico';"));
-        Assert.AreEqual(2L, await ConsultarEscalarAsync(
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(
             _caminhoDestino,
             "SELECT COUNT(*) FROM __EFMigrationsHistory;"));
         Assert.AreEqual(12L, await ConsultarEscalarAsync(

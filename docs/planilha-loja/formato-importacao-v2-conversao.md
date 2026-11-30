@@ -184,6 +184,23 @@ aprova verdade financeira nem substitui a revisão do solicitante/equipe. O resp
 solicitante deve conferir candidatos, ambiguidades e seleção; a equipe deve aprovar
 separadamente hash da fonte, digest do manifesto/lote e totais antes de qualquer carga.
 
+### Persistência v2 e migração local
+
+O schema adiciona metadados opcionais ao lote (todos nulos em v1), e tabelas novas
+`OrigensFisicasImportacaoV2`, `VinculosOrigensImportacaoV2` e
+`TotaisLoteImportacaoV2`. A tabela `OrigensImportacao` e os resumos v1 permanecem
+inalterados; a tabela de totais v2 permite zero coordenadas numa aba selecionada sem
+enfraquecer a constraint v1. Coordenadas físicas são únicas por lote, enquanto os
+vínculos admitem múltiplas entidades numa coordenada e possuem FKs para origem e
+canônica.
+
+Antes de iniciar uma versão que aplique migrations, faça e verifique backup pelo
+procedimento de backup já documentado. A migration v2 preserva lotes e dados v1,
+adiciona esquema aditivo e não converte lote antigo em v2. Não há downgrade: em caso
+de rollback, pare o processo e restaure um backup verificado com uma versão compatível;
+nunca remova tabelas/metadados v2 manualmente. A migration apenas prepara o schema;
+nenhuma seleção é aplicada automaticamente nesta etapa.
+
 ## Limites e aceite
 
 Leitura do original é separada da leitura padronizada: não modifica a fonte, não

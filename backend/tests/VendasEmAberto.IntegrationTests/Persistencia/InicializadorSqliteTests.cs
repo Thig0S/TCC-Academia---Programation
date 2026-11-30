@@ -75,7 +75,7 @@ public sealed class InicializadorSqliteTests
         var resultado = await _inicializador.InicializarAsync(_caminhoBanco);
 
         Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Sucesso>(resultado);
-        Assert.AreEqual(2L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM __EFMigrationsHistory;"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(_caminhoBanco, "SELECT COUNT(*) FROM __EFMigrationsHistory;"));
         Assert.AreEqual(10L, await ConsultarEscalarAsync(
             _caminhoBanco,
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +

@@ -9,7 +9,11 @@ internal sealed record RegistroLoteImportacaoSqlite(
     int VersaoFormato,
     DateOnly DataReferencia,
     string IdentificadorVersaoOrigem,
-    long RevisaoConfirmada);
+    long RevisaoConfirmada,
+    string? Finalidade,
+    string? EscopoSelecao,
+    string? HashFonteSha256,
+    string? DigestManifestoSha256);
 
 internal static class LeitorRegistroLoteImportacaoSqlite
 {
@@ -23,7 +27,8 @@ internal static class LeitorRegistroLoteImportacaoSqlite
         comando.Transaction = transacao;
         comando.CommandText = """
             SELECT LoteId, DigestSha256, VersaoFormato, DataReferencia,
-                   IdentificadorVersaoOrigem, RevisaoConfirmada
+                   IdentificadorVersaoOrigem, RevisaoConfirmada, Finalidade,
+                   EscopoSelecao, HashFonteSha256, DigestManifestoSha256
             FROM LotesImportacao
             WHERE LoteId = $loteId COLLATE BINARY;
             """;
@@ -40,7 +45,11 @@ internal static class LeitorRegistroLoteImportacaoSqlite
             leitor.GetInt32(2),
             DateOnly.ParseExact(leitor.GetString(3), "yyyy-MM-dd", CultureInfo.InvariantCulture),
             leitor.GetString(4),
-            leitor.GetInt64(5));
+            leitor.GetInt64(5),
+            leitor.IsDBNull(6) ? null : leitor.GetString(6),
+            leitor.IsDBNull(7) ? null : leitor.GetString(7),
+            leitor.IsDBNull(8) ? null : leitor.GetString(8),
+            leitor.IsDBNull(9) ? null : leitor.GetString(9));
         if (await leitor.ReadAsync(cancellationToken))
         {
             throw new InvalidDataException("O banco contém mais de um registro para o lote consultado.");
@@ -53,15 +62,22 @@ internal static class LeitorRegistroLoteImportacaoSqlite
         SqliteConnection conexao,
         SqliteTransaction? transacao,
         string loteId,
+        int versaoFormato,
         CancellationToken cancellationToken)
     {
+        var tabela = versaoFormato switch
+        {
+            1 => "TotaisLoteImportacao",
+            2 => "TotaisLoteImportacaoV2",
+            _ => throw new InvalidDataException("Versão de lote não suportada.")
+        };
         await using var comando = conexao.CreateCommand();
         comando.Transaction = transacao;
-        comando.CommandText = """
+        comando.CommandText = $"""
             SELECT Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
                    QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
                    TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos
-            FROM TotaisLoteImportacao
+            FROM "{tabela}"
             WHERE LoteId = $loteId COLLATE BINARY
             ORDER BY Escopo COLLATE BINARY, CodigoEscopo COLLATE BINARY;
             """;

@@ -23,6 +23,7 @@ carteira.
 | Validação do trabalho | `ValidadorTrabalhoRevisaoPlanilhaTests` prepara e edita pacote sintético | Cobertura integral, coordenadas/referências, decisões uniformes por candidato, pendências em inclusão e falsa classificação não financeira recusadas; exclusão completa e auxiliar justificado são aceitos |
 | Exportação v2 | `ExportadorSelecaoPlanilhaTests` e teste de processo usam 1 venda, 1 parcela e 1 recebimento sintéticos vinculados à mesma linha | Seleção parcial, 7 resumos (incluindo abas zeradas), contagem física 1 apesar de 3 vínculos, acréscimo 1.000 centavos, manifesto/digest verificáveis, estabilidade ao reempacotar e alteração do digest por mudança de valor/motivo/fonte |
 | Leitura e prévia v2 | Exportação sintética volta pelo leitor/validador/canonicalizador v2; CLI gera modelo v2 | Mesma linha com 3 tipos de entidade, hash/digest financeiro e vínculos contra manifesto, entidade inventada e versão mista recusadas, abas vazias aceitas com contagem zero e comportamento v1 mantido |
+| Migration/schema v2 | `VendasDbContextSchemaTests`, inicializador e backup com SQLite temporário | Lote/resumos/origens/mapeamentos v1 sobrevivem à migration; metadados v1 permanecem nulos, schema v2 armazena três vínculos na mesma coordenada, total de aba com zero, FKs/constraints recusam estado inválido e consulta SQL seleciona tabela de totais por versão |
 
 Os testes futuros devem ampliar esta matriz sem usar dados reais. Resultados visuais,
 logs, snapshots e traces devem conter apenas os identificadores sintéticos. Um teste
