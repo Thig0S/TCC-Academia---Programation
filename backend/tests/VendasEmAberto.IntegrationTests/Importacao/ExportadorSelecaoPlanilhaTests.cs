@@ -4,7 +4,11 @@ using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
+using VendasEmAberto.Aplicacao.Persistencia;
+using VendasEmAberto.Aplicacao.Comum.Identificadores;
+using Microsoft.EntityFrameworkCore.Storage;
 using VendasEmAberto.Infraestrutura.Importacao;
+using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 
 namespace VendasEmAberto.IntegrationTests.Importacao;
 
@@ -210,6 +214,95 @@ public sealed class ExportadorSelecaoPlanilhaTests
         var segundaLeitura = LeitorPlanilhaImportacaoV2.Ler(caminho);
         Assert.IsTrue(segundaLeitura.Sucesso);
         Assert.AreEqual(primeiroDigest, CanonicalizadorPlanilhaImportacaoV2.CalcularDigest(segundaLeitura.Planilha!));
+    }
+
+    [TestMethod]
+    public async Task AplicarV2_GravaSnapshotManifestoOrigensEVinculosAtomicamenteEReconheceReplay()
+    {
+        DefinirCelula("Parcelas", "D2", "11000", numero: true);
+        var destino = Path.Combine(_diretorioTemporario, "exportacao-para-aplicar");
+        var exportacao = ExportadorSelecaoPlanilha.Exportar(_pacote, destino);
+        Assert.IsTrue(exportacao.Exportada, string.Join(',', exportacao.Erros));
+        var xlsx = Path.Combine(destino, "lote-v2.xlsx");
+        var leitura = LeitorPlanilhaImportacaoV2.Ler(xlsx);
+        var manifesto = JsonSerializer.Deserialize<ManifestoSelecaoPlanilhaV1>(
+            File.ReadAllText(Path.Combine(destino, "manifesto.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.IsTrue(leitura.Sucesso);
+        Assert.IsNotNull(manifesto);
+        var previa = CriadorPreviaPlanilhaImportacaoV2.Criar(leitura.Planilha!, manifesto!);
+        Assert.IsTrue(previa.PodeAplicar, string.Join(',', previa.Erros.Select(erro => $"{erro.Codigo}:{erro.Aba}:{erro.Linha}:{erro.Coluna}")) +
+            " Lote=" + string.Join(';', leitura.Planilha!.Abas["Lote"].Where(l => (string?)l.Campos["escopoConferencia"] == "Aba").Select(l => $"{l.Campos["codigoEscopo"]}:{l.Campos["linhasOriginaisConferidas"]}")) +
+            " Origens=" + string.Join(';', leitura.Planilha.Abas["Origens"].Select(l => $"{l.Campos["abaOriginal"]}:{l.Campos["linhaOriginal"]}")));
+        var banco = Path.Combine(_diretorioTemporario, "banco-v2-sintetico.sqlite");
+        var backup = Path.Combine(_diretorioTemporario, "backup-v2-sintetico.sqlite");
+        Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Sucesso>(await new InicializadorSqlite().InicializarAsync(banco));
+        Assert.AreEqual(CodigoResultadoBackupSqlite.Criado, (await new BackupBancoSqlite().CriarAsync(banco, backup)).Codigo);
+
+        var revisaoDivergente = await new AplicadorLoteImportacaoSqlite().AplicarV2Async(
+            banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 1);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.RevisaoDivergente, revisaoDivergente.Codigo);
+        var manifestoDivergenteAntes = manifesto! with { HashFonteSha256 = new string('b', 64) };
+        var rejeitadaAntes = await new AplicadorLoteImportacaoSqlite().AplicarV2Async(
+            banco, backup, leitura.Planilha!, manifestoDivergenteAntes, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida, rejeitadaAntes.Codigo);
+        var manifestoAusente = await new AplicadorLoteImportacaoSqlite().AplicarV2Async(
+            banco, backup, leitura.Planilha!, null!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida, manifestoAusente.Codigo);
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM LotesImportacao;"));
+        using (var lease = LeaseBancoSqlite.TentarAdquirir(banco))
+        {
+            Assert.IsNotNull(lease);
+            var ocupado = await new AplicadorLoteImportacaoSqlite().AplicarV2Async(
+                banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+            Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.BancoOcupado, ocupado.Codigo);
+        }
+
+        var cancelada = await new AplicadorLoteImportacaoSqlite(
+            new BackupBancoSqlite(), new GeradorIdAplicacaoV2(), new IntervencaoCancelamentoDepoisDasVendas())
+            .AplicarV2Async(banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.Cancelado, cancelada.Codigo);
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM LotesImportacao;"));
+
+        var falhaIntermediaria = new IntervencaoFalhaDepoisDasVendas();
+        var aplicador = new AplicadorLoteImportacaoSqlite(new BackupBancoSqlite(), new GeradorIdAplicacaoV2(), falhaIntermediaria);
+        var comFalha = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.FalhaArmazenamento, comFalha.Codigo);
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM LotesImportacao;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM Vendas;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM OrigensFisicasImportacaoV2;"));
+
+        aplicador = new AplicadorLoteImportacaoSqlite(new BackupBancoSqlite(), new GeradorIdAplicacaoV2(), new IntervencaoRespostaPerdida());
+        var respostaPerdida = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoIndeterminada, respostaPerdida.Codigo);
+        aplicador = new AplicadorLoteImportacaoSqlite();
+        var aplicada = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.JaAplicado, aplicada.Codigo);
+        Assert.AreEqual(1L, aplicada.RevisaoConfirmada);
+
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM LotesImportacao WHERE VersaoFormato = 2 AND Finalidade = 'Avaliacao';"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM OrigensImportacao;"));
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM OrigensFisicasImportacaoV2;"));
+        Assert.AreEqual(3L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM VinculosOrigensImportacaoV2;"));
+        Assert.AreEqual(7L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM TotaisLoteImportacaoV2;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT COUNT(*) FROM TotaisLoteImportacao;"));
+        Assert.AreEqual(0L, await ConsultarEscalarAsync(banco, "SELECT LinhasOriginaisConferidas FROM TotaisLoteImportacaoV2 WHERE Escopo = 'Aba' AND CodigoEscopo = 'PrejuizosParaLancamento2026';"));
+
+        var consulta = await new ConsultorLoteImportacaoSqlite().ConsultarAsync(banco, previa.LoteId!);
+        Assert.AreEqual(CodigoResultadoConsultaLoteImportacaoSqlite.Encontrado, consulta.Codigo);
+        Assert.AreEqual(2, consulta.Lote!.VersaoFormato);
+        Assert.AreEqual(manifesto!.DigestManifestoSha256, consulta.Lote.DigestManifestoSha256);
+        Assert.AreEqual(previa.DigestSha256, consulta.Lote.DigestSha256);
+        Assert.AreEqual(7, consulta.Lote.Totais.Count);
+
+        var replay = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifesto!, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.JaAplicado, replay.Codigo);
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
+
+        var manifestoAlterado = manifesto with { HashFonteSha256 = new string('b', 64) };
+        var divergente = await aplicador.AplicarV2Async(banco, backup, leitura.Planilha!, manifestoAlterado, previa.LoteId!, previa.DigestSha256, 0);
+        Assert.AreEqual(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida, divergente.Codigo);
+        Assert.AreEqual(1L, await ConsultarEscalarAsync(banco, "SELECT Revisao FROM EstadoArmazenamento WHERE Id = 1;"));
     }
 
     private ResultadoExportacaoSelecaoPlanilha Exportar(string nome)
@@ -449,5 +542,49 @@ public sealed class ExportadorSelecaoPlanilhaTests
             numero = (numero - 1) / 26;
         }
         return nome;
+    }
+
+    private static async Task<long> ConsultarEscalarAsync(string caminhoBanco, string sql)
+    {
+        await using var conexao = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={caminhoBanco};Pooling=False");
+        await conexao.OpenAsync();
+        await using var comando = conexao.CreateCommand();
+        comando.CommandText = sql;
+        return Convert.ToInt64(await comando.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
+
+    private sealed class GeradorIdAplicacaoV2 : IGeradorIdentificadores
+    {
+        private int _proximo;
+        public string Gerar() => $"v2-interno-{Interlocked.Increment(ref _proximo):D4}";
+    }
+
+    private sealed class IntervencaoFalhaDepoisDasVendas : IIntervencaoTransacionalAplicacaoLoteSqlite
+    {
+        public Task DepoisDeGravarVendasAsync(CancellationToken cancellationToken) =>
+            throw new IOException("Falha sintética durante a transação.");
+
+        public Task ConfirmarAsync(IDbContextTransaction transacao, CancellationToken cancellationToken) =>
+            transacao.CommitAsync(cancellationToken);
+    }
+
+    private sealed class IntervencaoRespostaPerdida : IIntervencaoTransacionalAplicacaoLoteSqlite
+    {
+        public Task DepoisDeGravarVendasAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public async Task ConfirmarAsync(IDbContextTransaction transacao, CancellationToken cancellationToken)
+        {
+            await transacao.CommitAsync(cancellationToken);
+            throw new IOException("Resposta sintética perdida após commit.");
+        }
+    }
+
+    private sealed class IntervencaoCancelamentoDepoisDasVendas : IIntervencaoTransacionalAplicacaoLoteSqlite
+    {
+        public Task DepoisDeGravarVendasAsync(CancellationToken cancellationToken) =>
+            throw new OperationCanceledException(cancellationToken);
+
+        public Task ConfirmarAsync(IDbContextTransaction transacao, CancellationToken cancellationToken) =>
+            transacao.CommitAsync(cancellationToken);
     }
 }

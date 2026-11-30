@@ -77,7 +77,7 @@ internal sealed class ExecutorImportador
             return MostrarPrevia(argumentos[1]);
         }
 
-        if (argumentos.Length == 7 && Igual(argumentos[0], "aplicar"))
+        if ((argumentos.Length == 7 || argumentos.Length == 9) && Igual(argumentos[0], "aplicar"))
         {
             return await AplicarAsync(argumentos);
         }
@@ -232,17 +232,33 @@ internal sealed class ExecutorImportador
 
     private async Task<int> AplicarAsync(string[] argumentos)
     {
+        if (argumentos.Length == 9 && (!Igual(argumentos[7], "--manifesto") || !Path.IsPathFullyQualified(argumentos[8])))
+            return Erro("Confirmação inválida: informe --manifesto seguido de caminho absoluto.", 2);
+
         if (!long.TryParse(argumentos[6], NumberStyles.None, CultureInfo.InvariantCulture, out var revisao) ||
             revisao < 0)
         {
             return Erro("Revisão inválida; informe um inteiro não negativo.", 2);
         }
 
-        if (!TentarCriarPrevia(argumentos[1], out var previa, out var planilha))
+        var leituraV2 = LeitorPlanilhaImportacaoV2.Ler(argumentos[1]);
+        if (leituraV2.Sucesso && leituraV2.Planilha is not null)
         {
-            return 2;
+            if (!TentarLerManifestoV2(argumentos[1], out var manifesto, argumentos.Length == 9 ? argumentos[8] : null))
+                return Erro("Manifesto da seleção ausente ou inválido; nenhuma carga foi iniciada.", 2);
+            var previaV2 = CriadorPreviaPlanilhaImportacaoV2.Criar(leituraV2.Planilha, manifesto!);
+            if (!previaV2.PodeAplicar)
+            {
+                EscreverDiagnosticos(previaV2.Erros);
+                return 2;
+            }
+
+            var resultadoV2 = await _criarAplicador().AplicarV2Async(
+                argumentos[2], argumentos[3], leituraV2.Planilha, manifesto!, argumentos[4], argumentos[5], revisao);
+            return MapearResultadoAplicacao(resultadoV2);
         }
 
+        if (!TentarCriarPrevia(argumentos[1], out var previa, out var planilha)) return 2;
         var resultado = await _criarAplicador().AplicarAsync(
             argumentos[2],
             argumentos[3],
@@ -251,7 +267,11 @@ internal sealed class ExecutorImportador
             argumentos[5],
             revisao);
 
-        return resultado.Codigo switch
+        return MapearResultadoAplicacao(resultado);
+    }
+
+    private static int MapearResultadoAplicacao(ResultadoAplicacaoLoteSqlite resultado) =>
+        resultado.Codigo switch
         {
             CodigoResultadoAplicacaoLoteSqlite.Aplicado => SucessoAplicacao("Lote aplicado", resultado.RevisaoConfirmada),
             CodigoResultadoAplicacaoLoteSqlite.JaAplicado => SucessoAplicacao("Lote já aplicado; nenhuma alteração realizada", resultado.RevisaoConfirmada),
@@ -278,7 +298,6 @@ internal sealed class ExecutorImportador
                 "A revisão do banco atingiu o limite suportado.", 2),
             _ => Erro("Banco ou armazenamento indisponível; nenhuma repetição foi tentada.", 4)
         };
-    }
 
     private static async Task<int> ConsultarLoteAsync(string caminhoBanco, string loteId)
     {
@@ -455,12 +474,17 @@ internal sealed class ExecutorImportador
         return true;
     }
 
-    private static bool TentarLerManifestoV2(string caminhoPlanilha, out ManifestoSelecaoPlanilhaV1? manifesto)
+    private static bool TentarLerManifestoV2(
+        string caminhoPlanilha,
+        out ManifestoSelecaoPlanilhaV1? manifesto,
+        string? caminhoManifesto = null)
     {
         manifesto = null;
         try
         {
-            var arquivo = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(caminhoPlanilha))!, "manifesto.json");
+            var arquivo = caminhoManifesto is null
+                ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(caminhoPlanilha))!, "manifesto.json")
+                : Path.GetFullPath(caminhoManifesto);
             if (!File.Exists(arquivo)) return false;
             manifesto = JsonSerializer.Deserialize<ManifestoSelecaoPlanilhaV1>(File.ReadAllText(arquivo), new JsonSerializerOptions(JsonSerializerDefaults.Web));
             return manifesto is not null;
@@ -534,7 +558,7 @@ internal sealed class ExecutorImportador
 
     private static void EscreverUso() => Console.Error.WriteLine(
         "Uso: modelo <xlsx-absoluto> | modelo-v2 <xlsx-absoluto> | preparar-original <origem.xlsx-absoluto> <diretorio-novo-absoluto> <referencia-ISO> | exportar-selecao <diretorio-trabalho> <diretorio-novo> | validar <xlsx-absoluto> | previa <xlsx-absoluto> | " +
-        "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> | " +
+        "aplicar <xlsx-absoluto> <banco-absoluto> <backup-absoluto> <loteId> <digest-SHA256> <revisao> [--manifesto <json-absoluto>] | " +
         "consultar-lote <banco-absoluto> <loteId> | backup <origem-absoluta> <destino-novo-absoluto> | " +
         "restaurar <backup-absoluto> <destino-absoluto> --confirmar-destino <mesmo-destino-absoluto>");
 }

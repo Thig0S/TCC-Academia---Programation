@@ -151,9 +151,13 @@ VendasEmAberto.Importador modelo-v2 <destino.xlsx>
 
 `modelo <destino.xlsx>` continua produzindo v1. `validar` e `previa` selecionam o
 contrato estrutural pela versão; v2 exige `manifesto.json` ao lado do XLSX e valida
-origens/vínculos contra esse manifesto. `aplicar` continua restrito a v1 até concluir
-a tarefa de aplicação v2; v1 não muda seu digest/canonicalização. Carga v2 exigirá
-manifesto correspondente e autorização posterior separada. `preparar-original` está ligado à CLI. Seu código zero significa
+origens/vínculos contra esse manifesto. Para v2, `aplicar` aceita
+`--manifesto <json-absoluto>` para indicar explicitamente o arquivo vinculado; sem a
+flag, usa `manifesto.json` adjacente ao XLSX. Antes da transação, lote, digest
+canônico do XLSX, hash-fonte, digest do manifesto e vínculos são revalidados. A
+confirmação é uma ação local explícita por loteId/digest/revisão, não aprovação de
+equipe nem autorização para usar a fonte real; v1 mantém seu digest/canonicalização.
+`preparar-original` está ligado à CLI. Seu código zero significa
 apenas que o pacote privado foi criado; decisões continuam `Revisar`, sem aprovação
 de equipe, criação de lote, aplicação ou acesso ao SQLite. Não executar contra a fonte
 real sem autorização específica para essa etapa.

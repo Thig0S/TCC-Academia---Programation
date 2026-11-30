@@ -64,7 +64,6 @@ public sealed class AplicadorLoteImportacaoSqlite
             return Resultado(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida);
         }
 
-        LotePreparado lote;
         var preparacao = TentarPrepararLote(
             planilha,
             loteIdConfirmado,
@@ -75,7 +74,142 @@ public sealed class AplicadorLoteImportacaoSqlite
             return Resultado(preparacao.CodigoFalha);
         }
 
-        lote = preparacao.Lote;
+        return await AplicarPreparadoAsync(
+            caminhoBancoAbsoluto,
+            caminhoBackupVerificadoAbsoluto,
+            revisaoEsperada,
+            preparacao.Lote,
+            cancellationToken);
+    }
+
+    public async Task<ResultadoAplicacaoLoteSqlite> AplicarV2Async(
+        string caminhoBancoAbsoluto,
+        string caminhoBackupVerificadoAbsoluto,
+        PlanilhaImportacaoV2 planilha,
+        ManifestoSelecaoPlanilhaV1 manifesto,
+        string loteIdConfirmado,
+        string digestSha256Confirmado,
+        long revisaoEsperada,
+        CancellationToken cancellationToken = default)
+    {
+        if (planilha is null || manifesto is null || string.IsNullOrWhiteSpace(loteIdConfirmado) ||
+            string.IsNullOrWhiteSpace(digestSha256Confirmado) || revisaoEsperada < 0)
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida);
+
+        PreviaPlanilhaImportacaoV2 previaV2;
+        try
+        {
+            previaV2 = CriadorPreviaPlanilhaImportacaoV2.Criar(planilha, manifesto);
+        }
+        catch (Exception excecao) when (excecao is InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+        {
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida);
+        }
+
+        if (!previaV2.PodeAplicar)
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida);
+        if (!string.Equals(previaV2.LoteId, loteIdConfirmado, StringComparison.Ordinal) ||
+            !string.Equals(previaV2.DigestSha256, digestSha256Confirmado, StringComparison.Ordinal))
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida);
+
+        var origensFisicas = Linhas(planilha, "Origens").Select(linha => new OrigemFisicaImportacaoV2Linha
+        {
+            LoteId = previaV2.LoteId!,
+            AbaOriginal = TextoObrigatorio(linha, "abaOriginal"),
+            LinhaOriginal = checked((int)InteiroObrigatorio(linha, "linhaOriginal")),
+            Decisao = TextoObrigatorio(linha, "decisao"),
+            JustificativaCodigo = TextoOpcional(linha, "justificativaCodigo")
+        }).ToArray();
+        var vinculos = Linhas(planilha, "VinculosOrigens").Select(linha => new VinculoOrigemImportacaoV2Linha
+        {
+            LoteId = previaV2.LoteId!,
+            AbaOriginal = TextoObrigatorio(linha, "abaOriginal"),
+            LinhaOriginal = checked((int)InteiroObrigatorio(linha, "linhaOriginal")),
+            TipoRegistro = TextoObrigatorio(linha, "tipoRegistro"),
+            EntidadeOrigemId = TextoObrigatorio(linha, "entidadeOrigemId"),
+            Papel = TextoObrigatorio(linha, "papel"),
+            AbaCanonica = TextoObrigatorio(linha, "abaCanonica"),
+            LinhaCanonica = checked((int)InteiroObrigatorio(linha, "linhaCanonica"))
+        }).ToArray();
+        var totaisV2 = previaV2.Resumos.Select(resumo => new TotalLoteImportacaoV2Linha
+        {
+            LoteId = previaV2.LoteId!,
+            Escopo = resumo.Escopo,
+            CodigoEscopo = resumo.CodigoEscopo,
+            LinhasOriginaisConferidas = resumo.Escopo == "Aba"
+                ? checked((int)InteiroObrigatorio(Linhas(planilha, "Lote").Single(linha =>
+                    TextoObrigatorio(linha, "escopoConferencia") == resumo.Escopo &&
+                    TextoObrigatorio(linha, "codigoEscopo") == resumo.CodigoEscopo), "linhasOriginaisConferidas"))
+                : null,
+            QuantidadeVendas = resumo.Totais.QuantidadeVendas,
+            QuantidadeParcelas = resumo.Totais.QuantidadeParcelas,
+            QuantidadeRecebimentos = resumo.Totais.QuantidadeRecebimentos,
+            TotalBaseCentavos = ConverterTotal(resumo.Totais.TotalBaseCentavos),
+            TotalRecebidoDatadoCentavos = ConverterTotal(resumo.Totais.TotalRecebidoDatadoCentavos),
+            TotalRecebidoSemDataCentavos = ConverterTotal(resumo.Totais.TotalRecebidoSemDataCentavos),
+            TotalAcrescimosCentavos = ConverterTotal(resumo.Totais.TotalAcrescimosCentavos)
+        }).ToArray();
+
+        var loteLinha = Linhas(planilha, "Lote").First();
+        var planilhaFinanceira = ValidadorSemanticoPlanilhaImportacaoV2.CriarModeloFinanceiroV1(
+            planilha,
+            Linhas(planilha, "Origens").ToDictionary(
+                linha => (TextoObrigatorio(linha, "abaOriginal"), InteiroObrigatorio(linha, "linhaOriginal")),
+                linha => linha),
+            Linhas(planilha, "VinculosOrigens"));
+        LotePreparado loteFinanceiro;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var previaFinanceira = CriadorPreviaPlanilhaImportacaoV1.Criar(planilhaFinanceira);
+            if (previaFinanceira.LoteId != previaV2.LoteId || !previaFinanceira.DataReferencia.HasValue)
+                return Resultado(CodigoResultadoAplicacaoLoteSqlite.PreviaInvalida);
+            loteFinanceiro = PrepararLote(planilhaFinanceira, previaFinanceira);
+        }
+        catch (OperationCanceledException)
+        {
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.Cancelado);
+        }
+        catch (Exception excecao) when (excecao is InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+        {
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.CandidatoInvalido);
+        }
+
+        var loteV2 = loteFinanceiro with
+        {
+            DigestSha256 = previaV2.DigestSha256,
+            VersaoFormato = 2,
+            Finalidade = TextoObrigatorio(loteLinha, "finalidade"),
+            EscopoSelecao = TextoObrigatorio(loteLinha, "escopoSelecao"),
+            HashFonteSha256 = TextoObrigatorio(loteLinha, "hashFonteSha256"),
+            DigestManifestoSha256 = TextoObrigatorio(loteLinha, "digestManifestoSha256"),
+            Origens = [],
+            OrigemFisicaV2 = origensFisicas,
+            VinculoOrigemV2 = vinculos,
+            TotalLoteV2 = totaisV2
+        };
+
+        return await AplicarPreparadoAsync(
+            caminhoBancoAbsoluto,
+            caminhoBackupVerificadoAbsoluto,
+            revisaoEsperada,
+            loteV2,
+            cancellationToken);
+    }
+
+    private async Task<ResultadoAplicacaoLoteSqlite> AplicarPreparadoAsync(
+        string caminhoBancoAbsoluto,
+        string caminhoBackupVerificadoAbsoluto,
+        long revisaoEsperada,
+        LotePreparado lote,
+        CancellationToken cancellationToken)
+    {
+        if (!CaminhoBancoSqlite.TentarNormalizar(caminhoBancoAbsoluto, out var caminhoBanco, out _) ||
+            !CaminhoBancoSqlite.TentarNormalizar(caminhoBackupVerificadoAbsoluto, out var caminhoBackup, out _) ||
+            CaminhosIguais(caminhoBanco, caminhoBackup))
+            return Resultado(CodigoResultadoAplicacaoLoteSqlite.CaminhoInvalido);
+        if (revisaoEsperada < 0) return Resultado(CodigoResultadoAplicacaoLoteSqlite.ConfirmacaoInvalida);
+
         if (!File.Exists(caminhoBanco) || Directory.Exists(caminhoBanco))
         {
             return Resultado(CodigoResultadoAplicacaoLoteSqlite.BancoAusente);
@@ -108,7 +242,7 @@ public sealed class AplicadorLoteImportacaoSqlite
                     transacao: null,
                     lote.LoteId,
                     cancellationToken);
-                var reconhecimento = ReconhecerLote(lotePreexistente, lote.DigestSha256);
+                var reconhecimento = ReconhecerLote(lotePreexistente, lote);
                 if (reconhecimento is not null)
                 {
                     return reconhecimento;
@@ -136,7 +270,7 @@ public sealed class AplicadorLoteImportacaoSqlite
                         transacaoSqlite,
                         lote.LoteId,
                         cancellationToken);
-                    reconhecimento = ReconhecerLote(loteNaTransacao, lote.DigestSha256);
+                    reconhecimento = ReconhecerLote(loteNaTransacao, lote);
                     if (reconhecimento is not null)
                     {
                         return reconhecimento;
@@ -207,6 +341,7 @@ public sealed class AplicadorLoteImportacaoSqlite
                     await GravarOrigensAsync(conexao, transacaoSqlite, lote, cancellationToken);
                     await GravarMapeamentosAsync(conexao, transacaoSqlite, lote, cancellationToken);
                     await GravarTotaisAsync(conexao, transacaoSqlite, lote, cancellationToken);
+                    await GravarProvenienciaV2Async(conexao, transacaoSqlite, lote, cancellationToken);
 
                     cancellationToken.ThrowIfCancellationRequested();
                     var reaberturaNaTransacao = await _leitor.CarregarNaTransacaoAtualAsync(
@@ -541,6 +676,9 @@ public sealed class AplicadorLoteImportacaoSqlite
             "Alocacoes",
             "LotesImportacao",
             "TotaisLoteImportacao",
+            "OrigensFisicasImportacaoV2",
+            "VinculosOrigensImportacaoV2",
+            "TotaisLoteImportacaoV2",
             "OrigensImportacao",
             "MapeamentosOrigem"
         ];
@@ -595,16 +733,23 @@ public sealed class AplicadorLoteImportacaoSqlite
             transacao,
             """
             INSERT INTO LotesImportacao
-                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada)
+                (LoteId, DigestSha256, VersaoFormato, DataReferencia, IdentificadorVersaoOrigem, RevisaoConfirmada,
+                 Finalidade, EscopoSelecao, HashFonteSha256, DigestManifestoSha256)
             VALUES
-                ($loteId, $digest, 1, $referencia, $versaoOrigem, $revisao);
+                ($loteId, $digest, $versao, $referencia, $versaoOrigem, $revisao,
+                 $finalidade, $escopo, $hashFonte, $digestManifesto);
             """,
             cancellationToken,
             ("$loteId", lote.LoteId),
             ("$digest", lote.DigestSha256),
+            ("$versao", lote.VersaoFormato),
             ("$referencia", FormatarData(lote.DataReferencia)),
             ("$versaoOrigem", lote.IdentificadorVersaoOrigem),
-            ("$revisao", revisao));
+            ("$revisao", revisao),
+            ("$finalidade", lote.Finalidade),
+            ("$escopo", lote.EscopoSelecao),
+            ("$hashFonte", lote.HashFonteSha256),
+            ("$digestManifesto", lote.DigestManifestoSha256));
 
     private static async Task GravarIdentificadoresAsync(
         SqliteConnection conexao,
@@ -823,6 +968,7 @@ public sealed class AplicadorLoteImportacaoSqlite
         LotePreparado lote,
         CancellationToken cancellationToken)
     {
+        if (lote.VersaoFormato == 2) return;
         foreach (var total in lote.Totais)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -850,6 +996,55 @@ public sealed class AplicadorLoteImportacaoSqlite
                 ("$datado", total.TotalRecebidoDatadoCentavos),
                 ("$semData", total.TotalRecebidoSemDataCentavos),
                 ("$acrescimos", total.TotalAcrescimosCentavos));
+        }
+    }
+
+    private static async Task GravarProvenienciaV2Async(
+        SqliteConnection conexao,
+        SqliteTransaction transacao,
+        LotePreparado lote,
+        CancellationToken cancellationToken)
+    {
+        if (lote.VersaoFormato != 2) return;
+        foreach (var origem in lote.OrigensFisicasV2)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ExecutarAsync(conexao, transacao,
+                "INSERT INTO OrigensFisicasImportacaoV2 (LoteId, AbaOriginal, LinhaOriginal, Decisao, JustificativaCodigo) VALUES ($loteId, $aba, $linha, $decisao, $justificativa);",
+                cancellationToken,
+                ("$loteId", origem.LoteId), ("$aba", origem.AbaOriginal), ("$linha", origem.LinhaOriginal),
+                ("$decisao", origem.Decisao), ("$justificativa", origem.JustificativaCodigo));
+        }
+
+        foreach (var vinculo in lote.VinculosV2)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ExecutarAsync(conexao, transacao,
+                "INSERT INTO VinculosOrigensImportacaoV2 (LoteId, AbaOriginal, LinhaOriginal, TipoRegistro, EntidadeOrigemId, Papel, AbaCanonica, LinhaCanonica) VALUES ($loteId, $aba, $linha, $tipo, $entidade, $papel, $abaCanonica, $linhaCanonica);",
+                cancellationToken,
+                ("$loteId", vinculo.LoteId), ("$aba", vinculo.AbaOriginal), ("$linha", vinculo.LinhaOriginal),
+                ("$tipo", vinculo.TipoRegistro), ("$entidade", vinculo.EntidadeOrigemId), ("$papel", vinculo.Papel),
+                ("$abaCanonica", vinculo.AbaCanonica), ("$linhaCanonica", vinculo.LinhaCanonica));
+        }
+
+        foreach (var total in lote.TotaisV2)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ExecutarAsync(conexao, transacao,
+                """
+                INSERT INTO TotaisLoteImportacaoV2
+                    (LoteId, Escopo, CodigoEscopo, LinhasOriginaisConferidas, QuantidadeVendas,
+                     QuantidadeParcelas, QuantidadeRecebimentos, TotalBaseCentavos,
+                     TotalRecebidoDatadoCentavos, TotalRecebidoSemDataCentavos, TotalAcrescimosCentavos)
+                VALUES ($loteId, $escopo, $codigo, $linhas, $vendas, $parcelas, $recebimentos,
+                        $base, $datado, $semData, $acrescimos);
+                """,
+                cancellationToken,
+                ("$loteId", total.LoteId), ("$escopo", total.Escopo), ("$codigo", total.CodigoEscopo),
+                ("$linhas", total.LinhasOriginaisConferidas), ("$vendas", total.QuantidadeVendas),
+                ("$parcelas", total.QuantidadeParcelas), ("$recebimentos", total.QuantidadeRecebimentos),
+                ("$base", total.TotalBaseCentavos), ("$datado", total.TotalRecebidoDatadoCentavos),
+                ("$semData", total.TotalRecebidoSemDataCentavos), ("$acrescimos", total.TotalAcrescimosCentavos));
         }
     }
 
@@ -1007,6 +1202,11 @@ public sealed class AplicadorLoteImportacaoSqlite
         string aba) =>
         planilha.Abas.TryGetValue(aba, out var linhas) ? linhas : [];
 
+    private static IReadOnlyList<LinhaPlanilhaImportacaoV1> Linhas(
+        PlanilhaImportacaoV2 planilha,
+        string aba) =>
+        planilha.Abas.TryGetValue(aba, out var linhas) ? linhas : [];
+
     private static string TextoObrigatorio(LinhaPlanilhaImportacaoV1 linha, string campo) =>
         linha.Campos.TryGetValue(campo, out var valor) && valor is string texto && !string.IsNullOrWhiteSpace(texto)
             ? texto
@@ -1039,14 +1239,20 @@ public sealed class AplicadorLoteImportacaoSqlite
 
     private static ResultadoAplicacaoLoteSqlite? ReconhecerLote(
         RegistroLoteImportacaoSqlite? registrado,
-        string digestEsperado)
+        LotePreparado esperado)
     {
         if (registrado is null)
         {
             return null;
         }
 
-        return string.Equals(registrado.DigestSha256, digestEsperado, StringComparison.Ordinal)
+        var corresponde = registrado.VersaoFormato == esperado.VersaoFormato &&
+                          string.Equals(registrado.DigestSha256, esperado.DigestSha256, StringComparison.Ordinal) &&
+                          registrado.Finalidade == esperado.Finalidade &&
+                          registrado.EscopoSelecao == esperado.EscopoSelecao &&
+                          registrado.HashFonteSha256 == esperado.HashFonteSha256 &&
+                          registrado.DigestManifestoSha256 == esperado.DigestManifestoSha256;
+        return corresponde
             ? new ResultadoAplicacaoLoteSqlite(
                 CodigoResultadoAplicacaoLoteSqlite.JaAplicado,
                 registrado.RevisaoConfirmada)
@@ -1092,5 +1298,18 @@ public sealed class AplicadorLoteImportacaoSqlite
         IReadOnlyList<Venda> Vendas,
         IReadOnlyList<MapeamentoOrigemLinha> Mapeamentos,
         IReadOnlyList<OrigemImportacaoLinha> Origens,
-        IReadOnlyList<TotalLoteImportacaoLinha> Totais);
+        IReadOnlyList<TotalLoteImportacaoLinha> Totais,
+        int VersaoFormato = 1,
+        string? Finalidade = null,
+        string? EscopoSelecao = null,
+        string? HashFonteSha256 = null,
+        string? DigestManifestoSha256 = null,
+        IReadOnlyList<OrigemFisicaImportacaoV2Linha>? OrigemFisicaV2 = null,
+        IReadOnlyList<VinculoOrigemImportacaoV2Linha>? VinculoOrigemV2 = null,
+        IReadOnlyList<TotalLoteImportacaoV2Linha>? TotalLoteV2 = null)
+    {
+        public IReadOnlyList<OrigemFisicaImportacaoV2Linha> OrigensFisicasV2 => OrigemFisicaV2 ?? [];
+        public IReadOnlyList<VinculoOrigemImportacaoV2Linha> VinculosV2 => VinculoOrigemV2 ?? [];
+        public IReadOnlyList<TotalLoteImportacaoV2Linha> TotaisV2 => TotalLoteV2 ?? [];
+    }
 }
