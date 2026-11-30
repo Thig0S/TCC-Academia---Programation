@@ -598,6 +598,28 @@ describe('FonteVendasHttp', () => {
     edicaoRequest.flush(detalheWire());
     expect((await edicaoPendente).tipo).toBe('sucesso');
 
+    const edicaoLegadaPendente = firstValueFrom(
+      fonte.editarCliente({
+        comando: {
+          ...comandoEdicao(),
+          cliente: { nome: 'Cliente legado', cpf: null, telefone: null },
+        },
+        ...base,
+      }),
+    );
+    const edicaoLegadaRequest = backend.expectOne('/api/v1/vendas/cliente');
+    expect(edicaoLegadaRequest.request.body).toEqual({
+      vendaId,
+      nome: 'Cliente legado',
+      cpf: null,
+      telefone: null,
+      descricao: null,
+      referencia,
+      revisaoEsperada: revisaoObservada,
+    });
+    edicaoLegadaRequest.flush(detalheWire());
+    expect((await edicaoLegadaPendente).tipo).toBe('sucesso');
+
     const statusPendente = firstValueFrom(
       fonte.alterarStatus({
         comando: { vendaId, status: 'Prejuízo' },

@@ -59,7 +59,11 @@
     novalidate
     (submit)="confirmar($event)"
   >
-    <app-identificacao-cliente [campos]="campos" />
+    <app-identificacao-cliente
+      [campos]="campos"
+      [cpfLegadoAusente]="cpfLegadoAusente()"
+      [telefoneLegadoAusente]="telefoneLegadoAusente()"
+    />
     @if (mensagem()) {
       <p
         class="mb-3 rounded-lg border border-control-border bg-surface-muted px-3 py-2 text-sm text-error"

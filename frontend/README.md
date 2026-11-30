@@ -5418,3 +5418,32 @@ fase-006-integracao-angular --strict`: aprovados.
 Os testes de componente usam `FonteVendas` simulada e o E2E de formulários percorre a
 demonstração; não são teste browser/API/SQLite real. Esse cenário permanece pendente
 em INT-06.2. Zoom nativo de 200% não foi verificado nesta tarefa.
+
+## OpenSpec `importacao-planilha` — tarefa 7.3 — edição cadastral importada (30/11/2026)
+
+Na edição, a autorização para manter CPF/telefone nulo é derivada do detalhe carregado:
+a venda precisa ter proveniência `Importada`, o campo correspondente já precisa estar
+ausente e a consulta local precisa fornecer revisão válida. Não há checkbox, parâmetro ou
+flag pública de legado. Campo ausente pode ser completado com valor válido; um contato
+conhecido continua obrigatório e não pode ser apagado. A ajuda acessível junto ao campo
+explica essa diferença. Cadastro novo permanece obrigatório nos temas claro e escuro; a
+fonte demonstrativa também continua recusando identificação incompleta.
+
+Após conflito, rascunho e ausências permanecem; a edição só pode ser reenviada depois de
+recarregar explicitamente o detalhe e adquirir nova revisão. As verificações usam somente
+detalhes e payloads sintéticos, sem planilha, API ou banco operacional.
+
+Verificações executadas:
+
+- `npm.cmd test -- --watch=false`: **567 testes em 44 arquivos** aprovados; inclui
+  preservação/preenchimento de null legado, remoção inválida com foco, conflito com
+  reconsulta explícita, revisão ausente, corpo HTTP null e obrigatoriedade do cadastro
+  nos dois temas.
+- `npm.cmd run build`: aprovado, **340,50 kB** iniciais; `npm.cmd run format:check` e
+  `git diff --check`: aprovados.
+- `dotnet test ... --filter FullyQualifiedName~EditarClienteVendaHandlerTests`: **4/4**;
+  `dotnet test ... --filter FullyQualifiedName~EditarClienteVendaEndpointTests`: **3/3**.
+  Os testes de endpoint usam host/SQLite temporários sintéticos; não acessam base real.
+
+Esses testes de componente e integração não constituem E2E browser/API/SQLite. A
+verificação browser→API→SQLite permanece na tarefa 7.6; não foi feito aceite operacional.

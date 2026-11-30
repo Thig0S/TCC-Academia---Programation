@@ -1,6 +1,7 @@
 import {
   converterCadastro,
   converterEdicao,
+  errosEdicaoCliente,
   converterRecebimento,
   copiarCliente,
   iniciarCadastro,
@@ -107,6 +108,67 @@ describe('Adaptadores puros de rascunhos', () => {
     copia.nome = 'Outro';
     expect(rascunho.nome).toBe('Cliente DEMO');
     expect(copia.descricao).toBe('');
+  });
+
+  it('permite somente preservar ou completar nulls importados já ausentes', () => {
+    const original = {
+      proveniencia: 'Importada' as const,
+      revisao: '12',
+      cliente: { nome: 'Cliente legado', cpf: null, telefone: null, descricao: null },
+    };
+    const rascunho = { ...cadastro(), cpf: '', telefone: '' };
+    const preservada = converterEdicao(rascunho, 'venda/importada', original);
+
+    expect(errosEdicaoCliente(rascunho, original)).toEqual({});
+    expect(preservada).toMatchObject({
+      tipo: 'sucesso',
+      comando: {
+        vendaId: 'venda/importada',
+        cliente: { cpf: null, telefone: null },
+      },
+    });
+
+    const completada = converterEdicao(
+      { ...rascunho, cpf: '529.982.247-25' },
+      'venda/importada',
+      original,
+    );
+    expect(completada).toMatchObject({
+      tipo: 'sucesso',
+      comando: { cliente: { cpf: '529.982.247-25', telefone: null } },
+    });
+
+    const cpfConhecido = {
+      proveniencia: 'Importada' as const,
+      revisao: '12',
+      cliente: { ...original.cliente, cpf: '52998224725' },
+    };
+    const telefoneConhecido = {
+      proveniencia: 'Importada' as const,
+      revisao: '12',
+      cliente: { ...original.cliente, telefone: '11912345678' },
+    };
+    expect(converterEdicao(rascunho, 'venda/importada', cpfConhecido)).toMatchObject({
+      tipo: 'invalido',
+      erros: { cpf: expect.any(String) },
+    });
+    expect(converterEdicao(rascunho, 'venda/importada', telefoneConhecido)).toMatchObject({
+      tipo: 'invalido',
+      erros: { telefone: expect.any(String) },
+    });
+    expect(converterEdicao(rascunho, 'venda/nativa', null)).toMatchObject({
+      tipo: 'invalido',
+      erros: { cpf: expect.any(String), telefone: expect.any(String) },
+    });
+    expect(
+      converterEdicao({ ...rascunho, cpf: '11111111111' }, 'venda/importada', original),
+    ).toMatchObject({ tipo: 'invalido', erros: { cpf: expect.any(String) } });
+    expect(
+      converterEdicao(rascunho, 'venda/importada', { ...original, revisao: null }),
+    ).toMatchObject({
+      tipo: 'invalido',
+      erros: { cpf: expect.any(String), telefone: expect.any(String) },
+    });
   });
 
   it.each(['0', '1,001', '1.5', '1e3', '90071992547409,92'])(

@@ -46,7 +46,12 @@ export interface ComandoCadastro {
 /** Correção por venda, sem campos financeiros ou temporais editáveis. */
 export interface ComandoEdicaoCliente {
   readonly vendaId: string;
-  readonly cliente: ComandoCadastro['cliente'];
+  readonly cliente: {
+    readonly nome: string;
+    readonly cpf: string | null;
+    readonly telefone: string | null;
+    readonly descricao?: string | null;
+  };
 }
 
 export interface ComandoMudancaStatus {

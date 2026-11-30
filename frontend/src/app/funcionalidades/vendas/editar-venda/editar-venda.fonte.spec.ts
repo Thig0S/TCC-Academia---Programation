@@ -54,6 +54,19 @@ function detalhe(
   };
 }
 
+function detalheImportado(
+  revisao: string | null = '12',
+  cliente: VendaResumoLeitura['cliente'] = {
+    nome: 'Cliente legado',
+    cpf: null,
+    telefone: null,
+    descricao: null,
+  },
+): VendaDetalheLeitura {
+  const base = detalhe(idInicial, revisao, cliente);
+  return { ...base, resumo: { ...base.resumo, proveniencia: 'Importada' } };
+}
+
 function sucesso(valor = detalhe()): Resultado<VendaDetalheLeitura> {
   return { tipo: 'sucesso', valor, mensagem: 'Dados do cliente atualizados.' };
 }
@@ -62,7 +75,9 @@ function colecao(): ColecaoVendasLeitura {
   return { colecao: 'abertas', referencia, revisao: '12', vendas: [] };
 }
 
-function clienteLeitura(cliente: ComandoCadastro['cliente']): VendaResumoLeitura['cliente'] {
+function clienteLeitura(
+  cliente: Parameters<FonteVendas['editarCliente']>[0]['comando']['cliente'],
+): VendaResumoLeitura['cliente'] {
   return {
     nome: cliente.nome,
     cpf: cliente.cpf,
@@ -252,6 +267,99 @@ describe('Edição pela fonte assíncrona', () => {
     });
   });
 
+  it('preserva contatos ausentes só na venda importada e envia null após conferir a revisão', async () => {
+    const legado = detalheImportado();
+    const editar = vi.fn((_entrada: Parameters<FonteVendas['editarCliente']>[0]) =>
+      of(sucesso(legado)),
+    );
+    fonte = criarFonte(() => of(sucesso(legado)), editar);
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+    const { harness, pagina, enviar } = await abrir();
+
+    expect(pagina.querySelector<HTMLInputElement>('#cpf-cliente')?.value).toBe('');
+    expect(pagina.querySelector<HTMLInputElement>('#telefone-cliente')?.value).toBe('');
+    expect(pagina.textContent).toContain('Ausente na origem importada');
+    expect(pagina.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(false);
+    enviar();
+    await harness.fixture.whenStable();
+
+    expect(editar).toHaveBeenCalledTimes(1);
+    expect(editar.mock.calls[0]?.[0]).toEqual({
+      comando: {
+        vendaId: idInicial,
+        cliente: {
+          nome: 'Cliente legado',
+          cpf: null,
+          telefone: null,
+          descricao: '',
+        },
+      },
+      revisaoEsperada: '12',
+    });
+  });
+
+  it('permite completar nulls válidos e depois bloqueia remoção do contato conhecido com foco', async () => {
+    let atual = detalheImportado();
+    const editar = vi.fn((entrada: Parameters<FonteVendas['editarCliente']>[0]) => {
+      atual = detalheImportado('13', {
+        nome: entrada.comando.cliente.nome,
+        cpf: entrada.comando.cliente.cpf,
+        telefone: entrada.comando.cliente.telefone,
+        descricao: entrada.comando.cliente.descricao ?? null,
+      });
+      return of(sucesso(atual));
+    });
+    fonte = criarFonte(() => of(sucesso(atual)), editar);
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+    const { harness, pagina, preencher, enviar } = await abrir();
+
+    await preencher('cpf-cliente', '529.982.247-25');
+    await preencher('telefone-cliente', '(11) 91234-5678');
+    enviar();
+    await harness.fixture.whenStable();
+    expect(editar).toHaveBeenCalledTimes(1);
+    expect(editar.mock.calls[0]?.[0]).toMatchObject({
+      revisaoEsperada: '12',
+      comando: {
+        cliente: { cpf: '529.982.247-25', telefone: '(11) 91234-5678' },
+      },
+    });
+
+    await harness.navigateByUrl(url(idInicial));
+    await harness.fixture.whenStable();
+    const paginaAtual = harness.routeNativeElement!;
+    const cpf = paginaAtual.querySelector<HTMLInputElement>('#cpf-cliente')!;
+    expect(cpf.value).toBe('529.982.247-25');
+    cpf.value = '';
+    cpf.dispatchEvent(new Event('input', { bubbles: true }));
+    await harness.fixture.whenStable();
+    paginaAtual
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await harness.fixture.whenStable();
+
+    expect(paginaAtual.querySelector('#erro-cpf')?.textContent).toContain('verificadores válidos');
+    expect(document.activeElement).toBe(cpf);
+    expect(paginaAtual.querySelector<HTMLInputElement>('#telefone-cliente')?.value).toBe(
+      '(11) 91234-5678',
+    );
+    expect(editar).toHaveBeenCalledTimes(1);
+  });
+
+  it('não permite avaliar null nem efetuar no-op sem revisão local', async () => {
+    const legadoSemRevisao = detalheImportado(null);
+    fonte = criarFonte(() => of(sucesso(legadoSemRevisao)));
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+    const { pagina, enviar } = await abrir();
+
+    expect(pagina.querySelector('[role="alert"]')?.textContent).toContain(
+      'não forneceu uma revisão válida',
+    );
+    expect(pagina.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(true);
+    enviar();
+    expect(fonte.editarCliente).not.toHaveBeenCalled();
+  });
+
   it('descarta a leitura anterior ao trocar de ID e prepara o novo rascunho/revisão', async () => {
     const leituraA = new Subject<Resultado<VendaDetalheLeitura>>();
     const leituraB = new Subject<Resultado<VendaDetalheLeitura>>();
@@ -340,6 +448,68 @@ describe('Edição pela fonte assíncrona', () => {
     expect(editar).toHaveBeenCalledTimes(2);
     expect(editar.mock.calls.map(([entrada]) => entrada.revisaoEsperada)).toEqual(['12', '13']);
     expect(editar.mock.calls[1]?.[0].comando.cliente.nome).toBe('Rascunho preservado');
+  });
+
+  it('mantém contatos null importados durante conflito e reenviar só após nova revisão', async () => {
+    let leituras = 0;
+    const consulta = vi.fn(() => of(sucesso(detalheImportado(leituras++ === 0 ? '12' : '13'))));
+    const editar = vi.fn((entrada: Parameters<FonteVendas['editarCliente']>[0]) =>
+      entrada.revisaoEsperada === '12'
+        ? of({ tipo: 'falha', codigo: 'conflito-revisao', mensagem: 'Revisão antiga.' } as const)
+        : of(
+            sucesso(
+              detalheImportado('14', {
+                nome: entrada.comando.cliente.nome,
+                cpf: entrada.comando.cliente.cpf,
+                telefone: entrada.comando.cliente.telefone,
+                descricao: entrada.comando.cliente.descricao ?? null,
+              }),
+            ),
+          ),
+    );
+    fonte = criarFonte(consulta, editar);
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+    const { harness, pagina, preencher, enviar } = await abrir();
+    await preencher('nome-cliente', 'Legado preservado após conflito');
+    enviar();
+    await harness.fixture.whenStable();
+
+    expect(editar).toHaveBeenCalledTimes(1);
+    expect(editar.mock.calls[0]?.[0].comando.cliente).toMatchObject({
+      nome: 'Legado preservado após conflito',
+      cpf: null,
+      telefone: null,
+    });
+    expect(pagina.querySelector<HTMLInputElement>('#cpf-cliente')?.value).toBe('');
+    expect(pagina.querySelector<HTMLInputElement>('#telefone-cliente')?.value).toBe('');
+    expect(pagina.querySelector<HTMLInputElement>('#nome-cliente')?.value).toBe(
+      'Legado preservado após conflito',
+    );
+
+    [...pagina.querySelectorAll<HTMLButtonElement>('button')]
+      .find((botao) => botao.textContent?.includes('Recarregar detalhe antes'))!
+      .click();
+    await harness.fixture.whenStable();
+    expect(consulta).toHaveBeenCalledTimes(2);
+    expect(pagina.querySelector<HTMLInputElement>('#cpf-cliente')?.value).toBe('');
+    expect(pagina.querySelector<HTMLInputElement>('#telefone-cliente')?.value).toBe('');
+    expect(pagina.querySelector<HTMLInputElement>('#nome-cliente')?.value).toBe(
+      'Legado preservado após conflito',
+    );
+
+    enviar();
+    await harness.fixture.whenStable();
+    expect(editar).toHaveBeenCalledTimes(2);
+    expect(editar.mock.calls[1]?.[0]).toMatchObject({
+      revisaoEsperada: '13',
+      comando: {
+        cliente: {
+          nome: 'Legado preservado após conflito',
+          cpf: null,
+          telefone: null,
+        },
+      },
+    });
   });
 
   it('associa erro de cliente ao campo e envia o CPF repetido sem impor unicidade', async () => {

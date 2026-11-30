@@ -389,9 +389,13 @@ sem mutar respostas já entregues. Os arquivos e pools foram limpos pela fixture
 
 ## Edição dos dados do cliente (APP-03/3.1)
 
-`EditarClienteVendaCommand` valida revisão, ID e os quatro campos pela factory do domínio
-antes de carregar. Depois lê snapshot único, confere a revisão antes de localizar venda
-ou tratar no-op e distingue `venda-inexistente`. A comparação de no-op usa os campos já
+`EditarClienteVendaCommand` valida revisão e ID antes de carregar. Depois lê snapshot
+único, confere a revisão antes de localizar venda, autorizar null legado ou tratar no-op e
+distingue `venda-inexistente`. Nome/descrição e identificações informadas passam pelas
+fábricas do domínio. CPF/telefone null só são aceitos para proveniência importada quando o
+campo correspondente já era null no snapshot; venda nativa, campo conhecido apagado e
+qualquer valor informado inválido continuam recusados. Não existe flag/endpoint para
+selecionar a exceção legada. A comparação de no-op usa os campos já
 normalizados (nome/CPF/telefone/descrição); equivalente retorna detalhe e revisão
 observada sem `SalvarAsync`. Mudança edita somente o cliente, substitui a raiz na posição
 existente, valida o conjunto todo, mapeia antes de gravar e retorna a revisão confirmada.
@@ -2188,6 +2192,10 @@ temporários/sintéticos; não houve acesso a banco operacional.
 `cpf`, `telefone`, `referencia`, `revisaoEsperada` (string decimal canônica) e
 `descricao` opcional/nullable. Somente os quatro dados cadastrais são enviados ao caso
 de uso; propriedades adicionais, inclusive financeiras ou administrativas, são ignoradas.
+`cpf`/`telefone` podem ser JSON null somente para venda persistida como importada e somente
+se o valor anterior daquele campo também era null. A revisão é conferida antes dessa decisão
+e antes do no-op; null não completa nem apaga dado conhecido. Cadastro novo permanece
+obrigatório e o contrato não aceita indicador de legado enviado pelo cliente.
 O ID é opaco e permanece no corpo. Sucesso retorna 200 com o detalhe completo e revisão
 confirmada. A edição vale para vendas Ativas abertas/quitadas, Inativas e em Prejuízo;
 CPF repetido entre vendas é permitido e altera somente o cliente da venda-alvo. Status,

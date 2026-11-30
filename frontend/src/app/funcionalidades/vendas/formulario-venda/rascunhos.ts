@@ -11,7 +11,11 @@ import { cpfValido, telefoneValido } from '../identificacao.validacoes';
 import { ComandoCadastro, ComandoEdicaoCliente, Venda } from '../venda.modelos';
 import { prepararCadastro } from '../venda.validacoes';
 import { projetarVenda } from '../venda.calculos';
-import { RecebimentoLeitura, VendaDetalheLeitura } from '../../../nucleo/dados/modelos-leitura';
+import {
+  RecebimentoLeitura,
+  VendaDetalheLeitura,
+  VendaResumoLeitura,
+} from '../../../nucleo/dados/modelos-leitura';
 
 export interface RascunhoCliente {
   nome: string;
@@ -96,6 +100,31 @@ export function errosCliente(rascunho: RascunhoCliente): ErrosCampos<RascunhoCli
   if (!cpfValido(rascunho.cpf)) erros.cpf = 'Informe CPF com 11 dígitos e verificadores válidos.';
   if (!telefoneValido(rascunho.telefone))
     erros.telefone = 'Informe telefone com DDD e 10 ou 11 dígitos, sem +55.';
+  return erros;
+}
+
+export function errosEdicaoCliente(
+  rascunho: RascunhoCliente,
+  original: Pick<VendaResumoLeitura, 'proveniencia' | 'cliente' | 'revisao'> | null,
+): ErrosCampos<RascunhoCliente> {
+  const erros: ErrosCampos<RascunhoCliente> = {};
+  if (!rascunho.nome.trim()) erros.nome = 'Informe o nome do cliente.';
+  const cpfLegadoAusente =
+    original?.proveniencia === 'Importada' &&
+    original.revisao !== null &&
+    original.cliente.cpf === null &&
+    !rascunho.cpf.trim();
+  const telefoneLegadoAusente =
+    original?.proveniencia === 'Importada' &&
+    original.revisao !== null &&
+    original.cliente.telefone === null &&
+    !rascunho.telefone.trim();
+  if (!cpfLegadoAusente && !cpfValido(rascunho.cpf)) {
+    erros.cpf = 'Informe CPF com 11 dígitos e verificadores válidos.';
+  }
+  if (!telefoneLegadoAusente && !telefoneValido(rascunho.telefone)) {
+    erros.telefone = 'Informe telefone com DDD e 10 ou 11 dígitos, sem +55.';
+  }
   return erros;
 }
 
@@ -213,11 +242,32 @@ export function prepararPrevia(rascunho: RascunhoCadastro, referencia: string) {
 export function converterEdicao(
   rascunho: RascunhoCliente,
   vendaId: string,
+  original: Pick<VendaResumoLeitura, 'proveniencia' | 'cliente' | 'revisao'> | null = null,
 ): Conversao<ComandoEdicaoCliente, RascunhoCliente> {
-  const erros = errosCliente(rascunho);
-  return Object.keys(erros).length
-    ? { tipo: 'invalido', erros, resumo: null }
-    : { tipo: 'sucesso', comando: { vendaId, cliente: copiarClienteParaComando(rascunho) } };
+  const erros = errosEdicaoCliente(rascunho, original);
+  if (Object.keys(erros).length) return { tipo: 'invalido', erros, resumo: null };
+  const cpfLegadoAusente =
+    original?.proveniencia === 'Importada' &&
+    original.revisao !== null &&
+    original.cliente.cpf === null &&
+    !rascunho.cpf.trim();
+  const telefoneLegadoAusente =
+    original?.proveniencia === 'Importada' &&
+    original.revisao !== null &&
+    original.cliente.telefone === null &&
+    !rascunho.telefone.trim();
+  return {
+    tipo: 'sucesso',
+    comando: {
+      vendaId,
+      cliente: {
+        nome: rascunho.nome,
+        cpf: cpfLegadoAusente ? null : rascunho.cpf,
+        telefone: telefoneLegadoAusente ? null : rascunho.telefone,
+        descricao: rascunho.descricao,
+      },
+    },
+  };
 }
 
 /** IDs são os capturados pelo formulário, jamais substituídos por novas pendências. */
