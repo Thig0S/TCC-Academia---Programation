@@ -11,6 +11,13 @@ public sealed record RecebimentoRelatorio(
     FormaPagamento? Forma,
     Dinheiro Valor);
 
+public sealed record RecebimentoSemDataRelatorio(
+    string Id,
+    ProjecaoVenda Venda,
+    OrigemRecebimento Origem,
+    FormaPagamento? Forma,
+    Dinheiro Valor);
+
 public sealed record RecebimentoDiarioRelatorio(DateOnly Data, Dinheiro Total);
 
 public sealed record SaldoRelatorio(
@@ -35,6 +42,8 @@ public sealed class RelatorioMensalVendas
 
     public IReadOnlyList<RecebimentoRelatorio> Recebimentos { get; }
 
+    public IReadOnlyList<RecebimentoSemDataRelatorio> RecebimentosSemData { get; }
+
     public IReadOnlyList<RecebimentoDiarioRelatorio> RecebimentosDiarios { get; }
 
     public IReadOnlyList<ProjecaoVenda> VendasDoMes { get; }
@@ -46,6 +55,8 @@ public sealed class RelatorioMensalVendas
     public IReadOnlyList<ParcelaPrejuizoRelatorio> ParcelasPrejuizo { get; }
 
     public Dinheiro TotalRecebido { get; }
+
+    public Dinheiro TotalRecebidoSemData { get; }
 
     public int QuantidadeVendasMes { get; }
 
@@ -62,6 +73,8 @@ public sealed class RelatorioMensalVendas
         DateOnly inicioMes,
         DateOnly fimMes,
         IEnumerable<RecebimentoRelatorio> recebimentos,
+        IEnumerable<RecebimentoSemDataRelatorio> recebimentosSemData,
+        Dinheiro totalRecebidoSemData,
         IEnumerable<RecebimentoDiarioRelatorio> recebimentosDiarios,
         IEnumerable<ProjecaoVenda> vendasDoMes,
         IEnumerable<SaldoRelatorio> saldos,
@@ -78,12 +91,14 @@ public sealed class RelatorioMensalVendas
         InicioMes = inicioMes;
         FimMes = fimMes;
         Recebimentos = Array.AsReadOnly(recebimentos.ToArray());
+        RecebimentosSemData = Array.AsReadOnly(recebimentosSemData.ToArray());
         RecebimentosDiarios = Array.AsReadOnly(recebimentosDiarios.ToArray());
         VendasDoMes = Array.AsReadOnly(vendasDoMes.ToArray());
         Saldos = Array.AsReadOnly(saldos.ToArray());
         ParcelasAtrasadas = Array.AsReadOnly(parcelasAtrasadas.ToArray());
         ParcelasPrejuizo = Array.AsReadOnly(parcelasPrejuizo.ToArray());
         TotalRecebido = totalRecebido;
+        TotalRecebidoSemData = totalRecebidoSemData;
         QuantidadeVendasMes = quantidadeVendasMes;
         TotalVendasMes = totalVendasMes;
         TotalEmAberto = totalEmAberto;

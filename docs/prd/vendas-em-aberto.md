@@ -9,8 +9,9 @@ e em andamento; contrato/modelo v1, leitor estrutural read-only, preflight de se
 validador semântico, canonicalização/prévia imutável em memória e reconstrução legada,
 incluindo recebimentos com data/forma desconhecidas e preservação de baixa/correção nativas
 em vendas importadas, implementados no domínio/contratos.
-CLI de prévia/carga, suporte SQLite/migração e projeções/relatórios completos de não datados
-ainda pendentes; sem carga real autorizada ou executada.
+Projeção e contrato backend agora separam coleção/total não mensal de recebimentos sem data;
+CLI de prévia/carga, suporte SQLite/migração e seção visual permanecem pendentes, sem carga
+real autorizada ou executada.
 Preparar uma primeira carga local e verificável a partir de XLSX padronizado,
 preservando contratos e histórico comprovado das quatro abas originais. Não é
 publicação desktop nem cloud.

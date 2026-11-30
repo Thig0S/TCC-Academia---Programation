@@ -7,8 +7,9 @@ atuais estão em PRD/FON-049/050, RF-044–050, RN-027–031, CA-079–087,
 TDD/DEC-045 e `openspec/changes/importacao-planilha/`. Contrato/modelo, leitor estrutural,
 preflight, validador semântico, prévia/digest em memória e reconstrução legada — com
 parcelamento/calendário, posições pagas e recebimentos sem data/forma comprovada — estão
-implementados no domínio/contratos backend. CLI de prévia, schema/migração SQLite, seção
-de relatório não datado, UI, carga e recuperação seguem pendentes. Contato e metadados
+implementados no domínio/contratos backend; relatório mensal backend já separa seção e
+total não mensais de recebimentos sem data. CLI de prévia, schema/migração SQLite, UI,
+carga e recuperação seguem pendentes. Contato e metadados
 desconhecidos são restritos ao caminho importado; baixa nativa segue sequencial e somente
 recebimentos Individuais nativos são corrigíveis. Nenhuma carga real foi autorizada ou
 executada.

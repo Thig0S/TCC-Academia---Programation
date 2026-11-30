@@ -285,7 +285,7 @@ public sealed class ConsultarRelatorioMensalEndpointTests
 
     private static void AssertRelatorioCompleto(JsonElement json, RelatorioMensalResposta esperado)
     {
-        Assert.AreEqual(16, json.EnumerateObject().Count());
+        Assert.AreEqual(18, json.EnumerateObject().Count());
         Assert.AreEqual(esperado.Referencia.ToString("yyyy-MM-dd"), json.GetProperty("referencia").GetString());
         Assert.AreEqual(esperado.InicioMes.ToString("yyyy-MM-dd"), json.GetProperty("inicioMes").GetString());
         Assert.AreEqual(esperado.FimMes.ToString("yyyy-MM-dd"), json.GetProperty("fimMes").GetString());
@@ -302,6 +302,22 @@ public sealed class ConsultarRelatorioMensalEndpointTests
             Assert.AreEqual(baseline.Origem.ToString(), atual.GetProperty("origem").GetString());
             Assert.AreEqual(baseline.Data.ToString("yyyy-MM-dd"), atual.GetProperty("data").GetString());
             Assert.AreEqual(baseline.Forma.ToString(), atual.GetProperty("forma").GetString());
+            Assert.AreEqual(baseline.ValorCentavos, atual.GetProperty("valorCentavos").GetInt64());
+            AssertResumo(atual.GetProperty("venda"), baseline.Venda);
+        }
+
+        var recebimentosSemData = json.GetProperty("recebimentosSemData").EnumerateArray().ToArray();
+        Assert.AreEqual(esperado.RecebimentosSemData.Count, recebimentosSemData.Length);
+        for (var indice = 0; indice < recebimentosSemData.Length; indice++)
+        {
+            var atual = recebimentosSemData[indice];
+            var baseline = esperado.RecebimentosSemData[indice];
+            Assert.AreEqual(5, atual.EnumerateObject().Count());
+            Assert.AreEqual(baseline.Id, atual.GetProperty("id").GetString());
+            Assert.AreEqual(baseline.Origem.ToString(), atual.GetProperty("origem").GetString());
+            Assert.AreEqual(baseline.Forma?.ToString(), atual.GetProperty("forma").ValueKind == JsonValueKind.Null
+                ? null
+                : atual.GetProperty("forma").GetString());
             Assert.AreEqual(baseline.ValorCentavos, atual.GetProperty("valorCentavos").GetInt64());
             AssertResumo(atual.GetProperty("venda"), baseline.Venda);
         }
@@ -346,6 +362,8 @@ public sealed class ConsultarRelatorioMensalEndpointTests
         }
 
         Assert.AreEqual(esperado.TotalRecebidoCentavos, json.GetProperty("totalRecebidoCentavos").GetInt64());
+        Assert.AreEqual(esperado.TotalRecebidoSemDataCentavos,
+            json.GetProperty("totalRecebidoSemDataCentavos").GetInt64());
         Assert.AreEqual(esperado.QuantidadeVendasMes, json.GetProperty("quantidadeVendasMes").GetInt32());
         Assert.AreEqual(esperado.TotalVendasMesCentavos, json.GetProperty("totalVendasMesCentavos").GetInt64());
         Assert.AreEqual(esperado.TotalEmAbertoCentavos, json.GetProperty("totalEmAbertoCentavos").GetInt64());

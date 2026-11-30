@@ -2,9 +2,12 @@ using VendasEmAberto.Aplicacao.Comum.Erros;
 using VendasEmAberto.Aplicacao.Contratos;
 using VendasEmAberto.Aplicacao.Funcionalidades.Relatorios.ConsultarRelatorioMensal;
 using VendasEmAberto.Aplicacao.Persistencia;
+using VendasEmAberto.Api.Contratos;
 using VendasEmAberto.Dominio.Recebimentos;
 using VendasEmAberto.Dominio.Valores;
 using VendasEmAberto.Dominio.Vendas;
+using VendasEmAberto.UnitTests.Dominio.Vendas;
+using System.Text.Json;
 
 namespace VendasEmAberto.UnitTests.Aplicacao.Funcionalidades.Relatorios.ConsultarRelatorioMensal;
 
@@ -29,6 +32,7 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual(new DateOnly(2027, 3, 1), relatorio.InicioMes);
         Assert.AreEqual(new DateOnly(2027, 3, 31), relatorio.FimMes);
         Assert.AreEqual(101_000L, relatorio.TotalRecebidoCentavos);
+        Assert.AreEqual(0L, relatorio.TotalRecebidoSemDataCentavos);
         Assert.AreEqual(2, relatorio.QuantidadeVendasMes);
         Assert.AreEqual(221_000L, relatorio.TotalVendasMesCentavos);
         Assert.AreEqual(170_000L, relatorio.TotalEmAbertoCentavos);
@@ -85,6 +89,7 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual("Cliente prejuizo-pago", relatorio.ParcelasPrejuizo[0].Venda.Cliente.Nome);
 
         Assert.ThrowsExactly<NotSupportedException>(() => ((IList<RecebimentoMensalResposta>)relatorio.Recebimentos).Clear());
+        Assert.ThrowsExactly<NotSupportedException>(() => ((IList<RecebimentoSemDataResposta>)relatorio.RecebimentosSemData).Clear());
         Assert.ThrowsExactly<NotSupportedException>(() => ((IList<RecebimentoDiarioResposta>)relatorio.RecebimentosDiarios).Clear());
         Assert.ThrowsExactly<NotSupportedException>(() => ((IList<ParcelaPrejuizoResposta>)relatorio.ParcelasPrejuizo).Clear());
         Assert.AreEqual(1, armazenamento.Carregamentos);
@@ -92,6 +97,50 @@ public sealed class ConsultarRelatorioMensalHandlerTests
         Assert.AreEqual(Referencia, armazenamento.ReferenciaCarregada);
         Assert.AreEqual(17L, armazenamento.RevisaoRetornada);
         Assert.AreEqual(0, armazenamento.Inicializacoes);
+        Assert.AreEqual(0, armazenamento.Salvamentos);
+    }
+
+    [TestMethod]
+    public async Task Handle_TransportaRecebimentosSemDataSeparadosMantendoTotaisERevisaoEntreMeses()
+    {
+        var referencia = new DateOnly(2027, 4, 30);
+        var armazenamento = new ArmazenamentoFake(FixtureRelatorioSemData.Criar(referencia), 9_007_199_254_740_993L);
+        var handler = CriarHandler(armazenamento);
+
+        var marco = await handler.Handle(
+            new ConsultarRelatorioMensalQuery(2027, 3, referencia), CancellationToken.None);
+        var abril = await handler.Handle(
+            new ConsultarRelatorioMensalQuery(2027, 4, referencia), CancellationToken.None);
+
+        Assert.IsTrue(marco.IsSuccess);
+        Assert.IsTrue(abril.IsSuccess);
+        Assert.AreEqual(7_000L, marco.Value.TotalRecebidoCentavos);
+        Assert.AreEqual(11_000L, marco.Value.TotalRecebidoSemDataCentavos);
+        Assert.AreEqual(11_000L, abril.Value.TotalRecebidoSemDataCentavos);
+        Assert.AreEqual(0L, abril.Value.TotalRecebidoCentavos);
+        Assert.AreEqual(3, marco.Value.RecebimentosSemData.Count);
+        Assert.AreEqual(3, abril.Value.RecebimentosSemData.Count);
+        CollectionAssert.AreEqual(
+            marco.Value.RecebimentosSemData.Select(item => (item.Id, item.Venda.Id, item.Venda.Revisao)).ToArray(),
+            abril.Value.RecebimentosSemData.Select(item => (item.Id, item.Venda.Id, item.Venda.Revisao)).ToArray());
+        Assert.AreEqual(9_007_199_254_740_993L, marco.Value.RecebimentosSemData[0].Venda.Revisao);
+        Assert.AreEqual(OrigemRecebimentoResposta.Entrada, marco.Value.RecebimentosSemData[0].Origem);
+        Assert.IsNull(marco.Value.RecebimentosSemData[0].Forma);
+        Assert.AreEqual(StatusAdministrativoResposta.Inativo, marco.Value.RecebimentosSemData[1].Venda.StatusAdministrativo);
+        Assert.AreEqual(StatusAdministrativoResposta.Prejuizo, marco.Value.RecebimentosSemData[2].Venda.StatusAdministrativo);
+        Assert.IsNull(marco.Value.Recebimentos.Single().Forma);
+        Assert.AreEqual(7_000L, marco.Value.RecebimentosDiarios.Sum(item => item.TotalCentavos));
+
+        var api = MapeadorRelatorioMensalApi.Mapear(marco.Value);
+        Assert.AreEqual(11_000L, api.TotalRecebidoSemDataCentavos);
+        Assert.AreEqual(3, api.RecebimentosSemData.Count);
+        Assert.AreEqual(OrigemRecebimentoApi.Entrada, api.RecebimentosSemData[0].Origem);
+        Assert.IsNull(api.RecebimentosSemData[0].Forma);
+        Assert.AreEqual(7_000L, api.Recebimentos.Single().ValorCentavos);
+        Assert.IsNull(api.Recebimentos.Single().Forma);
+        Assert.AreEqual(9_007_199_254_740_993L, api.RecebimentosSemData[0].Venda.Revisao.Valor);
+        Assert.AreEqual("\"9007199254740993\"", JsonSerializer.Serialize(api.Revisao));
+        Assert.AreEqual(2, armazenamento.Carregamentos);
         Assert.AreEqual(0, armazenamento.Salvamentos);
     }
 
@@ -153,6 +202,8 @@ public sealed class ConsultarRelatorioMensalHandlerTests
             Assert.AreEqual(inicio, resultado.Value.RecebimentosDiarios[0].Data);
             Assert.AreEqual(fim, resultado.Value.RecebimentosDiarios[^1].Data);
             Assert.IsTrue(resultado.Value.RecebimentosDiarios.All(item => item.TotalCentavos == 0));
+            Assert.AreEqual(0, resultado.Value.RecebimentosSemData.Count);
+            Assert.AreEqual(0L, resultado.Value.TotalRecebidoSemDataCentavos);
             Assert.AreEqual(0L, resultado.Value.TotalEmAbertoCentavos);
             Assert.AreEqual(0, resultado.Value.QuantidadeVendasMes);
         }

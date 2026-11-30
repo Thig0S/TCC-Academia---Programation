@@ -29,13 +29,32 @@ public sealed partial class ConjuntoVendas
         var projecao = projecaoSucesso.Valor;
         var vendasPorId = projecao.Vendas.ToDictionary(venda => venda.Id, StringComparer.Ordinal);
         var recebimentos = new List<RecebimentoRelatorio>();
+        var recebimentosSemData = new List<RecebimentoSemDataRelatorio>();
         var totaisPorDia = new Dictionary<DateOnly, long>();
         long totalRecebido = 0;
+        long totalRecebidoSemData = 0;
         foreach (var venda in Vendas)
         {
             foreach (var recebimento in venda.Recebimentos)
             {
-                if (recebimento.Data is not { } data || data < inicioMes || data > fimMes)
+                if (recebimento.Data is not { } data)
+                {
+                    if (!TentarSomar(totalRecebidoSemData, recebimento.Valor.Centavos, out totalRecebidoSemData))
+                    {
+                        return FalhaLimiteRelatorio(
+                            "A soma dos recebimentos sem data excede o limite seguro de centavos.");
+                    }
+
+                    recebimentosSemData.Add(new RecebimentoSemDataRelatorio(
+                        recebimento.Id,
+                        vendasPorId[venda.Id],
+                        recebimento.Origem,
+                        recebimento.Forma,
+                        recebimento.Valor));
+                    continue;
+                }
+
+                if (data < inicioMes || data > fimMes)
                 {
                     continue;
                 }
@@ -146,6 +165,8 @@ public sealed partial class ConjuntoVendas
             inicioMes,
             fimMes,
             recebimentos,
+            recebimentosSemData,
+            DinheiroValidado(totalRecebidoSemData),
             recebimentosDiarios,
             vendasDoMes,
             saldos,
