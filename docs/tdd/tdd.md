@@ -4,10 +4,10 @@
 
 ### Estado e origem
 
-Desenho técnico aprovado para implementação pela solicitação do usuário. Rastreabilidade:
-PRD/RF-056/CA-095 e Change OpenSpec `estilizar-barras-rolagem-temas`. A aplicação já expõe
+Implementada na branch `feature/refinamento-relatorios`. Rastreabilidade:
+PRD/RF-056/CA-095 e Change OpenSpec `estilizar-barras-rolagem-temas`. A aplicação expõe
 `data-tema` (`dark`/`light`) no `app-root`, e `frontend/src/styles.css` é a folha global.
-Nenhum estilo de scrollbar ou comportamento de rolagem existente será removido.
+Nenhum estilo de scrollbar ou comportamento de rolagem existente foi removido.
 
 ### Decisões e arquitetura
 
@@ -24,6 +24,8 @@ Nenhum estilo de scrollbar ou comportamento de rolagem existente será removido.
 4. Verificar por E2E os valores calculados no viewport e em conteúdo descendente após alternar
    ambos os temas, e conferir a restauração nativa ao emular `forced-colors: active`.
    Executar build e formatação existentes; a verificação de CSS não substitui inspeção visual.
+
+**Resultado real (01/12/2026):** `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` passou 2/2 em Chromium 1366×768 e 390×844, incluindo a emulação de alto contraste. `npm.cmd run format:check`, `npm.cmd run build`, `openspec validate estilizar-barras-rolagem-temas --strict` e `openspec validate --archived --strict` passaram; a validação arquivada cobriu 24 Changes. `openspec validate temas-visuais --type spec` passou com aviso preexistente; a validação estrita da spec principal alerta que `requirements[3]` já excede 500 caracteres, sem relação com esta adição e sem alteração do requisito antigo. A emulação não equivale a teste em hardware/sistema operacional de alto contraste.
 
 ### Roadmap obrigatório
 
@@ -4971,7 +4973,7 @@ detalhe/modal permanece pendente, assim como o aceite da ótica, validação Ope
 
 | Revisão e data | Alteração | Decisões | Origem |
 | --- | --- | --- | --- |
-| 1.28 — 01/12/2026 | Especificar barras de rolagem temáticas na folha global, com suporte a claro/escuro e alto contraste | DEC-047; PRD RF-056/CA-095 | Solicitação explícita do usuário; implementação pendente até concluir OpenSpec |
+| 1.28 — 01/12/2026 | Implementar barras de rolagem temáticas na folha global; E2E em dois viewports, build, formatação e OpenSpec passaram | DEC-047; PRD RF-056/CA-095 | Solicitação explícita do usuário; resultados registrados na Change `estilizar-barras-rolagem-temas` |
 | 1.27 — 24/11/2026 | Consistência visual dos controles de pesquisa em Quitadas, Inativas e Prejuízo, sem filtro por situação | DEC-031; sem alterar o comportamento das consultas | Solicitação explícita do usuário; PRD/FON-033/RF-017/CA-041 |
 | 1.26 — 24/11/2026 | Registrar status repetido como no-op idempotente na matriz de status da DEC-028 | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |
 | 1.25 — 24/11/2026 | Confirmar reativação de vendas Inativas, matriz completa de status e rejeição de transições diretas entre Inativo e Prejuízo, antes da revisão SDD | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |
