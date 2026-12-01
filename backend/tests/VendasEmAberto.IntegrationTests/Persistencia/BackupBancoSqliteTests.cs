@@ -160,6 +160,24 @@ public sealed class BackupBancoSqliteTests
     }
 
     [TestMethod]
+    public async Task CriarAsync_RecusaHistoricoDeMigracaoFuturoSemMigrarOuAlterarOrigem()
+    {
+        await ExecutarAsync(
+            _caminhoOrigem,
+            "CREATE TABLE __EFMigrationsHistory (MigrationId TEXT NOT NULL CONSTRAINT PK_History PRIMARY KEY, " +
+            "ProductVersion TEXT NOT NULL); " +
+            "INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) " +
+            "VALUES ('99999999999999_Futura', '99.0.0');");
+        var bytesOrigemAntes = await File.ReadAllBytesAsync(_caminhoOrigem);
+
+        var resultado = await _backup.CriarAsync(_caminhoOrigem, _caminhoDestino);
+
+        Assert.AreEqual(CodigoResultadoBackupSqlite.SchemaIncompativel, resultado.Codigo);
+        Assert.IsFalse(File.Exists(_caminhoDestino));
+        CollectionAssert.AreEqual(bytesOrigemAntes, await File.ReadAllBytesAsync(_caminhoOrigem));
+    }
+
+    [TestMethod]
     public async Task VerificarAsyncE_CriarAsync_RecusamBancoComViolacaoDeChaveEstrangeira()
     {
         Assert.IsInstanceOfType<ResultadoOperacaoArmazenamento.Sucesso>(

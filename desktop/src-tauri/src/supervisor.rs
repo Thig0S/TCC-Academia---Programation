@@ -226,7 +226,11 @@ impl ApiSupervisionada {
         }
 
         if let Some(mut entrada) = self.entrada.take() {
-            let _ = entrada.write_all(b"{\"version\":1,\"type\":\"shutdown\"}\n");
+            let shutdown = format!(
+                "{{\"version\":1,\"type\":\"shutdown\",\"nonce\":\"{}\"}}\n",
+                self.nonce.as_str()
+            );
+            let _ = entrada.write_all(shutdown.as_bytes());
             let _ = entrada.flush();
         }
 
@@ -279,10 +283,11 @@ pub fn resolver_executavel_api(diretorio_recursos: &Path) -> io::Result<PathBuf>
 pub fn iniciar_api(diretorio_recursos: &Path) -> io::Result<ApiSupervisionada> {
     let executavel = resolver_executavel_api(diretorio_recursos)?;
     let caminho_banco = crate::dados::resolver_caminho_banco_piloto()?;
+    crate::backup::salvaguardar_banco_existente(diretorio_recursos, &caminho_banco)?;
     iniciar_api_por_executavel(&executavel, &caminho_banco)
 }
 
-fn iniciar_api_por_executavel(
+pub(crate) fn iniciar_api_por_executavel(
     executavel: &Path,
     caminho_banco: &Path,
 ) -> io::Result<ApiSupervisionada> {
@@ -518,6 +523,16 @@ fn erro_sessao() -> io::Error {
 }
 
 #[cfg(test)]
+pub(crate) static LOCK_PORTA_API: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
+pub(crate) fn lock_porta_api() -> std::sync::MutexGuard<'static, ()> {
+    LOCK_PORTA_API
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Read;
@@ -526,8 +541,6 @@ mod tests {
     use std::sync::mpsc;
     use std::thread;
     use std::time::{Duration, Instant};
-
-    static LOCK_PORTA_API: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn executavel_de_recurso_e_absoluto_e_nao_aceita_raiz_relativa() {
@@ -748,9 +761,7 @@ mod tests {
 
     #[test]
     fn queda_durante_consulta_de_sessao_bloqueia_encaminhamento_e_libera_porta() {
-        let _exclusao_porta = LOCK_PORTA_API
-            .lock()
-            .expect("serializar teste da porta 5070");
+        let _exclusao_porta = lock_porta_api();
         let nonce = STANDARD.encode([0xa5_u8; 32]);
         let marcador = format!("{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce}\"}}");
         let script = format!(
@@ -792,8 +803,7 @@ mod tests {
 
     #[test]
     fn shutdown_gracioso_aguarda_backend_e_forca_job_apos_limite_de_10s() {
-        let script =
-            "$linha = [Console]::In.ReadLine(); if ($linha -match 'shutdown') { exit 0 }; exit 2";
+        let script = "$linha = [Console]::In.ReadLine(); if ($linha -match 'shutdown' -and $linha -match 'nonce') { exit 0 }; exit 2";
         let mut comando = Command::new("powershell.exe");
         comando
             .args(["-NoProfile", "-NonInteractive", "-Command", script])
@@ -855,9 +865,7 @@ mod tests {
 
     #[test]
     fn listener_alheio_healthy_permanece_intocado_e_nao_recebe_bearer() {
-        let _exclusao_porta = LOCK_PORTA_API
-            .lock()
-            .expect("serializar teste da porta 5070");
+        let _exclusao_porta = lock_porta_api();
         let api_exe = executavel_api_publicado()
             .expect("publish autocontido sintético em desktop/publish/api");
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
@@ -939,9 +947,7 @@ mod tests {
 
     #[test]
     fn inicia_api_com_ambiente_hostil_neutralizado_e_segredo_apenas_no_filho() {
-        let _exclusao_porta = LOCK_PORTA_API
-            .lock()
-            .expect("serializar teste da porta 5070");
+        let _exclusao_porta = lock_porta_api();
         let Some(api) = executavel_api_publicado() else {
             panic!("Publish autocontido sintético ausente em desktop/publish/api.");
         };
