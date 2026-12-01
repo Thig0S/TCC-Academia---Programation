@@ -314,3 +314,51 @@ Na tarefa 5.3, `App` intercepta o evento nativo de fechamento somente quando `Co
 A orientação permanente do piloto agora informa que, após fechamento durante envio sem resposta, deve-se conferir vendas/pagamentos persistidos antes de tentar novamente; rascunhos e bloqueios em memória não são recuperados. Verificações automatizadas: Angular 599 testes/50 arquivos aprovados, incluindo comando `NEVER` para simular envio pendente, prevenção do fechamento, cancelamento via evento `cancel`, foco restaurado, permanência em `enviando` e saída confirmada sem segunda chamada comercial; Rust 35 testes aprovados/1 ignorado; `npm run verify:desktop-compositions` confirmou API Tauri ausente em demo/local e presente somente no desktop. `npm run tauri -- build --no-bundle` compilou Release, e o executável abriu em WebView2 com aviso e aviso de reabertura, usando `LOCALAPPDATA` temporário.
 
 **Validação nativa restante da 5.3:** ainda não foi simulada no WebView2 uma saída por teclado durante operação pendente nem confirmado o fechamento pelo diálogo com chamada comercial real bloqueada. O teste Angular verifica evento e fluxo, mas não substitui essa interação nativa; manter 5.3 aberta até validar os dois caminhos no runtime sem dados reais. A base usada no smoke de startup permaneceu sob `C:\Users\Thiago\AppData\Local\Temp\opencode\desktop-close-smoke-690c4d50817046f1a4c625a4f6c1de90`; a pasta persistente real não foi usada.
+
+## Evidências nativas complementares — 01/12/2026
+
+Rodada executada no Release Tauri do workspace, sem instalador NSIS, com dados
+sintéticos. `LOCALAPPDATA` apontou para
+`%LOCALAPPDATA%\Temp\opencode\desktop-native-verify-20261201\LocalAppData`; nas
+rodadas finais, `WEBVIEW2_USER_DATA_FOLDER` também isolou o perfil em diretório
+temporário. O host era Windows 11 Home x64 build 26200 com WebView2 158.0.4370.45;
+portanto, não é máquina limpa nem evidência de instalação do setup. A pasta persistente
+usual do piloto e dados reais não foram usados.
+
+O fluxo nativo WebView2→IPC→API→SQLite iniciou vazio e criou a venda sintética
+`8f979e16d2204a1b9b941761b064a8df`, base de 10.000 centavos em três parcelas de
+3.334/3.333/3.333. Foram exercitados edição do cliente, baixa, correção do primeiro
+recebimento, busca e relatório. Ao recarregar durante a primeira resposta pendente, a
+interface conservou a orientação de não repetir; após restart, a consulta IPC confirmou
+um único recebimento nessa parcela. Completadas as três baixas, consulta IPC retornou
+revisão 8, total-base e total recebido de 10.000 centavos, saldo zero, três IDs de
+parcelas e três recebimentos. Uma alteração concorrente de status avançou a revisão;
+confirmação com revisão obsoleta exibiu conflito sem reaplicar a operação. A
+reativação final deixou status Ativo/revisão 10. Após fechamento normal, `backup` e
+`restaurar` pelo Importador retornaram código 0; a restauração preservou os dados e
+criou salvaguarda. A reabertura confirmou novamente a venda e seus recebimentos.
+Não foi exercitada paginação com múltiplas páginas/resultados.
+
+No mesmo sandbox, uma segunda abertura durante uso encerrou o processo secundário e
+manteve somente um app/API, sem backup adicional. A morte forçada do processo Tauri
+encerrou o filho API; o restart subsequente manteve os dados. Backup enquanto a API
+estava ativa foi recusado pelo Importador com código 3, sem criar destino; com o app
+fechado, backup/restauração foram bem-sucedidos. Isso não cobre listener alheio, queda
+isolada do filho ou ciclo de manutenção NSIS.
+
+Inspeção WebView2: janela 1366×768, documento sem overflow horizontal; viewport
+responsivo emulado 390×844 mediu `scrollWidth` de 375 px. Capturas locais sintéticas
+foram gravadas sob
+`%LOCALAPPDATA%\Temp\opencode\desktop-native-verify-20261201\` (`native-1366-dark.png`,
+`native-390.png` e `native-accessibility-results.json`). Tema claro/escuro foi
+alternado; Tab alcançou link de navegação com outline sólido de 2,4 px. O atalho de
+zoom observado no viewport emulado alterou DPR apenas para 1,25, não comprovando zoom
+nativo de 200%. Contraste completo, todos os modais/anúncios e zoom 200% permanecem
+pendentes.
+
+A automação do host não conseguiu enviar Alt+F4 ao HWND no estado de comando pendente.
+As tentativas de fechamento por mensagens WM_CLOSE/SC_CLOSE encerraram a janela e não
+foram aceitas como substituto de teclado real. Logo, cancelar/confirmar saída e foco
+restaurado durante operação nativa pendente continuam sem evidência; a tarefa 5.3
+permanece aberta. A matriz de máquina limpa continua pendente conforme autorização
+registrada em PRD/TDD/tasks; essa autorização não satisfaz CA-095 nem conclui 7.2.

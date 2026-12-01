@@ -168,15 +168,16 @@ direcionada, e a API compilou com zero avisos/erros.
 | CA-095 | Evidência parcial declarada pelo usuário: informou que instalou e usou offline o setup 0.1.0 deste candidato em PC sem componentes de programação, abriu pelo atalho, viu o estado vazio e persistiu dados sintéticos após fechar/reabrir sem rede. Edição/build/arquitetura do Windows e estado/versão do WebView2 não foram informados. Em 01/12/2026, o usuário autorizou prosseguir sem executar a matriz em máquina limpa; a verificação fica pendente e o critério não é considerado satisfeito. |
 | CA-096 | Supervisão, listener alheio e falhas de processos cobertos por testes Windows; matriz completa no candidato instalado pendente. |
 | CA-097 | Allowlist, origem/capability e segredo no lado nativo cobertos por testes; inspeção estática do bundle desktop não encontrou as chaves/markers examinados. |
-| CA-098 | Contratos, precisão, conflito e envio único cobertos por testes Rust/Angular/backend e fluxos locais; matriz financeira no executável instalado permanece pendente. |
-| CA-099 | Smoke nativo temporário anterior e relato do usuário confirmam abertura/persistência básica; reinstalação e matriz completa de dados continuam pendentes. |
-| CA-100 | Job Object, instância única e shutdown cobertos por testes; saída por teclado durante escrita pendente no WebView2 e matriz instalada pendentes. |
-| CA-101 | Backup/restauração em bases temporárias e testes da CLI passaram; manutenção/reinstalação/desinstalação pelo instalador pendentes. |
+| CA-098 | Em 01/12/2026, smoke no Release Tauri/WebView2 do host com SQLite temporário validou cadastro, edição, status, baixa/correção, busca e relatório; consulta IPC leu ID, centavos e revisão após reinícios/restauração. Perda de resposta após commit persistiu uma única baixa; concorrência com revisão antiga mostrou conflito sem reenvio. Paginação com múltiplos resultados e matriz financeira completa permanecem pendentes. |
+| CA-099 | Smoke nativo Release com `LOCALAPPDATA` isolado validou vazio, persistência após reload/reinício, revisão e recuperação de backup em dados sintéticos. Matriz limpa, reinstalação/desinstalação e integridade do diretório persistente real continuam pendentes. |
+| CA-100 | Job Object e instância única cobertos em teste; no host, segunda abertura durante uso manteve um app/API e não criou backup adicional, e encerramento abrupto do pai matou a API sem órfão. Entrada nativa de teclado/diálogo durante escrita pendente não foi validada por limitação do controle interativo nesta sessão; matriz instalada pendente. |
+| CA-101 | No sandbox nativo, backup enquanto a API estava ativa foi recusado (código 3); com app fechado, backup e restauração da CLI retornaram sucesso e preservaram ID, valores/revisão/recebimentos, com salvaguarda. Atualização/reinstalação/desinstalação pelo instalador e cenário de schema futuro nesse ciclo permanecem pendentes. |
 | CA-102 | Candidato NSIS gerado, identificado como versão 0.1.0, SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`, sem assinatura. Usuário relata instalação e uso offline do setup, atalho, abertura e persistência em PC sem ferramentas de programação; SO/WebView2 e verificação independente do hash no destino não informados. Inventário de conteúdo e outras evidências de distribuição continuam pendentes. |
 | CA-103 | Favicon e ícone derivados da imagem, builds e recurso do executável verificados; evidência detalhada em `desktop/BUILD.md`. |
 
 Os testes Playwright usam Chromium e não substituem a inspeção visual/acessível do
-WebView2 nem a VM limpa. O relato de teste do setup em outro PC é evidência informada
+WebView2 nem a VM limpa. As verificações nativas descritas em `desktop/BUILD.md` usam
+WebView2 do host e base temporária; não substituem a matriz de máquina limpa. O relato de teste do setup em outro PC é evidência informada
 pelo usuário, não inspecionada pelo agente; o usuário relatou instalação e uso
 desconectados, mas não vieram build do SO nem estado/versão do WebView2. Portanto a
 Change continua aberta e não equivale a aceite operacional ou homologação.
