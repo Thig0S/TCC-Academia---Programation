@@ -1,0 +1,12 @@
+{
+  "name": "vendas-em-aberto-desktop-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pinned JavaScript dependencies for the Windows desktop pilot",
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "vendas-em-aberto-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[dependencies]
+tauri = { version = "=2.13.0", default-features = false, features = ["wry"] }
+tauri-plugin-single-instance = "=2.5.5"
+reqwest = { version = "=0.13.5", default-features = false, features = ["json", "rustls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.101.0", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
