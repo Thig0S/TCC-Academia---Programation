@@ -1,0 +1,68 @@
+{
+  "rota": "/relatorios",
+  "tema": "dark",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "documento": {
+    "width": 390,
+    "height": 3977
+  },
+  "titulos": [
+    "Relatórios",
+    "Movimentação do mês",
+    "Recebimentos no mês",
+    "Vendas no mês",
+    "Recebimentos por dia",
+    "Posição atual",
+    "Parcelas em aberto",
+    "Parcelas vencidas",
+    "Prejuízo elegível",
+    "Recebimentos no mês",
+    "Recebimentos históricos sem data",
+    "Vendas do mês",
+    "Parcelas em aberto",
+    "Parcelas vencidas",
+    "Prejuízo"
+  ],
+  "detalhes": 5,
+  "tabelas": [
+    {
+      "label": "Tabela diária equivalente de recebimentos",
+      "linhas": 31,
+      "fonte": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "label": "Tabela de recebimentos no mês",
+      "linhas": 6,
+      "fonte": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "label": "Tabela de vendas do mês",
+      "linhas": 3,
+      "fonte": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "label": "Tabela de parcelas em aberto",
+      "linhas": 9,
+      "fonte": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "label": "Tabela de parcelas vencidas",
+      "linhas": 6,
+      "fonte": "18px",
+      "lineHeight": "20px"
+    }
+  ],
+  "graficos": [
+    {
+      "viewBox": "0 0 760 300",
+      "alturaCss": 252.625
+    }
+  ]
+}

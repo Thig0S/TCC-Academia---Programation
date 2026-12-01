@@ -1,5 +1,24 @@
 # Base técnica — Vendas em Aberto
 
+## Apply `refinar-relatorios-page` — baseline visual — 01/12/2026
+
+Antes de editar a tela nesta Change, Relatórios foi aberto em servidor local (`ng serve`
+na porta 4304) com o seed sintético padrão e capturado no Chromium headless/Playwright,
+em 1366×768 e 390×844, temas escuro e claro. As quatro capturas de página inteira e
+metadados estão em `frontend/evidencias/refinar-relatorios-page/baseline/` como
+`relatorios-{dark,light}-{1366x768,390x844}.{png,json}`. Ambiente: Node 24.21.0,
+npm 11.19.0; dependências restauradas com `npm ci` usando o lockfile existente,
+sem alteração de `package.json` ou lockfile.
+
+O documento mede 1366×2960 px no viewport desktop e 390×3977 px no móvel; não há
+overflow horizontal global nos metadados. A interface contém as cinco expansões e
+cinco tabelas de detalhes, além da tabela diária independente com 31 linhas (dia,
+data e BRL), a seção/tabela de recebimentos históricos sem data e os cinco indicadores
+atuais. O SVG diário conserva `viewBox="0 0 760 300"`; sua altura CSS medida é
+410,52 px no desktop e 252,63 px no celular. As tabelas usam fonte de 18 px e
+line-height de 20 px. Capturas e valores são sintéticos; a medição descreve o baseline,
+não comprova aceite visual/operacional nem inclui zoom nativo.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
