@@ -175,6 +175,36 @@ Verificações em 01/12/2026:
 - Prettier direcionado e `git diff --check` — aprovados. Todos os dados E2E são
   sintéticos; sem aceite operacional ou mudanças de backend.
 
+### Cenário integrado sintético — RRP-04.1
+
+A verificação combinada exercita o DTO mensal com três recebimentos datados (Entrada,
+Lote e Individual), soma diária de R$ 6,00, quatro pizzas conciliadas e posições
+independentes. Duas vendas de clientes homônimos permanecem em fatias/vínculos
+distintos por ID. A mesma resposta contém três recebimentos históricos sem data e
+R$ 230,00 em total histórico; nenhum deles aparece na página nem é atribuído ao mês.
+Uma cópia profunda do DTO antes da consulta permanece igual depois de ler todas as
+datas pelo seletor e abrir o detalhe mensal.
+
+O E2E funcional complementar usa o seed sintético (com lote), cadastra venda com
+entrada, registra pagamentos individuais, corrige valor/data entre meses, confere
+total diário e totais do relatório, e percorre Inativo → Prejuízo → reativação sem
+alteração indevida das posições. O teste confirma Lote no detalhe mensal e mantém a
+conciliação das tabelas e indicadores.
+
+Verificações em 01/12/2026:
+
+- `npm.cmd test -- --watch=false
+  --include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+  aprovados, incluindo o fixture integrado, homônimos e cópia imutável do DTO.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/formularios-vendas.spec.ts --grep "reconcilia cadastro, entrada"` — **2/2** em
+  1366×768 e 390×844; inclui confirmação de recebimento em Lote no seed.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+  1366×768 e 390×844; cobre correção, status, posições e conciliação diária.
+- Prettier direcionado e `git diff --check` — aprovados. Cenários são sintéticos e
+  demonstrativos, não aceite operacional.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no

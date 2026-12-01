@@ -1010,6 +1010,11 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
     const recebimentosDoMes = page.locator('details[aria-labelledby="recebimentos-mensais"]');
     const posicaoEmAberto = page.locator('details[aria-labelledby="parcelas-abertas"]');
     const parcelasVencidas = page.locator('details[aria-labelledby="parcelas-vencidas"]');
+    await recebimentosDoMes.locator('summary').click();
+    await expect(recebimentosDoMes.locator('tbody tr').filter({ hasText: 'Lote' })).not.toHaveCount(
+      0,
+    );
+    await recebimentosDoMes.locator('summary').click();
     const vendasIniciais = await vendasDoMes.locator('summary p').innerText();
     const quantidadeInicial = Number(vendasIniciais.match(/(\d+) vendas?/)?.[1]);
     const totalVendidoInicial = await valorEmCentavos(vendasDoMes.locator('summary p'));
