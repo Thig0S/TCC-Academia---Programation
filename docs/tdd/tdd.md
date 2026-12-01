@@ -1,5 +1,287 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-047 — Piloto desktop Windows com Tauri 2 (30/11/2026)
+
+### 1. Identificação, situação e entrevista
+
+Technical Design Document da Change `desktop`, baseado em PRD/FON-052/053,
+OBJ-006/JOR-009/010, RF-056–062, RNF-013–015 e CA-095–102. Escopo confirmado no
+Harness: piloto Windows x64, Tauri 2, ponte nativa restrita, .NET autocontido, base
+sintética separada, instalação por usuário, WebView2 offline, distribuição privada
+sem assinatura e sem updater. Planejamento apenas; nenhuma implementação desktop
+ou execução de testes é comprovada por este registro.
+
+### 2. Contexto, objetivos e fontes
+
+O Angular já possui `FonteVendasHttp`/`SessaoHttp`, contratos estritos e fonte por
+composição. `angular.json` usa demonstração em produção e proxy em `serve:local`.
+`Program.cs` prepara SQLite antes de servir, exige Bearer e escuta loopback; não tem
+protocolo de supervisão desktop. `InicializadorSqlite` migra no startup. CLI
+Importador já oferece backup/restauração offline com lease e verificação. Não há
+configuração Tauri. O README raiz conserva o briefing histórico de protótipo; não
+é evidência de ausência das camadas hoje presentes.
+
+Fontes locais: arquivos de FON-053, `backend/src/VendasEmAberto.Api/Seguranca/`,
+`backend/src/VendasEmAberto.Importador/ExecutorImportador.cs`, specs
+`api-local-vendas`, `integracao-local-vendas` e `recuperacao-banco-local`.
+**FON-054:** documentação consultada via Context7 em 30/11/2026, Tauri v2
+(`/tauri-apps/tauri-docs`: sidecar, capabilities, CSP e Windows installer), Angular
+(`/websites/angular_dev`: HttpBackend/HttpResponse/HttpErrorResponse) e .NET
+(`/dotnet/docs`: self-contained e single-file publishing). URLs de referência:
+
+- https://v2.tauri.app/develop/sidecar/
+- https://v2.tauri.app/security/capabilities/
+- https://v2.tauri.app/security/csp/
+- https://v2.tauri.app/distribute/windows-installer/
+- https://angular.dev/api/common/http/HttpBackend
+- https://learn.microsoft.com/dotnet/core/deploying/
+
+Consulta documental não prova compatibilidade do pacote final. Preservar baseline
+Angular/Node/.NET e lockfiles existentes; não atualizar frameworks incidentalmente.
+
+### 3. Arquitetura e organização propostas
+
+```text
+Angular (build desktop, assets locais)
+          |
+HttpBackend desktop --> IPC de operacoes permitidas
+                                  |
+                          Supervisor Rust/Tauri
+                          [segredo privado, cliente HTTP]
+                                  |
+                          API .NET em 127.0.0.1:5070
+                                  |
+                          SQLite do piloto
+
+Supervisor --> ferramenta .NET offline de backup (antes da API)
+```
+
+Preservar `FonteVendasHttp`, validadores, revisão e controle de confirmações.
+Fornecer `HttpBackend` exclusivo do build desktop para transformar as chamadas
+relativas em operações IPC tipadas; responder com `HttpResponse` ou
+`HttpErrorResponse`, preservando o tratamento atual. Não duplicar regras financeiras
+nem instalar servidor Node/proxy no computador de destino. Demo e modo local
+mantêm seus provedores; falha desktop não ativa outra fonte.
+
+Estrutura proposta, não criada nesta fase:
+
+- `desktop/src-tauri/`: manifesto, capabilities, supervisor, ponte e configuração
+  do instalador; `Cargo.lock` e toolchain Rust fixados no apply.
+- `desktop/`: scripts de publicação/montagem, documentação e testes Windows.
+- `frontend/src/configuracoes/provedores-fonte-vendas.desktop.ts`: composição nova.
+- `frontend/src/app/nucleo/dados/`: transporte desktop e testes adjacentes.
+- `backend/src/VendasEmAberto.Api/`: controle de ciclo de vida opt-in, sem novos
+  endpoints comerciais nem mudança do fluxo API-only.
+- `docs/desktop/`: runbook e evidências sanitizadas futuras.
+
+Nomes próprios em português sem acentos, modelos estritos e responsabilidades
+pequenas; nenhuma camada genérica de comandos ou plataforma de plugins.
+
+### 4. Registro de escolhas, alternativas e consequências
+
+DEC-047 é a decisão central desta etapa. A direção tecnológica e os limites foram
+confirmados; os detalhes abaixo constituem o desenho proposto para revisão.
+Alternativas: reescrever domínio em Rust perderia reutilização/testes sem necessidade;
+manter Angular CLI no destino não atende RF-056; Bearer no JS e CORS aberto violariam
+RF-058; proxy HTTP genérico ampliaria a superfície sem necessidade. Escolha: assets
+empacotados, ponte IPC mínima e backend .NET auxiliar. Contrapartidas: dois runtimes,
+pacote maior e supervisão Windows específica. Revisar se o alvo passar a ser
+multiplataforma ou operação real. Não substitui DEC-041/042/045/046.
+
+#### Transporte e segurança
+
+A ponte aceita identificador de operação fechado e parâmetros/body estruturados,
+não URL, porta, caminho de arquivo, executável, shell, headers ou Bearer enviados
+pelo frontend. Rust constrói caminho/método e query com codificação única. Allowlist:
+GET sessão, vendas, detalhe, resumo, período, relatório mensal e visão geral;
+POST cadastro/recebimento; PUT cliente/status/recebimento. Preservar o contrato
+existente inclusive métodos rejeitados e não inventar rotas. Operações ainda não
+usadas pelas telas não ganham UI por causa desta lista.
+
+Resposta IPC: status HTTP, corpo JSON textual e apenas metadados necessários à UI,
+sem eco de Authorization/cookies/caminhos. Corpo textual evita conversões de tipos
+no intermediário; cliente continua validando revisão textual, centavos, datas,
+enums e nulabilidade. IDs seguem opacos e codificação única. Redirecionamentos
+HTTP são recusados; proxy de sistema é ignorado; timeout não repete POST/PUT.
+Falha após encaminhamento é incerta. Unsubscribe/navegação não significam rollback;
+o acompanhamento global de confirmação existente deve continuar funcionando.
+
+Comandos próprios precisam de permissões explícitas no AppManifest/capabilities:
+registrar `invoke_handler` sozinho não os restringe. Autorizar somente webview
+principal de assets locais; sem remote capabilities, shell/filesystem/network
+genéricos no JS ou navegação remota. CSP permite apenas assets/estilos necessários
+e IPC do Tauri, sem fetch direto ao backend. Auditar fontes/imagens locais e
+compatibilidade do Angular com CSP, sem desativá-la para acomodar a aplicação.
+Não há proteção contra código malicioso executando como a mesma conta Windows;
+não prometer cofre de credenciais ou criptografia de SQLite.
+
+#### Supervisão e identidade
+
+Uma instância por usuário com plugin single-instance Tauri 2; segunda abertura
+foca a janela e não cria API/backup. O supervisor lança somente executáveis
+empacotados resolvidos por caminho absoluto, nunca `PATH`/shell. Gera segredo
+aleatório de 32 bytes em Base64 canônico e passa via ambiente somente ao backend;
+remove variáveis herdadas de avaliação/caminho/endpoints que mudariam o destino.
+API recebe caminho exclusivo do piloto e porta 5070; conflito falha fechado,
+sem matar processo alheio nem conectar à API que já ocupava a porta.
+
+Adicionar protocolo desktop opt-in ao host: canal stdin/stdout privado ao processo
+pai, marcador de prontidão com nonce de sessão separado do Bearer, emitido apenas
+após `ApplicationStarted` e preparação concluída. Não expor nonce/Bearer em log.
+Supervisor exige marcador do filho vivo correspondente e depois GET `/api/v1/sessao`
+autenticado válido; `/health` público não basta. Não envia Bearer antes do marcador.
+Não adotar automaticamente listeners existentes. Corridas após queda do filho
+invalidam a sessão e bloqueiam a ponte. Nonce/canal são vínculo de supervisão, não
+atestado contra malware local. Handshake versionado recusa versão desconhecida.
+
+Estados: iniciando → backup → aguardando backend → pronto → encerrando → encerrado;
+qualquer falha → erro bloqueante. Prazos propostos: prontidão em até 30 segundos e
+encerramento gracioso em até 10 segundos, configuráveis apenas no lado nativo para
+testes; não são medições de desempenho. Leituras de prontidão podem aguardar/pollar;
+comandos comerciais nunca são repetidos automaticamente.
+
+API aceita mensagem de encerramento no stdin exclusivo em modo desktop, chama
+StopApplication e libera lease/conexões. EOF também solicita shutdown. No Windows,
+associar filhos a Job Object com kill-on-close antes de permitir execução útil,
+usando criação suspensa/associação/retomada para eliminar janela de processo órfão;
+sem handle herdado pelos filhos. Em falha de associação, não iniciar serviço.
+Após prazo gracioso, terminar apenas a árvore própria e aguardar saída. Cobrir queda
+abrupta do pai e corrida de spawn. O encerramento não é rollback de pagamento.
+
+Fechar durante envio abre confirmação acessível de risco; cancelar mantém aplicativo.
+Confirmar saída bloqueia novos comandos e encerra sem reenviar, preservando estado
+confirmado. Falha inesperada não reinicia filho nem restaura base automaticamente;
+usuário pode fechar/reabrir, sendo orientado a conferir qualquer comando sem resposta.
+
+#### Dados e recuperação
+
+Destino fixo proposto: `%LOCALAPPDATA%/VendasEmAberto-PilotoDesktop/vendas.sqlite`,
+distinto de `LocalApplicationData/VendasEmAberto/vendas.sqlite` da API comum. Criar
+somente pasta própria; não oferecer picker de banco ou importação no piloto.
+Primeiro uso vazio; testes criam vendas pela API, sem converter demo em seed.
+Aviso persistente identifica dados fictícios e persistência, inclusive Configurações.
+Reload renova referência como hoje; não altera contratos, pagamentos ou IDs.
+
+Antes de cada startup com arquivo existente, executar o comando `backup` da CLI
+empacotada para destino novo em `backups/` privado; ele valida banco, lease, FKs,
+schema e reabertura antes de liberar a inicialização migradora. Se não há arquivo,
+pode preparar banco vazio. Arquivo desconhecido/corrompido ou falha de backup impede
+startup sem reset/rename destrutivo. Não implementar cópia crua de SQLite/WAL em Rust.
+Backups não são apagados automaticamente neste piloto; documentar crescimento e
+limpeza manual somente após conferência. Não adicionar migration de domínio.
+
+Restauração usa CLI empacotada com comando existente e confirmação de destino,
+somente com aplicativo fechado e salvaguarda verificável. Runbook deve permitir
+operá-la sem SDK .NET. Não expor comando de manutenção genérico no IPC. Atualização
+manual exige fechar o piloto; instalador não inicia migration. Desinstalação remove
+binários/atalhos, nunca a pasta de dados/backups. Não suportar downgrade mutável de
+schema futuro; recusar e orientar recuperação explícita compatível.
+
+### 5. Ferramentas, bibliotecas e entrega
+
+Baseline existente: Angular 22.2.6, Node 24 e npm conforme `package.json`, .NET 10
+conforme `backend/global.json`/lockfiles. Novas dependências propostas: Tauri/core/API/CLI
+major 2, plugin single-instance major 2, cliente HTTP Rust sem proxy/retry/redirect e
+bindings Windows para Job Object. Não expor plugins shell/http genéricos no frontend.
+Fixar versões exatas compatíveis e toolchain/MSRV no primeiro trabalho autorizado,
+registrando licenças e lockfiles; nenhuma patch específica foi verificada nesta
+proposta. Uma incompatibilidade bloqueia o pacote, sem trocar baseline silenciosamente.
+
+Publicar API e Importador como `win-x64 --self-contained true`, Release, sem trimming
+ou NativeAOT nesta etapa. Preferir diretórios completos de publish (runtime, DLLs,
+deps/runtimeconfig, SQLite nativo e conteúdo requerido) a single-file com extração.
+Empacotar esses diretórios como recursos Tauri com layout preservado e executar os
+EXEs fixos a partir do diretório resolvido de recursos. A opção `externalBin` isolada
+não transporta sozinha todas as dependências .NET: não confundir um EXE com o publish
+completo. Se outra estratégia for proposta, revisar este desenho antes do apply afetado.
+
+Build Angular `desktop` otimizado separado, saída própria, sem contaminar
+`build:production`/Pages ou usar a configuração `local` não otimizada como release.
+Roteamento empacotado deve funcionar em reload e links internos; verificar hash
+location exclusivo do desktop como solução proposta, sem mudar URLs da web. Não
+incluir biblioteca Tauri no bundle demonstrativo por import estático compartilhado.
+
+Instalador NSIS por usuário, WebView2 `offlineInstaller`, identificador próprio do
+piloto e versão semântica/checksum. Alvo de verificação: Windows 11 x64 ainda
+suportado, build exata registrada na VM. Sem certificado/signing key ou updater.
+Avisos do SmartScreen são limitação conhecida, não motivo para desativar proteção.
+Incluir runtime/backend e licenças; não prometer pacote tão pequeno quanto Tauri puro.
+Script de build executa em Windows com ferramentas de desenvolvimento; o destino
+usa somente instalador. Comandos de publicação novos serão documentados no apply;
+os comandos existentes de testes continuam definidos pelos READMEs/manifestos.
+
+### 6. Interface, verificação e critérios de conclusão
+
+Preservar componentes, tokens, dois temas, forms, mensagens de conflito e conferência.
+Adicionar somente shell de inicialização/erro/saída e aviso do piloto. Testar teclado,
+foco, anúncio, viewport 1366×768 e 390×844 e zoom nativo 200% no WebView2. Chromium
+browser não substitui evidência do aplicativo nativo; evidência manual deve ser rotulada.
+
+| Área | Verificação planejada | Situação |
+| --- | --- | --- |
+| Ponte/CA-097/098 | Testes Rust e Angular de allowlist, capability, corpo/status, IDs, revisão >2^53, dinheiro/datas, redirect, erro e envio único | Não executada |
+| Supervisão/CA-096/100 | Processos Windows reais: filho lento/morto, falso Healthy na porta, spawn/kill pai, dois lançamentos, shutdown e Job Object | Não executada |
+| Negócios/CA-098/099 | WebView2 → IPC → API/SQLite reais sintéticos; cadastro, edição/status, baixa/correção, relatório, conflito e resposta perdida após commit | Não executada |
+| Dados/CA-101 | Startup com backup, falha de backup sem migration, schema futuro, restauração, reinstalação e desinstalação preservando IDs/revisão | Não executada |
+| Pacote/CA-095/102 | VM limpa offline sem .NET/Node/Rust, WebView2 presente/ausente, versão/checksum/dependências nativas/licenças e auditoria de segredo | Não executada |
+| Regressão | Suítes backend/frontend/proxy/Playwright existentes, build demo/local, formatação e validação OpenSpec | Não executada por este planejamento |
+
+E2E nativo pode ser automatizado por driver compatível com WebView2/Tauri quando
+disponível; sem driver, roteiro manual reproduzível no executável instalado é
+obrigatório. Mock IPC serve teste unitário, não comprova persistência ponta a ponta.
+VM indisponível deixa tarefa/Change pendente; não reduzir critérios para arquivar.
+
+### 7. Roadmap de implementação
+
+Todas as fases são planejadas, não implementadas nem autorizadas por este documento.
+
+| Fase | Entregas e requisitos | Dependências | Critério de conclusão |
+| --- | --- | --- | --- |
+| DESK-01 | Baseline Tauri/Rust/Windows, estrutura e recursos autocontidos; RF-056 | Revisão e novo pedido de apply | Versões/licenças fixadas; assets e publish completos construídos, sem mudar demo |
+| DESK-02 | Supervisor, handshake, instância única, Job Object e backup pré-startup; RF-057/060/061 | DESK-01 | Testes de processos/falhas/backup passam sem órfãos nem conexão indevida |
+| DESK-03 | Ponte allowlist, HttpBackend e composição desktop; RF-058/059 | DESK-01; integração exige DESK-02 | Contratos e incerteza preservados; segredo não exposto; navegação/temas acessíveis |
+| DESK-04 | NSIS/WebView2 offline, preservação de dados e runbook de recuperação; RF-056/061/062 | DESK-02/03 | Pacote versionado e recuperação sintética ensaiada |
+| DESK-05 | E2E nativo, regressões e VM limpa; CA-095–102 | DESK-04 | Evidências reais vinculadas ao checksum; todas as tarefas concluídas ou bloqueio explícito |
+
+Testes unitários de transporte podem avançar junto do supervisor após DESK-01;
+contrato IPC deve permanecer comum. Integração e release dependem dos dois. Cada
+funcionalidade terá commit próprio com testes/docs/tasks quando autorizada. Só após
+o escopo integral: archive automático conferido e PR único conforme AGENTS.md.
+Merge requer autorização explícita. Não abrir PR de planejamento incompleto.
+
+### 8. Riscos, pendências, rastreabilidade e histórico
+
+Compatibilidade de patch/MSRV e build exata do Windows são verificações específicas
+DESK-01/05, não alegações de compatibilidade já provada. Sem VM disponível, DESK-05
+fica bloqueada. Outros riscos: pacote grande, reputação sem assinatura, capacidade
+de disco dos backups e corrida de ciclo de vida; mitigados por distribuição privada,
+checksum, retenção manual documentada e testes reais. Não há redefinição financeira
+nem decisão de produto bloqueante; detalhes propostos permanecem sujeitos à revisão.
+
+Rastreabilidade: FON-052/053/054 → RF-056–062/RNF-013–015 → DEC-047 → DESK-01–05
+→ artefatos `desktop` → CA-095–102. Histórico: 30/11/2026, inclusão de DEC-047 sem
+renumerar decisões anteriores. Fontes consultadas e coerência documental serão
+conferidas na proposta; nenhum build/teste/instalador foi produzido nesta revisão.
+
+**Atualização de status em 01/12/2026:** o texto acima registra corretamente o estado
+da elaboração inicial de 30/11, não o estado atual da Change. Após autorização de
+implementação, as tarefas 1.1–1.4, 2.1–2.6, 3.1–3.3, 4.1–4.5 e 5.1–5.2 estão
+marcadas concluídas em `openspec/changes/desktop/tasks.md`, com evidências e limites
+registrados ali e em `desktop/BUILD.md`. As verificações abrangentes nativas,
+acessibilidade, instalador e VM continuam pendentes nas tarefas 5.3–7.5; portanto a
+Change não está concluída nem arquivada. A decisão DEC-048 acrescenta RF-063/CA-103
+à rastreabilidade, sem alterar o escopo financeiro ou autorizar dados reais.
+
+## DEC-048 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
+
+**Origem e escopo:** FON-055/RF-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.
+
+**Escolha:** gerar um canvas quadrado transparente centralizando a imagem original sem corte; usá-lo como entrada da geração de ícones Tauri Windows (`icon.ico`) e como favicon PNG quadrado local. O `<link rel="icon">` do index aponta para o favicon local; todos os builds copiam `frontend/public`, enquanto apenas o build desktop importa a capability/manifesto do app Tauri. Atualizar o script de ícones para derivar da fonte rastreável, não do favicon SVG genérico anterior.
+
+**Alternativas e consequências:** usar a imagem 4:3 diretamente não atende o contrato de fonte quadrada da ferramenta Tauri e pode cortar/encaixar de forma imprevisível. Recortar para quadrado perderia partes do lettering; fundo opaco alteraria a transparência fornecida. O canvas transparente mantém conteúdo inteiro, embora o texto detalhado fique pequeno em 16 px de favicon; não foi solicitado redesenho de um símbolo reduzido. O favicon muda deliberadamente nas composições web/local/desktop; os builds web continuam sem dependências nativas.
+
+**Verificação realizada em 01/12/2026:** fonte preservada em RGBA 1448×1086; favicon gerado em RGBA 512×512 com canvas transparente e conteúdo sem recorte; `npm run icons` pelo Tauri CLI 2.13.0 regenerou `icon.ico`; Release Tauri compilou e `Icon.ExtractAssociatedIcon` retornou recurso 32×32 do executável. `npm run verify:desktop-compositions` passou para demo, local e desktop e confirmou o favicon local nos três outputs, sem Tauri nos bundles web/local. Isso não substitui teste de instalador/VM limpa da Change. Rastreabilidade: FON-055 → RF-063/CA-103 → DEC-048 → tarefa 1.4 da Change `desktop`.
+
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
 ### Estado e origem

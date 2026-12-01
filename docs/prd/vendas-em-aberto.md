@@ -1,5 +1,151 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Piloto desktop Windows — Change `desktop` — 30/11/2026
+
+### Identificação, contexto e fontes
+
+Planejamento confirmado para piloto instalável Windows x64, não implementado por
+esta revisão e sem autorização para operação real. Público: solicitante e pessoas
+que avaliarem privadamente o piloto, sem presumir aceite ou participantes nomeados.
+Problema observado: a interface local exige Angular CLI/proxy e execução separada
+da API; o build padrão continua demonstrativo. Uma janela nativa sozinha não elimina
+essas dependências. O resultado esperado é instalar e usar a stack numa máquina sem
+Node, SDK .NET, Rust ou ferramentas de desenvolvimento.
+
+| Fonte | Evidência e limites |
+| --- | --- |
+| FON-052 | Exploração e respostas Harness nesta conversa: piloto Windows x64, Tauri 2, ponte nativa restrita, backend autocontido, banco sintético separado, instalação por usuário e WebView2 offline; distribuição privada sem assinatura, sem updater e sem operação real. Confirma planejamento, não implementação. |
+| FON-053 | Inspeção de `frontend/angular.json`, provedores em `frontend/src/configuracoes/`, `nucleo/dados/fonte-vendas-http.ts`, `sessao-http.ts`, `frontend/proxy-local-gate.cjs`, `backend/src/VendasEmAberto.Api/Program.cs`, inicializador/backup SQLite e manifestos. Demonstra separação das fontes e dependência atual do proxy de desenvolvimento; não comprova execução desktop. |
+| FON-055 | Solicitação explícita no Harness em 01/12/2026 e arquivo fornecido `logoTCC.png`: usar a imagem como ícone do aplicativo desktop e como favicon da aplicação. O arquivo foi inspecionado; sua origem visual é a fonte solicitante, sem redesenho ou inferência de identidade adicional. |
+
+Reutiliza OBJ-001–004 para consulta, cadastro, pagamento e conciliação. Acrescenta
+**OBJ-006:** validar instalação e operação técnica isolada do piloto sem ferramentas
+de desenvolvimento. Não altera OBJ-005 nem o descarte da demonstração web: somente o
+piloto novo persiste seus registros sintéticos.
+
+### Escopo, prioridades e jornadas
+
+Essenciais: instalação por usuário, assets locais, backend autocontido supervisionado,
+ponte sem segredo no JavaScript, persistência isolada, encerramento, proteção contra
+segunda instância, salvaguarda e verificações em máquina limpa. Sem esses elementos
+o instalador não demonstra autonomia em relação ao ambiente de desenvolvimento.
+Importante: diagnóstico sanitizado e roteiro de avaliação reproduzível. Não há
+entregas desejáveis adicionais nesta Change.
+
+Fora: dados reais/importação operacional, escolha livre de banco, corte do Excel,
+cloud/rede entre computadores, login humano, reescrita financeira em Rust, assinatura
+comercial, updater, macOS/Linux/ARM e reformulação visual. Evolução operacional exige
+outra decisão e autorização; não é fase implícita deste piloto.
+
+- **JOR-009 (OBJ-006):** avaliador instala privadamente → abre pelo atalho → vê aviso
+  de piloto e inicialização → consulta banco vazio ou sintético previamente usado →
+  percorre JOR-001–005 → fecha → reabre e confere IDs/valores persistidos. Em falha,
+  não entra em demonstração nem apaga a base; segunda abertura foca a janela existente.
+- **JOR-010 (OBJ-006):** avaliador encerra → preserva backup verificado → reinstala ou
+  atualiza manualmente o piloto → reabre e confere dados. Restauração é offline,
+  confirmada e com salvaguarda, nunca resposta automática a commit incerto.
+
+### Requisitos funcionais
+
+Todos os requisitos abaixo são essenciais, originados em FON-052/053/055 e confirmados
+para planejamento; implementação e aceite continuam não comprovados. Entradas
+comerciais, regras de negócio, cancelamento e validações seguem os contratos atuais.
+
+| ID | Pré-condições/entradas e comportamento observável | Exceções e aceite |
+| --- | --- | --- |
+| RF-056 | Em Windows x64 da matriz do piloto, instalar por usuário e abrir pelo atalho sem SDK, Node, Rust, Angular CLI ou runtime .NET previamente instalado. Incluir WebView2 offline; após obter o instalador, instalação/uso não exigem rede. | Falha de pré-requisito é explícita; não prometer instalação sem elevação se a política do Windows a exigir. CA-095. |
+| RF-057 | Abrir frontend empacotado e backend .NET autocontido gerenciado pelo Tauri. Exibir inicialização e só habilitar operações após prontidão vinculada ao processo iniciado. | Porta ocupada, processo incorreto, timeout ou falha de banco bloqueiam operações sem conexão silenciosa a outra API. CA-096. |
+| RF-058 | Encaminhar somente operações permitidas da aplicação à API pela ponte nativa, conservando revisão textual, datas, IDs, dinheiro e falhas. Segredo efêmero fica no lado nativo/backend. | Sem URL/comando/caminho arbitrários, segredo no bundle/storage/logs ou CORS permissivo. Não alterar regras nem repetir comandos. CA-097/098. |
+| RF-059 | Usar banco próprio do piloto, distinto do padrão da API e da avaliação com planilha; começar vazio, sem seed automático. Avisar permanentemente “Piloto desktop — somente dados fictícios; alterações persistem neste computador”. | Não oferecer seleção/importação de base real. Reload/reinício não apagam nem repetem negócios. CA-099. |
+| RF-060 | Manter uma instância por usuário e controlar todos os processos próprios; segunda abertura foca a janela. Fechar encerra backend e libera recursos. | Durante confirmação pendente, pedir confirmação de saída e explicar incerteza; não prometer rollback. Queda inesperada bloqueia operações, sem restart/retry automático. CA-100. |
+| RF-061 | Preservar banco em reinstalação, atualização manual e desinstalação. Antes de abrir banco existente com host capaz de migrar, criar backup consistente verificado; oferecer procedimento offline de recuperação com ferramenta empacotada. | Falha de backup impede startup mutável; arquivo incompatível não é reparado/resetado. Restauração exige confirmação e salvaguarda conforme RF-048. CA-101. |
+| RF-062 | Distribuir instalador privado identificado por versão/checksum e roteiro sintético; informar ausência de assinatura e possível aviso do Windows, sem orientar desativar proteções. | Não publicar dados pessoais, não alegar homologação/assinatura/compatibilidade não verificadas. Web demo e stack local existentes continuam independentes. CA-102. |
+| RF-063 | Usar o asset `logoTCC.png` fornecido como ícone do aplicativo desktop Windows e imagem de favicon na barra do navegador. Derivações para formatos/tamanhos requeridos preservam a imagem e transparência, sem alterar o conteúdo exibido dentro das telas. | Os ícones precisam aparecer no build empacotado e favicon nos builds web/local/desktop; não substituir a marcação visual da aplicação nem contaminar composições web com API Tauri. CA-103. |
+
+### Dados, interface e restrições
+
+Não há novas regras financeiras, entidades comerciais ou schema nesta Change. Venda,
+parcela, recebimento, revisão e referência continuam pertencendo ao backend. Apenas
+metadados técnicos de versão/sessão/ciclo de vida são novos. O segredo não representa
+identidade de funcionário nem proteção contra malware da mesma conta Windows.
+
+RNF-001–003/005/007/009 continuam para idioma, BRL, datas, precisão, foco, teclado,
+temas e layout. Exceção delimitada a RNF-004/010: o piloto explicitamente selecionado
+persiste somente sintéticos em SQLite; o demonstrativo web não muda. **RNF-013:**
+verificar instalação offline e funcionamento sem ferramentas de desenvolvimento numa
+VM Windows x64 limpa, registrando versão do SO/WebView2, checksum e resultados.
+**RNF-014:** verificar segredo ausente de assets, bundle, logs e respostas IPC;
+tentativas de ponte fora da allowlist devem falhar antes de I/O comercial.
+**RNF-015:** verificar encerramento normal/forçado sem backend órfão, preservação e
+reabertura do SQLite e recuperação de backup sintético. Prioridade essencial,
+fontes FON-052/053; são condições futuras, não resultados já medidos.
+
+Telas comerciais existentes são reutilizadas. Inicialização, falha e encerramento
+devem ter texto pt-BR, foco perceptível e anúncio acessível. Vazio só após consulta
+válida; erro não vira coleção vazia. Perda de resposta mantém o protocolo de
+conferência explícita; recarga não promete recuperar rascunho/bloqueio só em memória.
+
+### Critérios de aceite e rastreabilidade
+
+- **CA-095 (RF-056/RNF-013):** dado Windows x64 limpo e desconectado, quando instalar
+  o pacote completo por usuário e abrir o atalho, então interface e backend funcionam
+  sem ferramentas/runtime .NET externos; registrar WebView2 e eventuais prompts reais.
+- **CA-096 (RF-057):** dado backend lento, inválido, falho ou porta ocupada por processo
+  que responde Healthy, quando abrir, então não liberar negócios sem prontidão do
+  filho correto e sessão autenticada; exibir falha segura e preservar dados/processos alheios.
+- **CA-097 (RF-058/RNF-014):** dadas requisições válidas e tentativas com URL externa,
+  caminho/método/header arbitrário ou webview não autorizada, quando usar a ponte,
+  então somente as operações locais permitidas alcançam a API e segredo não chega ao JS.
+- **CA-098 (RF-058):** dados revisão acima de 2^53, IDs reservados, centavos/datas de
+  borda, conflito e perda de resposta após commit real de teste, quando consultar ou
+  confirmar, então preservar contrato e resultado incerto sem segundo pagamento.
+- **CA-099 (RF-059):** dado piloto novo, quando cadastrar/pagar com sintéticos,
+  recarregar e reiniciar, então conservar mesmos IDs/valores/revisão na base isolada,
+  sem modificar banco padrão, inserir seed ou perder o aviso persistente.
+- **CA-100 (RF-060/RNF-015):** dado aplicativo aberto, quando abrir novamente, fechar
+  normalmente, sair com envio pendente ou terminar abruptamente o pai, então manter
+  uma instância e não deixar backend próprio órfão; pagamento pendente não é reenviado
+  nem anunciado como desfeito e a próxima abertura orienta conferir dados persistidos.
+- **CA-101 (RF-061/RNF-015):** dado banco sintético existente, quando iniciar novamente,
+  reinstalar/atualizar/desinstalar, então preservar dados e criar backup verificado
+  antes de startup migrador; backup inválido impede mutação. Restauração offline
+  confirmada recupera IDs/revisão com salvaguarda; schema futuro é recusado sem reset.
+- **CA-102 (RF-062):** dado candidato de release, quando verificar pacote, documentação
+  e regressões, então registrar versão/checksum e ausência de assinatura, manter web
+  demo sem API e stack local com seu gate, sem dados reais ou alegação de aceite operacional.
+- **CA-103 (RF-063):** dado o asset fornecido `logoTCC.png`, quando construir as composições web/local/desktop e o aplicativo Tauri Windows, então a barra do navegador usa o favicon derivado da imagem e o aplicativo usa o ícone derivado correspondente; os assets ficam locais, preservam transparência/conteúdo e não alteram telas ou a separação das composições.
+
+Matriz: FON-052/053/055 → OBJ-006/JOR-009/010 → RF-056–063/RNF-013–015 → CA-095–103 →
+TDD/DEC-047/048 → `desktop`. JOR-001–005 e RF-037–043 são reutilizados sem relaxar seus
+contratos; o proxy de desenvolvimento continua restrito à stack web local.
+
+### Validação, riscos, hipóteses e entregas
+
+Avaliação técnica: instalação offline → vazio → cadastro → edição/status → pagamento
+e correção → relatório → reinício → backup/recuperação → reinstalação/desinstalação.
+Resultados serão coletados localmente, sem telemetria. Meta de conclusão: todos os
+CA desta seção com evidências; baseline desktop ainda inexistente. Avaliação humana
+posterior pode usar o mesmo roteiro, sem presumir participantes ou aprovação.
+
+Riscos: avisos de reputação por ausência de assinatura; pacote maior por runtime e
+WebView2; falhas de encerramento; migrations sem recuperação. Mitigações: distribuição
+privada identificada, teste em VM limpa, supervisão e backup pré-startup. Não há prazo,
+responsável operacional ou métrica de desempenho desktop confirmados.
+
+Hipótese de compatibilidade proposta: Windows 11 x64 suportado pelo fornecedor; a
+build exata da VM será registrada na verificação, sem prometer Windows 10/ARM.
+Versões exatas das novas ferramentas serão fixadas e auditadas antes de compilar o
+candidato; falha de compatibilidade bloqueia a fase dependente, não autoriza downgrade
+silencioso. Não há decisão de produto bloqueante após a confirmação Harness.
+
+Entregas em ordem: PRD → TDD → proposta/specs/design/tasks → revisão. Implementação
+somente por novo pedido de apply; PR único e archive somente após toda a Change e
+verificações aplicáveis concluídas. Esta revisão não publica instalador nem abre PR.
+Glossário: piloto = validação técnica isolada; autocontido = runtime .NET distribuído
+com o backend; ponte nativa = fronteira IPC restrita sem credencial no JavaScript.
+Histórico: 30/11/2026, inclusão desta seção preservando IDs e conteúdo anteriores.
+Revisão 01/12/2026: FON-055, RF-063 e CA-103 acrescentam somente a identidade de ícone/favicon solicitada; demais regras e critérios permanecem inalterados.
+
 ## Dados da planilha para validação privada — 30/11/2026
 
 ### Situação, fontes e objetivo
