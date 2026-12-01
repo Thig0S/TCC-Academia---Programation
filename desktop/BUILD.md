@@ -168,3 +168,18 @@ ensaios cobriram a janela nativa Tauri, sem alegar carregamento/validação do b
 Angular. O comportamento de instância única e foco é do plugin nativo. `cargo check`
 Windows x64 e `cargo fmt --check` passaram; Cargo ainda avisa que a dependência
 `windows` está reservada à tarefa 2.5.
+
+Na tarefa 2.5, cada processo próprio é criado com a thread primária suspensa,
+associado a um Job Object privado com `KILL_ON_JOB_CLOSE` e só então retomado. O
+supervisor guarda o handle do Job até o fim; shutdown normal envia a mensagem privada,
+aguarda até 10 segundos e termina o Job se o filho não sair. Falhas de associação,
+localização/abertura da thread ou retomada terminam o filho e bloqueiam o uso. Os
+handles de Job não são herdáveis; `Command` mantém os handles padrão de I/O restritos
+ao filho, e nenhum comando permite herdar o handle do Job.
+
+Verificações Windows x64 com filhos sintéticos:
+
+- `cargo test --locked --target x86_64-pc-windows-msvc supervisor::tests -- --nocapture`: 8 aprovados. Inclui shutdown privado gracioso e término forçado pelo Job ao atingir 10 segundos.
+- `cargo test --locked --target x86_64-pc-windows-msvc job::tests -- --nocapture`: 3 aprovados, 1 fixture ignorado por padrão. Verifica encerramento abrupto do pai antes e depois do spawn (o filho atribuído terminou ao fechar o Job), falha de associação com filho suspenso sem execução de marcador e handle do Job não herdável.
+- Todos os processos usados nesses testes foram iniciados pela própria suíte; não houve encerramento de processo alheio. O Job Object do supervisor permanece isolado e sem integração com startup até a salvaguarda da tarefa 3.2.
+- `cargo check --locked --target x86_64-pc-windows-msvc` e `cargo fmt --check`: passaram sem avisos de dependências ou código.

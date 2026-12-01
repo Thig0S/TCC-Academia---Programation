@@ -1,3 +1,4 @@
+use crate::job::{JobObject, spawn_suspenso_no_job};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -20,6 +21,7 @@ const URL_SESSAO_API: &str = "http://127.0.0.1:5070/api/v1/sessao";
 
 pub struct ApiSupervisionada {
     pub(crate) processo: Child,
+    job: JobObject,
     pub(crate) entrada: Option<ChildStdin>,
     linhas_saida: Receiver<io::Result<String>>,
     segredo: Zeroizing<String>,
@@ -149,15 +151,44 @@ impl ApiSupervisionada {
     fn invalidar(&mut self) {
         self.pronta = false;
         self.sessao_validada = false;
-        terminar_processo(&mut self.processo);
+        let _ = self.job.terminar();
+        let _ = self.processo.wait();
+    }
+
+    fn encerrar_graciosamente(&mut self) {
+        if matches!(self.processo.try_wait(), Ok(Some(_))) {
+            self.pronta = false;
+            self.sessao_validada = false;
+            return;
+        }
+
+        if let Some(mut entrada) = self.entrada.take() {
+            let _ = entrada.write_all(b"{\"version\":1,\"type\":\"shutdown\"}\n");
+            let _ = entrada.flush();
+        }
+
+        let limite = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < limite {
+            if matches!(self.processo.try_wait(), Ok(Some(_))) {
+                self.pronta = false;
+                self.sessao_validada = false;
+                return;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+
+        self.pronta = false;
+        self.sessao_validada = false;
+        if self.processo.try_wait().ok().flatten().is_none() {
+            let _ = self.job.terminar();
+            let _ = self.processo.wait();
+        }
     }
 }
 
 impl Drop for ApiSupervisionada {
     fn drop(&mut self) {
-        if !matches!(self.processo.try_wait(), Ok(Some(_))) {
-            terminar_processo(&mut self.processo);
-        }
+        self.encerrar_graciosamente();
     }
 }
 
@@ -215,10 +246,10 @@ fn iniciar_comando(
     segredo: Zeroizing<String>,
     nonce: Zeroizing<String>,
 ) -> io::Result<ApiSupervisionada> {
-    let processo = comando.spawn().map_err(|_| erro_spawn())?;
+    let (processo, job) = spawn_suspenso_no_job(&mut comando).map_err(|_| erro_spawn())?;
     drop(comando);
     let nonce_para_inicio = nonce.to_string();
-    let mut api = montar_api_supervisionada(processo, segredo, nonce)?;
+    let mut api = montar_api_supervisionada(processo, job, segredo, nonce)?;
     let Some(mut entrada) = api.entrada.take() else {
         api.invalidar();
         return Err(erro_canal());
@@ -235,6 +266,7 @@ fn iniciar_comando(
 
 fn montar_api_supervisionada(
     mut processo: Child,
+    job: JobObject,
     segredo: Zeroizing<String>,
     nonce: Zeroizing<String>,
 ) -> io::Result<ApiSupervisionada> {
@@ -264,6 +296,7 @@ fn montar_api_supervisionada(
 
     Ok(ApiSupervisionada {
         processo,
+        job,
         entrada: Some(entrada),
         linhas_saida: receptor_saida,
         segredo,
@@ -479,7 +512,8 @@ mod tests {
 
     #[test]
     fn filho_lento_expira_e_e_encerrado_sem_consulta_http() {
-        let processo = Command::new("powershell.exe")
+        let mut comando = Command::new("powershell.exe");
+        comando
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -488,11 +522,12 @@ mod tests {
             ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("iniciar filho sintético lento");
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar filho sintético lento no Job Object");
         let mut api = montar_api_supervisionada(
             processo,
+            job,
             Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
             Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
         )
@@ -518,15 +553,16 @@ mod tests {
         let comando = format!(
             "Write-Output '{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce_inesperado}\"}}'; Start-Sleep -Seconds 10"
         );
-        let processo = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &comando])
+        let mut cmd = Command::new("powershell.exe");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", &comando])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("iniciar filho sintético com marcador inválido");
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut cmd)
+            .expect("iniciar filho sintético com marcador inválido no Job Object");
         let mut api = montar_api_supervisionada(
             processo,
+            job,
             Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
             Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
         )
@@ -548,15 +584,17 @@ mod tests {
 
     #[test]
     fn filho_que_encerrou_antes_do_marcador_invalida_a_sessao() {
-        let processo = Command::new("cmd.exe")
+        let mut comando = Command::new("cmd.exe");
+        comando
             .args(["/C", "exit 0"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("iniciar filho sintético encerrado");
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar filho sintético encerrado no Job Object");
         let mut api = montar_api_supervisionada(
             processo,
+            job,
             Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
             Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
         )
@@ -571,6 +609,69 @@ mod tests {
         );
         assert!(!api.pronta);
         assert!(!api.sessao_validada);
+    }
+
+    #[test]
+    fn shutdown_gracioso_aguarda_backend_e_forca_job_apos_limite_de_10s() {
+        let script =
+            "$linha = [Console]::In.ReadLine(); if ($linha -match 'shutdown') { exit 0 }; exit 2";
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) =
+            spawn_suspenso_no_job(&mut comando).expect("iniciar backend sintético no Job Object");
+        let mut api = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("montar supervisor sintético");
+        let inicio = Instant::now();
+        api.encerrar_graciosamente();
+        assert!(
+            api.processo
+                .try_wait()
+                .expect("consultar shutdown")
+                .is_some()
+        );
+        assert!(inicio.elapsed() < Duration::from_secs(10));
+
+        let mut comando_lento = Command::new("powershell.exe");
+        comando_lento
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 60",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) =
+            spawn_suspenso_no_job(&mut comando_lento).expect("iniciar worker lento no Job Object");
+        let mut api_lenta = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("montar supervisor com worker lento");
+        let inicio = Instant::now();
+        api_lenta.encerrar_graciosamente();
+        let duracao = inicio.elapsed();
+        assert!(duracao >= Duration::from_secs(10));
+        assert!(duracao < Duration::from_secs(11));
+        assert!(
+            api_lenta
+                .processo
+                .try_wait()
+                .expect("consultar término forçado")
+                .is_some()
+        );
     }
 
     #[test]
