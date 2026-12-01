@@ -44,6 +44,11 @@ test('detalhes independentes abrem por Enter e Espaço e permanecem abertos ao a
     'Parcelas vencidas',
     'Prejuízo elegível',
   ]);
+  const svgPizzas = page.locator('main app-grafico-pizza svg[role="img"]');
+  await expect(svgPizzas).toHaveCount(3);
+  await expect(
+    page.locator('[aria-label="Gráfico de barras diário de recebimentos"] svg[role="img"]'),
+  ).toHaveCount(1);
 
   for (let indice = 0; indice < 5; indice++) {
     const detalhe = detalhes.nth(indice);

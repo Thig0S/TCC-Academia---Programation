@@ -143,8 +143,37 @@ continuam sendo exercitados nas mesmas fixtures.
 Verificação em 01/12/2026: `npm.cmd test -- --watch=false
 --include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20 testes
 aprovados** após a remoção; Prettier direcionado e `git diff --check` — aprovados.
-As expectativas E2E locais que inspecionam a antiga seção histórica permanecem para
-atualização na tarefa RRP-03.3; nenhum dado histórico foi apagado ou atribuído a mês.
+Nenhum dado histórico foi apagado ou atribuído a mês.
+
+### Regressão E2E após o diário compacto e a remoção visual — RRP-03.3
+
+Expectativas antigas da tabela diária foram trocadas por consultas de cada data no
+seletor e reconciliação contra o total do detalhe mensal. O E2E local agora confirma a
+ausência da seção histórica em respostas preenchidas e vazias, mantém os totais mensais
+e a soma diária em dois meses e preserva todas as três linhas de recebimentos datados.
+O teste de demonstração confirma as cinco expansões, quatro tabelas disponíveis no
+seed (sem contar tabelas condicionais vazias), quatro cards, ausência visual do
+histórico e 31 barras consultando apenas o SVG diário. O E2E de cobrança verifica os
+quatro cards, conta separadamente os SVGs de pizzas existentes e o SVG diário, e
+continua cobrindo teclado, tabelas/links, contatos, Prejuízo e estado mensal. O fluxo
+comercial percorre correção de data entre meses, soma diária consultável, pagamento e
+mudanças de status sem remover asserções financeiras.
+
+Verificações em 01/12/2026:
+
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+  1366×768 e 390×844; correção, reconciliação diária, pagamento/status e posições.
+- `$env:PLAYWRIGHT_LOCAL_UI_PORT='4305'; npx.cmd playwright test
+  --config=playwright.local.config.ts e2e/relatorios-historico.local.spec.ts` — **4/4**
+  em dois viewports. A porta padrão 4200 pertencia a outro projeto e não foi encerrada;
+  o ambiente isolado usou 4305.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/relatorios-cobranca.spec.ts e2e/demonstracao-inicial.spec.ts --grep
+  "Relatórios|consulta cada dia|detalhes independentes"` — **14/14** em desktop/móvel,
+  incluindo claro/escuro, tabelas, cinco expansões e escopo dos cinco gráficos.
+- Prettier direcionado e `git diff --check` — aprovados. Todos os dados E2E são
+  sintéticos; sem aceite operacional ou mudanças de backend.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 

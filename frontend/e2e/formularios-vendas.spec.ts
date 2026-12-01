@@ -1351,18 +1351,15 @@ test('concilia correção mensal, status, posições atuais e descarte da sessã
     ),
   ).toBe(quantidadeVendasMesAnteriorInicial + 1);
   expect(await saldoAtual.allInnerTexts()).toEqual(posicaoComVenda);
-  const graficoDiario = page.getByRole('region', {
-    name: 'Tabela diária equivalente de recebimentos',
-  });
-  const somaDiaria = await graficoDiario.locator('tbody tr').evaluateAll((linhas) =>
-    linhas.reduce((soma, linha) => {
-      const valor = linha
-        .querySelectorAll('td')[2]
-        .textContent?.match(/R\$\s*([\d.]+,[\d]{2})/)?.[1];
-      if (!valor) throw new Error('Valor diário BRL ausente');
-      return soma + Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
-    }, 0),
-  );
+  const seletorDia = page.getByRole('combobox', { name: 'Dia dos recebimentos' });
+  const diasDisponiveis = await seletorDia
+    .locator('option')
+    .evaluateAll((opcoes) => opcoes.map((opcao) => (opcao as HTMLOptionElement).value));
+  let somaDiaria = 0;
+  for (const dia of diasDisponiveis) {
+    await seletorDia.selectOption(dia);
+    somaDiaria += await valorEmCentavos(page.locator('#valor-dia-relatorio'));
+  }
   expect(somaDiaria).toBe(await valorEmCentavos(recibosMesAnterior.locator('summary strong')));
 
   await page
