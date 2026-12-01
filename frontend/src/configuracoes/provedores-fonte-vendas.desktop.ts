@@ -1,5 +1,6 @@
 import { HttpBackend, provideHttpClient } from '@angular/common/http';
 import { EnvironmentProviders, Provider } from '@angular/core';
+import { HashLocationStrategy, LocationStrategy } from '@angular/common';
 import { isTauri } from '@tauri-apps/api/core';
 import { FONTE_VENDAS, FONTE_VENDAS_LOCAL } from '../app/nucleo/dados/fonte-vendas';
 import { FonteVendasHttp } from '../app/nucleo/dados/fonte-vendas-http';
@@ -9,6 +10,7 @@ import { EXECUCAO_EM_TAURI } from './execucao-desktop';
 
 export const provedoresFonteVendas: (Provider | EnvironmentProviders)[] = [
   { provide: MODO_APLICACAO, useValue: 'local' },
+  { provide: LocationStrategy, useClass: HashLocationStrategy },
   provideHttpClient(),
   { provide: HttpBackend, useClass: HttpBackendDesktop },
   { provide: FONTE_VENDAS_LOCAL, useExisting: FonteVendasHttp },
