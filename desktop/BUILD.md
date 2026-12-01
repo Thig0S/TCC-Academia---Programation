@@ -184,6 +184,14 @@ Verificações Windows x64 com filhos sintéticos:
 - Todos os processos usados nesses testes foram iniciados pela própria suíte; não houve encerramento de processo alheio. O Job Object do supervisor permanece isolado e sem integração com startup até a salvaguarda da tarefa 3.2.
 - `cargo check --locked --target x86_64-pc-windows-msvc` e `cargo fmt --check`: passaram sem avisos de dependências ou código.
 
+Na tarefa 3.1, `dados.rs` resolve somente `%LOCALAPPDATA%\VendasEmAberto-PilotoDesktop\vendas.sqlite`, cria apenas o diretório exclusivo e recusa raiz inválida, destino de banco que seja pasta ou link simbólico. A resolução não cria o arquivo SQLite: a criação/schema vazio sem seed é responsabilidade do host API existente. `iniciar_api` não recebe caminho de banco selecionável; obtém o destino fixo pelo resolvedor. Não há plugin/capability de picker, importação ou manutenção genérica no Tauri. O helper de supervisor e o startup continuam sem conexão até a salvaguarda pré-startup da tarefa 3.2.
+
+Verificações com dados descartáveis:
+
+- `cargo test --locked --target x86_64-pc-windows-msvc dados::tests -- --nocapture`: 3 aprovados; criam somente subpasta sintética em `%TEMP%`, não criam/semeiam banco, resolvem o mesmo caminho em reabertura e recusam configurações/destinos inválidos.
+- `dotnet test --project tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~Host_PreparaBancoVazioAntesDeResponderHealth|FullyQualifiedName~PreparacaoRepetidaNoStartupPreservaVendaERevisao"`: 2 aprovados. Com base temporária, o host prepara banco vazio sem seed e uma execução subsequente preserva ID e revisão da venda sintética.
+- Nenhum backend foi iniciado contra a base persistente do piloto nem contra a base padrão/avaliação. Os testes .NET usam diretório temporário descartável; a salvaguarda da tarefa 3.2 continua obrigatória antes de qualquer startup comercial ligado ao aplicativo.
+
 Na tarefa 2.6, o supervisor mantém estados explícitos de espera, pronto, erro,
 encerrando e encerrado. A sessão só libera encaminhamento quando o filho permanece
 vivo; queda observada invalida prontidão/sessão e `pode_encaminhar()` falha fechado.

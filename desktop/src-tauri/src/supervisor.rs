@@ -276,12 +276,10 @@ pub fn resolver_executavel_api(diretorio_recursos: &Path) -> io::Result<PathBuf>
     Ok(absoluto)
 }
 
-pub fn iniciar_api(
-    diretorio_recursos: &Path,
-    caminho_banco: &Path,
-) -> io::Result<ApiSupervisionada> {
+pub fn iniciar_api(diretorio_recursos: &Path) -> io::Result<ApiSupervisionada> {
     let executavel = resolver_executavel_api(diretorio_recursos)?;
-    iniciar_api_por_executavel(&executavel, caminho_banco)
+    let caminho_banco = crate::dados::resolver_caminho_banco_piloto()?;
+    iniciar_api_por_executavel(&executavel, &caminho_banco)
 }
 
 fn iniciar_api_por_executavel(

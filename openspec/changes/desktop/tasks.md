@@ -31,7 +31,7 @@ Depende de DESK-01; contrato do canal precisa existir antes de integrar ponte/su
 
 Depende de publicação da ferramenta e supervisor; usar os serviços SQLite existentes.
 
-- [ ] 3.1 Resolver/criar somente a pasta exclusiva do piloto e banco vazio sem seed, recusando seleção livre de banco/importação; verificar primeiro uso e reinício com sintéticos, mantendo banco padrão/avaliação intocados e mesmas identidades/revisão persistidas (CA-099).
+- [x] 3.1 Resolver/criar somente a pasta exclusiva do piloto e banco vazio sem seed, recusando seleção livre de banco/importação; verificar primeiro uso e reinício com sintéticos, mantendo banco padrão/avaliação intocados e mesmas identidades/revisão persistidas (CA-099). O host API existente foi verificado em diretório temporário descartável; nenhum backend foi iniciado contra dados persistentes do piloto antes da tarefa 3.2.
 - [ ] 3.2 Orquestrar `backup` empacotado antes de cada abertura de banco existente para destino novo em `backups/`, liberando host somente após verificação; verificar WAL, lease ocupado, disco/destino indisponível, arquivo corrompido e schema futuro sem migration/reset após falha, documentando retenção manual e consumo de disco (CA-101).
 - [ ] 3.3 Exercitar recuperação offline pela CLI autocontida com confirmação/salvaguarda, incluindo recusa com API ativa, backup inválido e destino sem confirmação; verificar reabertura com IDs/valores/revisão preservados e registrar comandos reais no runbook sem SDK, sem adicionar manutenção genérica ao IPC (CA-101).
 
