@@ -1,4 +1,23 @@
 <app-cabecalho titulo="Configurações" />
+@if (sessaoAvaliacao(); as sessao) {
+  <section
+    class="mb-4 rounded-xl border border-warning-border bg-warning-bg p-4"
+    aria-labelledby="identidade-avaliacao"
+  >
+    <h2 id="identidade-avaliacao" class="mb-2 text-lg font-semibold">Sessão de avaliação</h2>
+    <dl class="mb-0 grid gap-2 sm:grid-cols-[minmax(8rem,0.3fr)_minmax(0,1fr)]">
+      <dt class="font-semibold">Lote</dt>
+      <dd class="mb-0 break-all font-mono text-sm">{{ sessao.loteId }}</dd>
+      <dt class="font-semibold">Escopo da seleção</dt>
+      <dd class="mb-0">
+        {{ sessao.escopoSelecao === 'Parcial' ? 'Parcial' : 'Integral' }}
+      </dd>
+    </dl>
+    <p class="mb-0 mt-3 text-sm">
+      Alterações confirmadas são simulações persistidas na base local desta avaliação.
+    </p>
+  </section>
+}
 <section
   class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm"
   aria-labelledby="limites-modo"

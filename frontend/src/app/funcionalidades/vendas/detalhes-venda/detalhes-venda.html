@@ -764,6 +764,7 @@
       (fechado)="fecharConfirmacaoStatus()"
     >
       <p class="mb-3 text-text-muted">{{ textoConfirmacaoStatus(status) }}</p>
+      <app-aviso-avaliacao [localConfirmacao]="true" />
       @if (statusEnviando()) {
         <p class="mb-3 text-text-muted" role="status" aria-live="polite" aria-busy="true">
           A confirmação foi enviada. Fechar este diálogo não cancela a operação.

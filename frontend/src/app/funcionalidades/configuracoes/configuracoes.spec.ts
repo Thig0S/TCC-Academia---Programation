@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { FONTE_VENDAS, FonteVendas } from '../../nucleo/dados/fonte-vendas';
 import { MODO_APLICACAO, ModoAplicacao } from '../../nucleo/configuracao/modo-aplicacao';
+import { ContextoSessao } from '../../nucleo/dados/contexto-sessao';
 import { Configuracoes } from './configuracoes';
 
-async function renderizar(modo: ModoAplicacao): Promise<HTMLElement> {
+async function renderizar(modo: ModoAplicacao, avaliacao = false): Promise<HTMLElement> {
   const fonte = { referencia: '2027-01-31' } as FonteVendas;
   await TestBed.configureTestingModule({
     imports: [Configuracoes],
@@ -13,6 +14,12 @@ async function renderizar(modo: ModoAplicacao): Promise<HTMLElement> {
     ],
   }).compileComponents();
 
+  if (avaliacao) {
+    TestBed.inject(ContextoSessao).estado.set({
+      tipo: 'pronto',
+      sessao: { modo: 'Avaliacao', loteId: 'lote-opaco-configuracao', escopoSelecao: 'Parcial' },
+    });
+  }
   const fixture = TestBed.createComponent(Configuracoes);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -57,5 +64,18 @@ describe('Configurações por modo', () => {
     expect(texto).toContain('conclua a conferência explícita');
     expect(pagina.querySelectorAll('dl > div')).toHaveLength(4);
     expect(pagina.querySelectorAll('form, input, select, textarea, button, a')).toHaveLength(0);
+  });
+
+  it('exibe somente identidade sanitizada do lote da avaliação', async () => {
+    const pagina = await renderizar('local', true);
+    const identidade = pagina.querySelector('#identidade-avaliacao');
+    const texto = identidade?.parentElement?.textContent ?? '';
+
+    expect(texto).toContain('Sessão de avaliação');
+    expect(texto).toContain('lote-opaco-configuracao');
+    expect(texto).toContain('Parcial');
+    expect(texto).not.toContain('digest');
+    expect(texto).not.toContain('manifesto');
+    expect(texto).not.toContain('caminho');
   });
 });

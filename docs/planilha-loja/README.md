@@ -190,9 +190,13 @@ Não abra duas stacks sobre o mesmo arquivo. Reload/reinício usam o mesmo SQLit
 simulações confirmadas; escolher outra base vazia é a única forma de recomeçar, sem reset ou
 restauração automática. O backend oferece `GET /api/v1/sessao` com Bearer e `Cache-Control:
 no-store`; responde somente modo local ou modo de avaliação com `loteId` opaco e escopo, sem
-caminho/hash/manifesto/segredo. O mapper Angular estrito está disponível, mas a UI ainda não
-consome esse contexto nem apresenta os avisos persistentes; até concluir DAD-05.3, não trate a
-abertura da stack como uma sessão de avaliação pronta para uso humano.
+caminho/hash/manifesto/segredo. A UI local aguarda essa resposta antes de montar as rotas; em
+erro, apresenta aviso acessível e retry, sem ativar dados de demonstração ou sucesso em memória.
+Na avaliação, o aviso persistente identifica simulações e seleção parcial; Configurações mostra
+somente lote opaco/escopo e as confirmações repetem o aviso de simulação. O modo local comum e a
+demonstração não exibem identidade de avaliação. A referência civil continua sendo a do dia de
+abertura, sem alterar datas de vencimento. A abertura da stack depende ainda do gate humano de
+autorização e revisão descrito neste runbook.
 
 ### 6. Restaurar backup com salvaguarda
 

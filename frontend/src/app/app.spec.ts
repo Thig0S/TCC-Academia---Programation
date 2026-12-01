@@ -1,4 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
@@ -6,6 +8,7 @@ import { App } from './app';
 import { appConfig } from './app.config';
 import { ContextoConfirmacao, ControleConfirmacoes } from './nucleo/dados/controle-confirmacoes';
 import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
+import { MODO_APLICACAO } from './nucleo/configuracao/modo-aplicacao';
 
 describe('Estrutura navegável', () => {
   beforeEach(async () => {
@@ -110,5 +113,52 @@ describe('Estrutura navegável', () => {
         contexto: { operacao: 'baixa', rascunho: contexto.rascunho },
       });
     }
+  });
+});
+
+describe('Gate da sessão local', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        ...(appConfig.providers ?? []),
+        { provide: MODO_APLICACAO, useValue: 'local' },
+        {
+          provide: FONTE_VENDAS,
+          useValue: { referencia: '2026-11-30' },
+        },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('bloqueia a rota em loading/erro de API e oferece retry acessível por controle nativo', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Validando sessão local');
+    http.expectOne('/api/v1/sessao').flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+
+    const alerta = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement | null;
+    const retry = alerta?.querySelector('button') as HTMLButtonElement | null;
+    expect(alerta?.textContent).toContain('Nenhum dado de demonstração');
+    expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
+    expect(retry?.textContent).toContain('Tentar novamente');
+    expect(retry?.tabIndex).toBe(0);
+    retry?.focus();
+    expect(document.activeElement).toBe(retry);
+
+    retry!.click();
+    fixture.detectChanges();
+    http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
   });
 });

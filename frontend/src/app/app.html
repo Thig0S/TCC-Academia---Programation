@@ -26,7 +26,11 @@
       class="barra-superior flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2 md:px-5"
     >
       <span class="text-sm font-semibold">
-        {{ modo === 'local' ? 'Modo local persistido' : 'Demonstração independente' }}
+        @if (contextoSessao.sessao()?.modo === 'Avaliacao') {
+          Avaliação privada
+        } @else {
+          {{ modo === 'local' ? 'Modo local persistido' : 'Demonstração independente' }}
+        }
       </span>
       <button
         type="button"
@@ -40,8 +44,48 @@
     </header>
     <div class="p-3 md:px-4 md:py-3">
       <app-aviso-confirmacao-incerta />
+      <app-aviso-avaliacao />
       <main id="conteudo" tabindex="-1">
-        <router-outlet />
+        @if (modo !== 'local') {
+          <router-outlet />
+        } @else {
+          @switch (contextoSessao.estado().tipo) {
+            @case ('carregando') {
+              <section
+                class="rounded-xl border border-border bg-surface p-4"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <h1 tabindex="-1" class="text-lg font-semibold">Validando sessão local…</h1>
+                <p class="mb-0 text-text-muted">
+                  A interface ficará disponível após confirmar o contexto pela API.
+                </p>
+              </section>
+            }
+            @case ('falha') {
+              <section class="rounded-xl border border-danger bg-surface p-4" role="alert">
+                <h1 tabindex="-1" class="text-lg font-semibold">
+                  Não foi possível validar a sessão
+                </h1>
+                <p class="text-text-muted">
+                  A API local não confirmou o contexto. Nenhum dado de demonstração ou simulação em
+                  memória será usado.
+                </p>
+                <button
+                  type="button"
+                  class="rounded-lg border border-control-border bg-surface-muted px-3 py-2 font-semibold focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-4"
+                  (click)="contextoSessao.tentarNovamente()"
+                >
+                  Tentar novamente
+                </button>
+              </section>
+            }
+            @case ('pronto') {
+              <router-outlet />
+            }
+          }
+        }
       </main>
     </div>
   </div>
