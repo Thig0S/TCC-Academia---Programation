@@ -84,6 +84,28 @@ distintos, elegibilidade/exclusão de Prejuízo, resposta divergente sem pizza e
 de consultas de coleção/venda por fatia. A abertura independente das cinco expansões e
 a avaliação visual/responsiva integrada permanecem para RRP-02.3/RRP-04.
 
+### Expansões completas e navegação junto aos cards — RRP-02.3
+
+Os quatro cards continuam acompanhados pelos detalhes completos de Vendas do mês,
+Parcelas em aberto, Parcelas vencidas e Prejuízo; Recebimentos no mês permanece como
+quinta expansão. Todas iniciam fechadas. O E2E percorre as cinco com Enter/Espaço,
+confirma que abrir uma não recolhe as anteriores, preserva foco no `summary` e mantém
+as cinco abertas após aplicar outro mês (foco retorna ao botão Aplicar). Outro E2E
+continua abrindo tabelas, verificando conteúdo/estilos, linha de Prejuízo com e sem
+recebimentos, ordenação/contatos e rolagem local nos dois temas. Os quatro títulos de
+gráfico foram conferidos em navegador com dados sintéticos.
+
+Verificações em 01/12/2026, Chromium pela configuração isolada na porta 4303:
+
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/demonstracao-inicial.spec.ts --grep "Relatórios mantém tabelas completas"` — **2/2**
+  viewports aprovados; cada caso percorre temas escuro/claro.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/relatorios-cobranca.spec.ts` — **6/6** (detalhes e Prejuízo em dois temas e
+  viewports), com cinco expansões agora cobertas por teclado.
+- Prettier direcionado e `git diff --check` — aprovados. Fixtures são sintéticas; não
+  constituem aceite operacional nem auditoria independente de leitor de tela.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
