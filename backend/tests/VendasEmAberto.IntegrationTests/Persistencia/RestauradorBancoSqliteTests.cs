@@ -1,6 +1,11 @@
 using System.Text;
+using MediatR;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.CadastrarVenda;
+using VendasEmAberto.Aplicacao.Funcionalidades.Vendas.ConsultarColecaoVendas;
 using VendasEmAberto.Aplicacao.Persistencia;
+using VendasEmAberto.Dominio.Vendas;
 using VendasEmAberto.Infraestrutura.Persistencia.Sqlite;
 
 namespace VendasEmAberto.IntegrationTests.Persistencia;
@@ -100,6 +105,52 @@ public sealed class RestauradorBancoSqliteTests
         Assert.IsFalse(File.Exists($"{_caminhoDestino}-wal"));
         Assert.IsFalse(File.Exists($"{_caminhoDestino}-shm"));
         Assert.IsFalse(File.Exists($"{_caminhoDestino}-journal"));
+    }
+
+    [TestMethod]
+    public async Task RestaurarAsync_ReaberturaPreservaIdValorERevisaoDaVendaSintetica()
+    {
+        var caminhoOrigem = Path.Combine(_diretorioTemporario, "origem-venda.sqlite");
+        await CriarBancoAsync(caminhoOrigem, revisao: 0, incluirLote: false);
+        await CriarBancoAsync(_caminhoDestino, revisao: 90, incluirLote: false);
+        var referencia = new DateOnly(2027, 2, 1);
+        string vendaId;
+
+        await using (var origem = await HostApiFixture.CriarAsync(caminhoBanco: caminhoOrigem))
+        {
+            var cadastro = await origem.Servicos.GetRequiredService<ISender>().Send(new CadastrarVendaCommand(
+                "Cliente Sintético Restauração",
+                "52998224725",
+                "11987654321",
+                null,
+                new DateOnly(2027, 1, 10),
+                12_345,
+                2,
+                referencia,
+                0));
+
+            Assert.IsTrue(cadastro.IsSuccess);
+            Assert.AreEqual(1L, cadastro.Value.Resumo.Revisao);
+            vendaId = cadastro.Value.Resumo.Id;
+        }
+
+        await CriarBackupAsync(caminhoOrigem);
+        var restauracao = await new RestauradorBancoSqlite().RestaurarAsync(
+            _caminhoBackup,
+            _caminhoDestino,
+            confirmarSubstituicao: true);
+        Assert.AreEqual(CodigoResultadoRestauracaoSqlite.Restaurado, restauracao.Codigo);
+
+        await using var reaberta = await HostApiFixture.CriarAsync(caminhoBanco: _caminhoDestino);
+        var consulta = await reaberta.Servicos.GetRequiredService<ISender>().Send(
+            new ConsultarColecaoVendasQuery(ColecaoVendas.Abertas, referencia));
+
+        Assert.IsTrue(consulta.IsSuccess);
+        Assert.AreEqual(1L, consulta.Value.Revisao);
+        var venda = consulta.Value.Vendas.Single();
+        Assert.AreEqual(vendaId, venda.Id);
+        Assert.AreEqual(12_345L, venda.ValorTotalBaseCentavos);
+        Assert.AreEqual("Cliente Sintético Restauração", venda.Cliente.Nome);
     }
 
     [TestMethod]

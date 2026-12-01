@@ -148,6 +148,16 @@ mod tests {
             .expect("Importador autocontido publicado")
     }
 
+    fn api_publicada() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("publish")
+            .join("api")
+            .join("VendasEmAberto.Api.exe")
+            .canonicalize()
+            .expect("API autocontida publicada")
+    }
+
     #[test]
     fn banco_ausente_nao_inicia_importador_nem_cria_backup() {
         let raiz = env::temp_dir().join(format!("desktop-backup-ausente-{}", std::process::id()));
@@ -243,33 +253,160 @@ mod tests {
         let _ = fs::remove_dir_all(raiz);
     }
 
-    fn criar_banco_sintetico(caminho: &Path) {
+    #[test]
+    fn cli_autocontida_recusa_destino_ativo_backup_invalido_e_confirmacao_errada_e_restaura_offline()
+     {
+        let raiz = env::temp_dir().join(format!("desktop-restore-cli-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&raiz);
+        fs::create_dir_all(&raiz).expect("criar diretório sintético");
+        let origem = raiz.join("origem.sqlite");
+        let destino = raiz.join("destino.sqlite");
+        let backup_invalido = raiz.join("backup-invalido.sqlite");
+        criar_banco_sintetico(&origem);
+        criar_banco_sintetico(&destino);
+        fs::write(&backup_invalido, b"synthetic invalid backup")
+            .expect("criar backup inválido sintético");
+        let bytes_destino = fs::read(&destino).expect("capturar destino sintético");
+        let importador = importador_publicado();
+        let backup = salvaguardar_com_importador(&origem, &importador)
+            .expect("criar backup sintético válido")
+            .expect("origem existente");
+
+        let invalido = executar_importador(
+            &importador,
+            &[
+                "restaurar",
+                backup_invalido.to_str().unwrap(),
+                destino.to_str().unwrap(),
+                "--confirmar-destino",
+                destino.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(invalido.status.code(), Some(2));
+        assert_eq!(
+            fs::read(&destino).expect("destino não alterado"),
+            bytes_destino
+        );
+
+        let confirmacao_errada = executar_importador(
+            &importador,
+            &[
+                "restaurar",
+                backup.to_str().unwrap(),
+                destino.to_str().unwrap(),
+                "--confirmar-destino",
+                origem.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(confirmacao_errada.status.code(), Some(2));
+        assert_eq!(
+            fs::read(&destino).expect("destino não alterado"),
+            bytes_destino
+        );
+
         let _exclusao_porta = crate::supervisor::lock_porta_api();
-        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .canonicalize()
-            .expect("raiz desktop");
-        let executavel_api = raiz
-            .join("publish")
-            .join("api")
-            .join("VendasEmAberto.Api.exe");
-        let mut api = crate::supervisor::iniciar_api_por_executavel(&executavel_api, caminho)
-            .expect("iniciar API apenas sobre banco sintético temporário");
-        api.aguardar_prontidao()
-            .expect("preparar schema sintético completo");
+        let mut api_ativa =
+            crate::supervisor::iniciar_api_por_executavel(&api_publicada(), &destino)
+                .expect("iniciar API sintética para manter lease ativo");
+        api_ativa
+            .aguardar_prontidao()
+            .expect("aguardar API sintética pronta");
+        let ocupado = executar_importador(
+            &importador,
+            &[
+                "restaurar",
+                backup.to_str().unwrap(),
+                destino.to_str().unwrap(),
+                "--confirmar-destino",
+                destino.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(ocupado.status.code(), Some(3));
+        encerrar_api_sintetica(&mut api_ativa);
+        drop(api_ativa);
+
+        let restaurado = executar_importador(
+            &importador,
+            &[
+                "restaurar",
+                backup.to_str().unwrap(),
+                destino.to_str().unwrap(),
+                "--confirmar-destino",
+                destino.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(restaurado.status.code(), Some(0));
+        let saida = String::from_utf8_lossy(&restaurado.stdout);
+        assert!(saida.contains("Salvaguarda:"));
+        assert!(backup.is_file(), "a fonte do backup deve ser preservada");
+        let nome_salvaguarda = saida
+            .lines()
+            .find_map(|linha| linha.strip_prefix("Salvaguarda: "))
+            .expect("nome da salvaguarda publicado");
+        assert!(raiz.join(nome_salvaguarda).is_file());
+
+        let mut api_reaberta =
+            crate::supervisor::iniciar_api_por_executavel(&api_publicada(), &destino)
+                .expect("reabrir somente o banco sintético restaurado");
+        api_reaberta
+            .aguardar_prontidao()
+            .expect("banco restaurado deve preparar sem migration destrutiva");
+        encerrar_api_sintetica(&mut api_reaberta);
+        drop(api_reaberta);
+        let _ = fs::remove_dir_all(raiz);
+    }
+
+    fn executar_importador(importador: &Path, argumentos: &[&str]) -> std::process::Output {
+        let system_root = env::var_os("SystemRoot").expect("SystemRoot");
+        let system_root_texto = system_root.to_string_lossy();
+        let mut comando = Command::new(importador);
+        comando
+            .args(argumentos)
+            .current_dir(importador.parent().expect("pasta do Importador"))
+            .env_clear()
+            .env("SystemRoot", &system_root)
+            .env("WINDIR", &system_root)
+            .env(
+                "PATH",
+                format!("{system_root_texto};{system_root_texto}\\System32"),
+            )
+            .env("DOTNET_ENVIRONMENT", "Production")
+            .env("ASPNETCORE_ENVIRONMENT", "Production")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar CLI Importador autocontida em Job Object");
+        let resultado = processo
+            .wait_with_output()
+            .expect("aguardar CLI Importador autocontida");
+        drop(job);
+        resultado
+    }
+
+    fn encerrar_api_sintetica(api: &mut crate::supervisor::ApiSupervisionada) {
         let nonce = api.nonce().to_owned();
-        let mut entrada = api.entrada().expect("canal privado sintético");
+        let mut entrada = api.entrada().expect("canal privado da API sintética");
         writeln!(
             entrada,
             "{{\"version\":1,\"type\":\"shutdown\",\"nonce\":\"{nonce}\"}}"
         )
-        .expect("solicitar encerramento do host sintético");
-        entrada.flush().expect("enviar encerramento sintético");
+        .expect("enviar shutdown sintético");
+        entrada.flush().expect("flush shutdown sintético");
         drop(entrada);
-        let status = api.processo.wait().expect("aguardar host sintético");
+        let status = api.processo.wait().expect("aguardar shutdown sintético");
         assert!(
             status.success(),
-            "a preparação do banco sintético deve concluir"
+            "o host sintético deve encerrar normalmente"
         );
+    }
+
+    fn criar_banco_sintetico(caminho: &Path) {
+        let _exclusao_porta = crate::supervisor::lock_porta_api();
+        let mut api = crate::supervisor::iniciar_api_por_executavel(&api_publicada(), caminho)
+            .expect("iniciar API apenas sobre banco sintético temporário");
+        api.aguardar_prontidao()
+            .expect("preparar schema sintético completo");
+        encerrar_api_sintetica(&mut api);
     }
 }
