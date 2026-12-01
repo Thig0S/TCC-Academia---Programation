@@ -419,7 +419,7 @@ describe('Relatórios integrados à fonte mensal', () => {
     );
   });
 
-  it('integra quatro gráficos conciliados, com denominadores e vínculos por contrato', async () => {
+  it('integra séries por ID, três origens de recebimento e histórico sem atribuição mensal', async () => {
     const anaA = vendaResumo('contrato/opaco-a', 'Ana', {
       valorTotalEfetivoCentavos: 6000,
     });
@@ -433,8 +433,23 @@ describe('Relatórios integrados à fonte mensal', () => {
       statusAdministrativo: 'Prejuízo',
     });
     const base = relatorioMensal();
+    const historicoSemData = relatorioComHistoricoSemData();
     const conciliado: RelatorioMensalLeitura = {
       ...base,
+      recebimentosDiarios: base.recebimentosDiarios.map((item) => ({
+        ...item,
+        totalCentavos:
+          item.data === dataDoMes(base.inicioMes, 1)
+            ? 100
+            : item.data === dataDoMes(base.inicioMes, 10)
+              ? 200
+              : item.data === base.fimMes
+                ? 300
+                : 0,
+      })),
+      recebimentosSemData: historicoSemData.recebimentosSemData,
+      totalRecebidoSemDataCentavos: historicoSemData.totalRecebidoSemDataCentavos,
+      totalRecebidoCentavos: 600,
       vendasDoMes: [anaA, anaB],
       totalVendasMesCentavos: 10000,
       saldos: [
@@ -461,6 +476,7 @@ describe('Relatórios integrados à fonte mensal', () => {
       ],
       totalPrejuizoCentavos: 700,
     };
+    const respostaOriginal = structuredClone(conciliado);
     fonte = criarFonte(() => of(conciliado));
 
     const harness = await RouterTestingHarness.create('/relatorios');
@@ -491,6 +507,31 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(
       [...pagina.querySelectorAll('app-grafico-pizza a')].map((link) => link.getAttribute('href')),
     ).not.toContain('/vendas/contrato%2Fprejuizo-excluido');
+
+    const recebimentos = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    recebimentos.open = true;
+    harness.detectChanges();
+    const tabelaRecebimentos = recebimentos.querySelector<HTMLTableElement>('tbody')!;
+    expect(
+      [...tabelaRecebimentos.querySelectorAll('tr')].map((linha) => texto(linha)),
+    ).toHaveLength(3);
+    expect(texto(tabelaRecebimentos)).toContain('Entrada');
+    expect(texto(tabelaRecebimentos)).toContain('Lote');
+    expect(texto(tabelaRecebimentos)).toContain('Individual');
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(conciliado.recebimentosSemData).toHaveLength(3);
+    expect(conciliado.totalRecebidoSemDataCentavos).toBe(23000);
+
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    const somaDiaria = [...seletorDia.options].reduce((soma, opcao) => {
+      selecionarDia(pagina, opcao.value);
+      harness.detectChanges();
+      return soma + valorDiaSelecionadoCentavos(pagina);
+    }, 0);
+    expect(somaDiaria).toBe(600);
+    expect(conciliado).toEqual(respostaOriginal);
     expect(fonte.consultarRelatorioMensal).toHaveBeenCalledTimes(1);
     expect(fonte.consultarVenda).not.toHaveBeenCalled();
     expect(fonte.consultarColecao).not.toHaveBeenCalled();
