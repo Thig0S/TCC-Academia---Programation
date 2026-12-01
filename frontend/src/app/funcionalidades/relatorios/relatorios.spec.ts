@@ -496,40 +496,18 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(fonte.consultarColecao).not.toHaveBeenCalled();
   });
 
-  it('separa histórico sem data de dois meses e preserva contatos desconhecidos nas cobranças', async () => {
-    fonte = criarFonte((mes) => of(relatorioComHistoricoSemData(mes)));
+  it('oculta o histórico sem data sem alterar dados, totais mensais ou cobranças', async () => {
+    const resposta = relatorioComHistoricoSemData();
+    fonte = criarFonte(() => of(resposta));
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const secao = pagina.querySelector<HTMLElement>('[aria-labelledby="recebimentos-sem-data"]')!;
-    const tabelaHistorica = secao.querySelector<HTMLTableElement>(
-      '[aria-label="Tabela de recebimentos sem data"] table',
-    )!;
-    const textoHistorico = texto(secao);
-
-    expect(textoHistorico).toContain('R$ 230,00');
-    expect(textoHistorico).toContain('Não pertencem ao mês selecionado');
-    expect(tabelaHistorica.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(texto(tabelaHistorica)).toContain('Entrada');
-    expect(texto(tabelaHistorica)).toContain('Histórico importado');
-    expect(texto(tabelaHistorica)).toContain('Desconhecida no histórico');
-    expect(texto(tabelaHistorica)).toContain('R$ 110,00');
-    expect(texto(tabelaHistorica)).toContain('R$ 70,00');
-    expect(texto(tabelaHistorica)).toContain('R$ 50,00');
-    expect(
-      [...tabelaHistorica.querySelectorAll<HTMLAnchorElement>('tbody a')].map((link) =>
-        link.getAttribute('href'),
-      ),
-    ).toEqual([
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-ativo']),
-      ),
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-inativo']),
-      ),
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-prejuizo']),
-      ),
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(resposta.recebimentosSemData).toHaveLength(3);
+    expect(resposta.totalRecebidoSemDataCentavos).toBe(23000);
+    expect(resposta.recebimentosSemData.map(({ valorCentavos }) => valorCentavos)).toEqual([
+      11000, 7000, 5000,
     ]);
 
     for (const [rotulo, esperado] of [
@@ -568,19 +546,17 @@ describe('Relatórios integrados à fonte mensal', () => {
     await harness.fixture.whenStable();
 
     expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-02-01');
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 230,00',
-    );
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(3);
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(resposta.recebimentosSemData).toHaveLength(3);
+    expect(resposta.totalRecebidoSemDataCentavos).toBe(23000);
     expect(somasDiarias()).toBe(17000);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 170,00',
     );
   });
 
-  it('mantém histórico sem data em mês sem movimento e exibe vazio com total zero', async () => {
+  it('oculta histórico sem data vazio ou preenchido sem remover a resposta', async () => {
     fonte = criarFonte((mes) =>
       of(
         relatorioComHistoricoSemData(mes, {
@@ -602,21 +578,17 @@ describe('Relatórios integrados à fonte mensal', () => {
 
     await selecionar('1');
     expect(texto(pagina)).toContain('Nenhum recebimento neste mês.');
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 230,00',
-    );
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(3);
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-01-01');
 
     await selecionar('2');
-    const secao = pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!;
-    expect(texto(secao)).toContain('R$ 0,00');
-    expect(texto(secao)).toContain('Nenhum recebimento histórico sem data.');
-    expect(secao.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-02-01');
   });
 
-  it('renderiza todos os recebimentos sem data sem limitar a coleção', async () => {
+  it('mantém a coleção histórica completa na resposta sem renderizá-la', async () => {
     const base = relatorioComHistoricoSemData();
     const modelo = base.recebimentosSemData[0]!;
     const quantidade = 37;
@@ -636,12 +608,11 @@ describe('Relatórios integrados à fonte mensal', () => {
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
 
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(quantidade);
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 37,00',
-    );
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(recebimentosSemData).toHaveLength(quantidade);
+    expect(base.recebimentosSemData).toHaveLength(3);
+    expect(base.totalRecebidoSemDataCentavos).toBe(23000);
   });
 
   it('preserva todos os dias com valores exatos consultáveis sem recalcular totais da resposta', async () => {
