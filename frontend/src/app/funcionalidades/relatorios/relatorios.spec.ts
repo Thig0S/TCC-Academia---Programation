@@ -324,6 +324,19 @@ function texto(elemento: Element): string {
   return (elemento.textContent ?? '').replaceAll('\u00a0', ' ');
 }
 
+function selecionarDia(pagina: Element, data: string): void {
+  const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+  seletor.value = data;
+  seletor.dispatchEvent(new Event('change'));
+}
+
+function valorDiaSelecionadoCentavos(pagina: Element): number {
+  const valor = texto(pagina.querySelector('#valor-dia-relatorio')!);
+  const numero = valor.match(/R\$\s*([\d.]+,\d{2})/)?.[1];
+  if (!numero) throw new Error(`Valor diário ausente em: ${valor}`);
+  return Math.round(Number(numero.replaceAll('.', '').replace(',', '.')) * 100);
+}
+
 function linksDaTabela(pagina: Element, nome: string): HTMLAnchorElement[] {
   return [...pagina.querySelectorAll<HTMLAnchorElement>(`[aria-label="${nome}"] tbody a`)];
 }
@@ -535,16 +548,14 @@ describe('Relatórios integrados à fonte mensal', () => {
       '[aria-label="Tabela de recebimentos no mês"] tbody tr td:nth-child(4)',
     );
     expect(texto(formaMensalDesconhecida!)).toContain('Desconhecida no histórico');
-    const somasDiarias = () =>
-      [
-        ...pagina.querySelectorAll<HTMLTableRowElement>(
-          '[aria-label="Tabela diária equivalente de recebimentos"] tbody tr',
-        ),
-      ].reduce((soma, linha) => {
-        const valor = texto(linha.cells[2]).match(/R\$\s*([\d.]+,\d{2})/)?.[1];
-        if (!valor) throw new Error('Valor diário sintético ausente.');
-        return soma + Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
+    const somasDiarias = () => {
+      const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+      return [...seletor.options].reduce((soma, opcao) => {
+        selecionarDia(pagina, opcao.value);
+        harness.detectChanges();
+        return soma + valorDiaSelecionadoCentavos(pagina);
       }, 0);
+    };
     expect(somasDiarias()).toBe(17000);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 170,00',
@@ -633,37 +644,104 @@ describe('Relatórios integrados à fonte mensal', () => {
     );
   });
 
-  it('preserva todos os dias e a tabela equivalente sem recalcular totais da resposta', async () => {
+  it('preserva todos os dias com valores exatos consultáveis sem recalcular totais da resposta', async () => {
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const diaria = pagina.querySelector(
-      '[aria-label="Tabela diária equivalente de recebimentos"]',
+    const diaria = pagina.querySelector<HTMLElement>(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
     )!;
-    const linhas = [...diaria.querySelectorAll<HTMLTableRowElement>('tbody tr')];
-    const totaisDiarios = linhas.map((linha) => texto(linha.cells[2]));
+    const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
 
-    expect(linhas).toHaveLength(31);
-    expect(linhas[0].cells[1].textContent?.trim()).toBe('01/03/2027');
-    expect(linhas[9].cells[1].textContent?.trim()).toBe('10/03/2027');
-    expect(linhas[30].cells[1].textContent?.trim()).toBe('31/03/2027');
-    expect(totaisDiarios[0]).toContain('R$ 1,25');
-    expect(totaisDiarios[9]).toContain('R$ 2,50');
+    expect(seletor.options).toHaveLength(31);
+    expect([...seletor.options].map((opcao) => opcao.value)).toEqual(
+      Array.from({ length: 31 }, (_, indice) => dataDoMes('2027-03-01', indice + 1)),
+    );
+    expect(seletor.value).toBe('2027-03-01');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(125);
+    selecionarDia(pagina, '2027-03-02');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(0);
+    selecionarDia(pagina, '2027-03-10');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+    selecionarDia(pagina, '2027-03-31');
+    harness.detectChanges();
+    expect(texto(pagina.querySelector('#valor-dia-relatorio')!)).toContain('31/03/2027');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(0);
     expect(
-      totaisDiarios.reduce(
-        (soma, item) => soma + Number(item.match(/R\$\s*([\d,]+)/)?.[1].replace(',', '.') ?? 0),
-        0,
-      ),
-    ).toBe(3.75);
+      [...seletor.options].reduce((soma, opcao) => {
+        selecionarDia(pagina, opcao.value);
+        harness.detectChanges();
+        return soma + valorDiaSelecionadoCentavos(pagina);
+      }, 0),
+    ).toBe(375);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 99,99',
     );
     expect(pagina.querySelectorAll('svg rect')).toHaveLength(31);
-    expect(pagina.querySelector('svg')?.getAttribute('aria-describedby')).toBe(
+    expect(diaria.querySelector('svg')?.getAttribute('aria-describedby')).toBe(
       'grafico-recebimentos-descricao',
     );
-    expect(diaria.getAttribute('tabindex')).toBe('0');
-    expect(diaria.querySelector('caption')?.textContent).toContain('valores em BRL');
+    expect(seletor.labels[0]?.textContent).toContain('Dia dos recebimentos');
+    expect(
+      pagina.querySelector('[aria-label="Tabela diária equivalente de recebimentos"]'),
+    ).toBeNull();
+  });
+
+  it('reseta o dia ao primeiro do mês válido sem alterar o valor selecionado em mês inválido', async () => {
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    const seletorMes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+    const aplicar = pagina.querySelector<HTMLButtonElement>('button')!;
+
+    selecionarDia(pagina, '2027-03-10');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+
+    seletorMes.value = '';
+    seletorMes.dispatchEvent(new Event('change'));
+    aplicar.click();
+    harness.detectChanges();
+    expect(seletorDia.value).toBe('2027-03-10');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+
+    seletorMes.value = '4';
+    seletorMes.dispatchEvent(new Event('change'));
+    aplicar.click();
+    await harness.fixture.whenStable();
+    expect(seletorDia.options).toHaveLength(30);
+    expect(seletorDia.value).toBe('2027-04-01');
+    expect(texto(pagina.querySelector('#valor-dia-relatorio')!)).toContain('01/04/2027');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(125);
+  });
+
+  it.each([
+    ['2024-02-01', 29],
+    ['2023-02-01', 28],
+    ['2027-12-01', 31],
+    ['2028-01-01', 31],
+  ])('oferece somente os dias civis de %s', async (mes, quantidadeDias) => {
+    fonte = criarFonte((selecionado) => of(relatorioMensal(selecionado)));
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const [ano, numeroMes] = mes.split('-').map(Number);
+    pagina.querySelector<HTMLInputElement>('#ano-relatorio')!.value = String(ano);
+    pagina.querySelector<HTMLInputElement>('#ano-relatorio')!.dispatchEvent(new Event('input'));
+    const seletorMes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+    seletorMes.value = String(numeroMes);
+    seletorMes.dispatchEvent(new Event('change'));
+    pagina.querySelector<HTMLButtonElement>('button')!.click();
+    await harness.fixture.whenStable();
+
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    expect(seletorDia.options).toHaveLength(quantidadeDias);
+    expect(seletorDia.options[0].value).toBe(mes);
+    expect(seletorDia.options[quantidadeDias - 1].value).toBe(dataDoMes(mes, quantidadeDias));
+    expect(seletorDia.value).toBe(mes);
   });
 
   it('mantém mês aplicado anterior, painéis abertos e foco durante troca; descarta resposta invertida', async () => {
@@ -769,14 +847,10 @@ describe('Relatórios integrados à fonte mensal', () => {
 
     expect(chamadas.at(-1)).toBe(inicio);
     expect(texto(pagina)).toContain(`${inicio.slice(8, 10)}/${inicio.slice(5, 7)}/${ano}`);
-    expect(
-      pagina.querySelector(
-        '[aria-label="Tabela diária equivalente de recebimentos"] tbody tr:last-child td:nth-child(2)',
-      )?.textContent,
-    ).toContain(fim.slice(8, 10));
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela diária equivalente de recebimentos"] tbody tr'),
-    ).toHaveLength(diasNoMes(Number(ano), Number(mes)));
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    expect(seletorDia.options).toHaveLength(diasNoMes(Number(ano), Number(mes)));
+    expect(seletorDia.options[seletorDia.options.length - 1].value).toBe(fim);
+    expect(seletorDia.value).toBe(inicio);
     expect(texto(pagina)).toContain('Referência fixa: 31/03/2027');
   });
 

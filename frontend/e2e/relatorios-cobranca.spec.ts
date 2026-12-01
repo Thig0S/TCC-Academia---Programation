@@ -67,6 +67,49 @@ test('detalhes independentes abrem por Enter e Espaço e permanecem abertos ao a
   await expect(page.getByRole('button', { name: 'Aplicar' })).toBeFocused();
 });
 
+test('consulta cada dia por teclado em gráfico compacto e reinicia no mês válido', async ({
+  page,
+}) => {
+  await page.goto('/relatorios');
+  const grafico = page.getByRole('region', { name: 'Gráfico de barras diário de recebimentos' });
+  const svg = grafico.locator('svg');
+  const seletor = page.getByRole('combobox', { name: 'Dia dos recebimentos' });
+  const valor = page.locator('#valor-dia-relatorio');
+
+  await expect(seletor).toHaveValue(/\d{4}-\d{2}-01/);
+  const dias = await seletor.locator('option').evaluateAll((options) =>
+    options.map((option) => ({
+      value: (option as HTMLOptionElement).value,
+      text: option.textContent,
+    })),
+  );
+  await expect(seletor.locator('option')).toHaveCount(dias.length);
+  expect(dias.length).toBeGreaterThanOrEqual(28);
+  const caixa = await svg.boundingBox();
+  expect(caixa?.height).toBeLessThanOrEqual(280);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await seletor.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(seletor).toHaveValue(dias.at(-1)!.value);
+  await expect(valor).toContainText(dias.at(-1)!.text!.trim());
+
+  await page.locator('#mes-relatorio').selectOption('2');
+  await page.locator('#ano-relatorio').fill('2024');
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(seletor.locator('option')).toHaveCount(29);
+  await expect(seletor).toHaveValue('2024-02-01');
+  await expect(valor).toContainText('01/02/2024');
+  await expect(page.getByRole('button', { name: 'Aplicar', exact: true })).toBeFocused();
+
+  await page.locator('#ano-relatorio').fill('');
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Informe um mês e um ano inteiro');
+  await expect(seletor).toHaveValue('2024-02-01');
+  await expect(valor).toContainText('01/02/2024');
+});
+
 for (const tema of ['dark', 'light'] as const) {
   test(`Relatórios separa Prejuízo, identifica linhas e rola localmente em ${tema}`, async ({
     page,

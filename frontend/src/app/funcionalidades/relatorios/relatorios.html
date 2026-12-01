@@ -127,8 +127,8 @@
 >
   <h2 id="grafico-recebimentos-titulo" class="mb-1 text-lg font-semibold">Recebimentos por dia</h2>
   <p id="grafico-recebimentos-descricao" class="mb-3 text-sm text-text-muted">
-    Valores em reais (BRL) por data efetiva no mês selecionado. A tabela abaixo apresenta todos os
-    dias e valores exatos.
+    Valores em reais (BRL) por data efetiva no mês selecionado. Escolha um dia para consultar seu
+    valor exato, inclusive quando não houver recebimento.
   </p>
   @if (relatorio) {
     @if (relatorio.totalRecebidoCentavos === 0) {
@@ -144,8 +144,8 @@
       tabindex="0"
     >
       <svg
-        class="block h-auto w-full min-w-[640px] text-text sm:min-w-0"
-        viewBox="0 0 760 300"
+        class="block h-[220px] w-full min-w-[640px] max-w-[760px] text-text sm:min-w-0"
+        viewBox="0 0 760 220"
         role="img"
         focusable="false"
         aria-labelledby="grafico-recebimentos-titulo"
@@ -155,8 +155,8 @@
           @for (escala of escalasGrafico(); track $index) {
             <line [attr.x1]="76" [attr.x2]="744" [attr.y1]="escala.y" [attr.y2]="escala.y" />
           }
-          <line x1="76" x2="76" y1="28" y2="256" />
-          <line x1="76" x2="744" y1="256" y2="256" />
+          <line x1="76" x2="76" y1="18" y2="182" />
+          <line x1="76" x2="744" y1="182" y2="182" />
         </g>
         <g aria-hidden="true" class="fill-current text-text-muted" font-size="12">
           @for (escala of escalasGrafico(); track $index) {
@@ -166,15 +166,15 @@
             @if (mostrarRotuloDia(indice, relatorio.recebimentosDiarios.length)) {
               <text
                 [attr.x]="posicaoBarra(indice) + larguraBarra() / 2"
-                y="276"
+                y="200"
                 text-anchor="middle"
               >
                 {{ indice + 1 }}
               </text>
             }
           }
-          <text x="410" y="296" text-anchor="middle">Dia do mês</text>
-          <text transform="translate(14 142) rotate(-90)" text-anchor="middle">Valor (BRL)</text>
+          <text x="410" y="216" text-anchor="middle">Dia do mês</text>
+          <text transform="translate(14 100) rotate(-90)" text-anchor="middle">Valor (BRL)</text>
         </g>
         <g aria-hidden="true" class="fill-brand">
           @for (item of relatorio.recebimentosDiarios; track item.data; let indice = $index) {
@@ -192,48 +192,32 @@
         </g>
       </svg>
     </div>
-    <div
-      class="mt-3 max-w-full overflow-x-auto rounded-lg border-[1px] border-border"
-      role="region"
-      aria-label="Tabela diária equivalente de recebimentos"
-      aria-describedby="orientacao-tabela-diaria"
-      tabindex="0"
-    >
-      <p id="orientacao-tabela-diaria" class="sr-only">
-        Tabela diária completa em reais. Ao focar nesta região, use as setas do teclado para
-        percorrer as colunas.
-      </p>
-      <table
-        class="w-full min-w-max border-collapse bg-surface text-left text-lg leading-5 [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-muted [&_th]:px-2.5 [&_th]:py-2 [&_th]:font-semibold [&_td]:whitespace-nowrap [&_td]:border-b [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1 [&_td:last-child]:text-right [&_td:last-child]:tabular-nums"
-      >
-        <caption>
-          Recebimentos diários entre
-          {{
-            formatarDataCivil(relatorio.inicioMes)
-          }}
-          e
-          {{
-            formatarDataCivil(relatorio.fimMes)
-          }}
-          — valores em BRL
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Dia</th>
-            <th scope="col">Data</th>
-            <th scope="col">Recebido (BRL)</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of relatorio.recebimentosDiarios; track item.data; let indice = $index) {
-            <tr>
-              <td>{{ indice + 1 }}</td>
-              <td>{{ formatarDataCivil(item.data) }}</td>
-              <td>{{ formatarDinheiro(item.totalCentavos) }}</td>
-            </tr>
+    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(12rem,18rem)_1fr] sm:items-end">
+      <label class="flex max-w-full flex-col gap-1 font-medium" for="dia-relatorio">
+        Dia dos recebimentos
+        <select
+          id="dia-relatorio"
+          class="min-h-12 rounded-lg border-[1px] border-control-border bg-surface px-3 text-text focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-2"
+          aria-describedby="grafico-recebimentos-descricao valor-dia-relatorio"
+          [value]="diaSelecionado()"
+          (change)="diaSelecionado.set($any($event.target).value)"
+        >
+          @for (item of relatorio.recebimentosDiarios; track item.data) {
+            <option [value]="item.data">{{ formatarDataCivil(item.data) }}</option>
           }
-        </tbody>
-      </table>
+        </select>
+      </label>
+      @if (recebimentoDiarioSelecionado(); as item) {
+        <p
+          id="valor-dia-relatorio"
+          class="m-0 rounded-lg bg-surface-muted p-3 tabular-nums text-text"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {{ formatarDataCivil(item.data) }} · Recebido:
+          <strong>{{ formatarDinheiro(item.totalCentavos) }}</strong>
+        </p>
+      }
     </div>
   }
 </section>
