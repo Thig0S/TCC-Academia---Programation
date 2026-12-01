@@ -59,6 +59,49 @@ test('mantém o indicador nativo de data no esquema do formulário', async ({ pa
   await expect(page.locator('input[type="date"]')).not.toHaveCSS('color-scheme', 'dark');
 });
 
+test('estiliza as barras de rolagem nos dois temas sem substituir alto contraste', async ({
+  page,
+}) => {
+  await page.goto('/relatorios');
+  const lerCores = () =>
+    page.evaluate(() => {
+      const raiz = document.documentElement;
+      const conteudo = document.querySelector('main');
+      if (!conteudo) throw new Error('Conteúdo principal não encontrado.');
+      const estiloRaiz = getComputedStyle(raiz);
+      const estiloConteudo = getComputedStyle(conteudo);
+      return {
+        corRaiz: estiloRaiz.getPropertyValue('scrollbar-color'),
+        corConteudo: estiloConteudo.getPropertyValue('scrollbar-color'),
+        indicadorRaiz: estiloRaiz.getPropertyValue('--app-scrollbar-thumb'),
+        indicadorConteudo: estiloConteudo.getPropertyValue('--app-scrollbar-thumb'),
+        hoverRaiz: estiloRaiz.getPropertyValue('--app-scrollbar-thumb-hover'),
+      };
+    });
+
+  const escuro = await lerCores();
+  expect(escuro.corRaiz).not.toBe('');
+  expect(escuro.indicadorRaiz).not.toBe('');
+  expect(escuro.indicadorRaiz).not.toBe(escuro.hoverRaiz);
+  expect(escuro.corConteudo).toBe(escuro.corRaiz);
+  expect(escuro.indicadorConteudo).toBe(escuro.indicadorRaiz);
+
+  await page.getByRole('button', { name: 'Tema escuro' }).click();
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
+  const claro = await lerCores();
+  expect(claro.corRaiz).not.toBe(escuro.corRaiz);
+  expect(claro.indicadorRaiz).not.toBe(escuro.indicadorRaiz);
+  expect(claro.corConteudo).toBe(claro.corRaiz);
+  expect(claro.indicadorConteudo).toBe(claro.indicadorRaiz);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(
+    await page
+      .locator('html')
+      .evaluate((elemento) => getComputedStyle(elemento).getPropertyValue('scrollbar-color')),
+  ).toBe('auto');
+});
+
 test('mede contraste dos estados auxiliares sem novos controles', async ({ page }) => {
   for (const rota of [
     '/configuracoes',
