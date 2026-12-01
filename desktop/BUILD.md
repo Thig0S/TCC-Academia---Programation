@@ -125,15 +125,20 @@ com Rust 1.100.1 e gerou:
   ProductVersion/FileVersion `0.1.0`; assinatura Authenticode: `NotSigned`, conforme
   previsto para o piloto privado.
 
-A geração passou com a opção offline e produziu o pacote grande esperado; ainda não
-foi instalado nem inspecionado em VM limpa. Portanto, não declarar comprovados o
-conteúdo extraído do setup, o comportamento real do instalador/WebView2 offline,
-atalhos, permissões ou funcionamento noutra máquina. O conteúdo/autocontenção dos
+A geração passou com a opção offline e produziu o pacote grande esperado. Em
+01/12/2026, o usuário relatou ter instalado e usado offline este candidato num PC sem
+componentes de programação, aberto pelo atalho, visto o estado vazio e confirmado a
+persistência de dados sintéticos após fechar/reabrir sem rede. O relato não foi
+reproduzido/inspecionado pelo agente; versão/build/arquitetura do Windows, estado do
+WebView2 e conferência independente do hash no destino não foram informados. Esse
+resultado é evidência declarada de funcionamento básico offline, não comprova o
+conteúdo extraído do setup, cenário WebView2 presente/ausente, a matriz em VM Windows
+11 x64, prompts/permissões ou ciclo de manutenção. O conteúdo/autocontenção dos
 diretórios de API e Importador consta da auditoria NSIS anterior acima; inventário
 completo de licenças transitivas também não foi aprovado (ver `DEPENDENCIES.md`).
 Este SHA identifica somente este candidato e deixa de valer após qualquer rebuild.
-O roteiro para teste em máquina clean está em `desktop/TESTE-MAQUINA-LIMPA.md`;
-ele ainda não foi executado e não constitui aceite do candidato.
+O roteiro está em `desktop/TESTE-MAQUINA-LIMPA.md`; seus passos básicos foram
+reportados pelo usuário, mas o roteiro completo e a matriz continuam pendentes.
 
 Na tarefa 1.3, `npm run verify:desktop-compositions` passou para demo, local e desktop.
 Como servidores Angular locais existentes mantinham o binário Lightning CSS bloqueado

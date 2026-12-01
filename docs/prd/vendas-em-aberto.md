@@ -165,21 +165,21 @@ direcionada, e a API compilou com zero avisos/erros.
 
 | Critério | Estado atual e limite da evidência |
 | --- | --- |
-| CA-095 | Evidência parcial declarada pelo usuário: informou que instalou o setup 0.1.0 deste candidato em um PC sem componentes de programação, abriu pelo atalho, viu o estado vazio e persistiu dados sintéticos após reabertura. Teste ocorreu online; edição/build/arquitetura do Windows e estado/versão do WebView2 não foram informados. Não satisfaz a matriz Windows 11 x64 limpa/offline nem WebView2 presente/ausente. |
+| CA-095 | Evidência parcial declarada pelo usuário: informou que instalou e usou offline o setup 0.1.0 deste candidato em PC sem componentes de programação, abriu pelo atalho, viu o estado vazio e persistiu dados sintéticos após fechar/reabrir sem rede. Edição/build/arquitetura do Windows e estado/versão do WebView2 não foram informados. Não satisfaz a matriz Windows 11 x64 nem os cenários WebView2 presente/ausente. |
 | CA-096 | Supervisão, listener alheio e falhas de processos cobertos por testes Windows; matriz completa no candidato instalado pendente. |
 | CA-097 | Allowlist, origem/capability e segredo no lado nativo cobertos por testes; inspeção estática do bundle desktop não encontrou as chaves/markers examinados. |
 | CA-098 | Contratos, precisão, conflito e envio único cobertos por testes Rust/Angular/backend e fluxos locais; matriz financeira no executável instalado permanece pendente. |
 | CA-099 | Smoke nativo temporário anterior e relato do usuário confirmam abertura/persistência básica; reinstalação e matriz completa de dados continuam pendentes. |
 | CA-100 | Job Object, instância única e shutdown cobertos por testes; saída por teclado durante escrita pendente no WebView2 e matriz instalada pendentes. |
 | CA-101 | Backup/restauração em bases temporárias e testes da CLI passaram; manutenção/reinstalação/desinstalação pelo instalador pendentes. |
-| CA-102 | Candidato NSIS gerado, identificado como versão 0.1.0, SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`, sem assinatura. Usuário relata instalação/atalho/abertura/persistência nesse setup em PC sem ferramentas de programação, online; SO/WebView2 e verificação independente do hash no destino não informados. Cenário clean offline, inventário de conteúdo e outras evidências de distribuição continuam pendentes. |
+| CA-102 | Candidato NSIS gerado, identificado como versão 0.1.0, SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`, sem assinatura. Usuário relata instalação e uso offline do setup, atalho, abertura e persistência em PC sem ferramentas de programação; SO/WebView2 e verificação independente do hash no destino não informados. Inventário de conteúdo e outras evidências de distribuição continuam pendentes. |
 | CA-103 | Favicon e ícone derivados da imagem, builds e recurso do executável verificados; evidência detalhada em `desktop/BUILD.md`. |
 
 Os testes Playwright usam Chromium e não substituem a inspeção visual/acessível do
 WebView2 nem a VM limpa. O relato de teste do setup em outro PC é evidência informada
-pelo usuário, não inspecionada pelo agente; não vieram build do SO, estado/versão do
-WebView2 ou resultado offline. Portanto a Change continua aberta e não equivale a
-aceite operacional ou homologação.
+pelo usuário, não inspecionada pelo agente; o usuário relatou instalação e uso
+desconectados, mas não vieram build do SO nem estado/versão do WebView2. Portanto a
+Change continua aberta e não equivale a aceite operacional ou homologação.
 
 ## Dados da planilha para validação privada — 30/11/2026
 
