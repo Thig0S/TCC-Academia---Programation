@@ -124,8 +124,26 @@ protocolo da tarefa 2.1. Com Rust 1.100.1/Rustup instalado em
 - `cargo fmt --check` e `cargo check --locked --target x86_64-pc-windows-msvc`.
 - `cargo test --locked --target x86_64-pc-windows-msvc supervisor::tests -- --nocapture`: 2 aprovados.
 - O teste executou o EXE autocontido publicado com variáveis hostis sintéticas e comprovou banco/porta fixos, health e listener somente em `127.0.0.1`, nonce de sessão e ausência do segredo nos argumentos, stdout, stderr e resposta. A porta 5070 estava ocupada por uma API local anterior; após identificação, o PID 7812 foi encerrado com autorização do usuário. Nenhum processo alheio foi contatado pelo teste.
-- `cargo check` reporta apenas dependências Tauri `reqwest`, `tauri-plugin-single-instance` e `windows` ainda não consumidas; elas pertencem às tarefas de integração posteriores.
+- Na verificação 2.2, `cargo check` reportou dependências ainda não consumidas que estavam previstas para integração; `reqwest` passou a ser utilizado na tarefa 2.3. `tauri-plugin-single-instance` e `windows` continuam reservadas às tarefas posteriores.
 
 O supervisor permanece como componente testável ainda não ligado ao startup, até a
 salvaguarda prévia da tarefa 3.2. Instância única e proteção contra órfãos/Job Object
 seguem pendentes (tarefas 2.4–2.5).
+
+Na tarefa 2.3, o supervisor consome continuamente stdout/stderr do filho, aceita
+`ready` apenas com versão 1 e nonce exato da execução corrente e expira sem prontidão
+após 30 segundos, encerrando o filho e invalidando a sessão. A consulta HTTP fica
+bloqueada antes do marcador; depois dele, usa somente
+`GET http://127.0.0.1:5070/api/v1/sessao`, Bearer nativo, sem proxy de ambiente ou
+redirect e timeout de 30 segundos. Somente resposta 2xx com `modo: "Local"` valida a
+sessão; a morte do filho limpa os estados de prontidão/sessão na próxima verificação.
+
+Verificação Windows x64 do componente, com publish sintético atualizado:
+
+- `cargo test --locked --target x86_64-pc-windows-msvc supervisor::tests -- --nocapture`: 7 aprovados. Cobre nonce/versão incorretos, filho lento e encerrado, expiração, sessão não consultada antes de `ready`, sessão Local autenticada após o marcador, e listener pré-existente que responde Healthy sem receber requisições/Bearer nem ser encerrado.
+- O caso feliz confirmou que `ready` precede a consulta autenticada e que a morte/saída do processo invalida a sessão. O teste do listener ocupou 5070 em loopback com servidor sintético da própria suíte; o filho falhou fechado no bind e o listener continuou aceitando conexão após a verificação.
+- `cargo check --locked --target x86_64-pc-windows-msvc` e `cargo fmt --check`: passaram; Cargo reporta apenas as dependências `tauri-plugin-single-instance` e `windows` ainda reservadas às tarefas 2.4–2.5.
+
+O supervisor continua não integrado ao startup da janela; o backup pré-startup da
+tarefa 3.2 permanece pré-requisito. Não há retry, adoção de listener existente ou
+promessa de rollback.

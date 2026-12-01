@@ -1,21 +1,33 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+#[cfg(test)]
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 const API_EXECUTAVEL: &str = "VendasEmAberto.Api.exe";
 const CAMINHO_RECURSO_API: [&str; 3] = ["backend", "api", API_EXECUTAVEL];
 const PORTA_API: &str = "5070";
+const VERSAO_PROTOCOLO: u64 = 1;
+const PRAZO_PRONTIDAO: Duration = Duration::from_secs(30);
+const URL_SESSAO_API: &str = "http://127.0.0.1:5070/api/v1/sessao";
 
 pub struct ApiSupervisionada {
     pub(crate) processo: Child,
     pub(crate) entrada: Option<ChildStdin>,
-    pub(crate) saida: Option<ChildStdout>,
-    pub(crate) diagnosticos: Option<ChildStderr>,
+    linhas_saida: Receiver<io::Result<String>>,
+    segredo: Zeroizing<String>,
     nonce: Zeroizing<String>,
+    pronta: bool,
+    sessao_validada: bool,
+    #[cfg(test)]
+    linhas_capturadas: Arc<Mutex<Vec<String>>>,
 }
 
 impl ApiSupervisionada {
@@ -27,16 +39,117 @@ impl ApiSupervisionada {
         self.entrada.take()
     }
 
-    pub fn saida(&mut self) -> Option<ChildStdout> {
-        self.saida.take()
-    }
-
-    pub fn diagnosticos(&mut self) -> Option<ChildStderr> {
-        self.diagnosticos.take()
-    }
-
     pub fn nonce(&self) -> &str {
         self.nonce.as_str()
+    }
+
+    pub fn aguardar_prontidao(&mut self) -> io::Result<()> {
+        self.aguardar_prontidao_com_prazo(PRAZO_PRONTIDAO)
+    }
+
+    fn aguardar_prontidao_com_prazo(&mut self, prazo: Duration) -> io::Result<()> {
+        let limite = Instant::now() + prazo;
+        loop {
+            if !self.verificar_processo_vivo()? {
+                return Err(erro_prontidao());
+            }
+
+            let agora = Instant::now();
+            if agora >= limite {
+                self.invalidar();
+                return Err(erro_prontidao());
+            }
+
+            let espera = (limite - agora).min(Duration::from_millis(100));
+            match self.linhas_saida.recv_timeout(espera) {
+                Ok(Ok(linha)) => match validar_marcador_prontidao(&linha, self.nonce.as_str()) {
+                    ResultadoMarcador::Ignorar => {}
+                    ResultadoMarcador::Pronto => {
+                        if !self.verificar_processo_vivo()? {
+                            return Err(erro_prontidao());
+                        }
+                        self.pronta = true;
+                        return Ok(());
+                    }
+                    ResultadoMarcador::Invalido => {
+                        self.invalidar();
+                        return Err(erro_prontidao());
+                    }
+                },
+                Ok(Err(_)) | Err(RecvTimeoutError::Disconnected) => {
+                    self.invalidar();
+                    return Err(erro_prontidao());
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+    }
+
+    pub async fn consultar_sessao(&mut self) -> io::Result<serde_json::Value> {
+        if !self.pronta || !self.verificar_processo_vivo()? {
+            self.sessao_validada = false;
+            return Err(erro_sessao());
+        }
+        self.sessao_validada = false;
+
+        let cliente = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(PRAZO_PRONTIDAO)
+            .build()
+            .map_err(|_| erro_sessao())?;
+        let resposta = cliente
+            .get(URL_SESSAO_API)
+            .bearer_auth(self.segredo.as_str())
+            .send()
+            .await
+            .map_err(|_| erro_sessao())?;
+        if !resposta.status().is_success() {
+            self.sessao_validada = false;
+            return Err(erro_sessao());
+        }
+
+        let bytes = resposta.bytes().await.map_err(|_| erro_sessao())?;
+        let sessao: serde_json::Value =
+            serde_json::from_slice(&bytes).map_err(|_| erro_sessao())?;
+        if sessao.get("modo").and_then(serde_json::Value::as_str) != Some("Local")
+            || !self.verificar_processo_vivo()?
+        {
+            self.sessao_validada = false;
+            return Err(erro_sessao());
+        }
+
+        self.sessao_validada = true;
+        Ok(sessao)
+    }
+
+    pub fn sessao_validada(&mut self) -> bool {
+        if !self.verificar_processo_vivo().unwrap_or(false) {
+            self.sessao_validada = false;
+        }
+        self.sessao_validada
+    }
+
+    fn verificar_processo_vivo(&mut self) -> io::Result<bool> {
+        match self.processo.try_wait() {
+            Ok(Some(_)) => {
+                self.pronta = false;
+                self.sessao_validada = false;
+                Ok(false)
+            }
+            Ok(None) => Ok(true),
+            Err(_) => {
+                self.pronta = false;
+                self.sessao_validada = false;
+                Err(erro_prontidao())
+            }
+        }
+    }
+
+    fn invalidar(&mut self) {
+        self.pronta = false;
+        self.sessao_validada = false;
+        terminar_processo(&mut self.processo);
     }
 }
 
@@ -94,17 +207,38 @@ fn iniciar_api_por_executavel(
     let nonce = nonce_supervisao()?;
     let ambiente = env::vars_os().collect::<Vec<_>>();
     let comando = construir_comando(&executavel, caminho_banco, &segredo, &ambiente)?;
-    iniciar_comando(comando, nonce)
+    iniciar_comando(comando, segredo, nonce)
 }
 
 fn iniciar_comando(
     mut comando: Command,
+    segredo: Zeroizing<String>,
     nonce: Zeroizing<String>,
 ) -> io::Result<ApiSupervisionada> {
-    let mut processo = comando.spawn().map_err(|_| erro_spawn())?;
+    let processo = comando.spawn().map_err(|_| erro_spawn())?;
     drop(comando);
+    let nonce_para_inicio = nonce.to_string();
+    let mut api = montar_api_supervisionada(processo, segredo, nonce)?;
+    let Some(mut entrada) = api.entrada.take() else {
+        api.invalidar();
+        return Err(erro_canal());
+    };
+    let inicio =
+        format!("{{\"version\":1,\"type\":\"start\",\"nonce\":\"{nonce_para_inicio}\"}}\n");
+    if entrada.write_all(inicio.as_bytes()).is_err() || entrada.flush().is_err() {
+        api.invalidar();
+        return Err(erro_canal());
+    }
+    api.entrada = Some(entrada);
+    Ok(api)
+}
 
-    let Some(mut entrada) = processo.stdin.take() else {
+fn montar_api_supervisionada(
+    mut processo: Child,
+    segredo: Zeroizing<String>,
+    nonce: Zeroizing<String>,
+) -> io::Result<ApiSupervisionada> {
+    let Some(entrada) = processo.stdin.take() else {
         terminar_processo(&mut processo);
         return Err(erro_canal());
     };
@@ -117,22 +251,86 @@ fn iniciar_comando(
         return Err(erro_canal());
     };
 
-    let inicio = format!(
-        "{{\"version\":1,\"type\":\"start\",\"nonce\":\"{}\"}}\n",
-        nonce.as_str()
-    );
-    if entrada.write_all(inicio.as_bytes()).is_err() || entrada.flush().is_err() {
-        terminar_processo(&mut processo);
-        return Err(erro_canal());
-    }
+    let (linhas_saida, receptor_saida) = mpsc::channel();
+    #[cfg(test)]
+    let linhas_capturadas = Arc::new(Mutex::new(Vec::new()));
+    #[cfg(test)]
+    let captura_thread = Arc::clone(&linhas_capturadas);
+    #[cfg(test)]
+    thread::spawn(move || encaminhar_linhas(saida, linhas_saida, captura_thread));
+    #[cfg(not(test))]
+    thread::spawn(move || encaminhar_linhas(saida, linhas_saida));
+    thread::spawn(move || drenar_diagnosticos(diagnosticos));
 
     Ok(ApiSupervisionada {
         processo,
         entrada: Some(entrada),
-        saida: Some(saida),
-        diagnosticos: Some(diagnosticos),
+        linhas_saida: receptor_saida,
+        segredo,
         nonce,
+        pronta: false,
+        sessao_validada: false,
+        #[cfg(test)]
+        linhas_capturadas,
     })
+}
+
+enum ResultadoMarcador {
+    Ignorar,
+    Pronto,
+    Invalido,
+}
+
+fn validar_marcador_prontidao(linha: &str, nonce_esperado: &str) -> ResultadoMarcador {
+    let Ok(mensagem) = serde_json::from_str::<serde_json::Value>(linha) else {
+        if linha.contains("\"type\"") && linha.contains("\"ready\"") {
+            return ResultadoMarcador::Invalido;
+        }
+        return ResultadoMarcador::Ignorar;
+    };
+
+    if mensagem.get("type").and_then(serde_json::Value::as_str) != Some("ready") {
+        return ResultadoMarcador::Ignorar;
+    }
+
+    if mensagem.get("version").and_then(serde_json::Value::as_u64) == Some(VERSAO_PROTOCOLO)
+        && mensagem.get("nonce").and_then(serde_json::Value::as_str) == Some(nonce_esperado)
+    {
+        ResultadoMarcador::Pronto
+    } else {
+        ResultadoMarcador::Invalido
+    }
+}
+
+#[cfg(test)]
+fn encaminhar_linhas(
+    saida: ChildStdout,
+    emissor: mpsc::Sender<io::Result<String>>,
+    capturadas: Arc<Mutex<Vec<String>>>,
+) {
+    for linha in BufReader::new(saida).lines() {
+        if let Ok(ref texto) = linha
+            && let Ok(mut linhas) = capturadas.lock()
+        {
+            linhas.push(texto.clone());
+        }
+        if emissor.send(linha).is_err() {
+            break;
+        }
+    }
+}
+
+#[cfg(not(test))]
+fn encaminhar_linhas(saida: ChildStdout, emissor: mpsc::Sender<io::Result<String>>) {
+    for linha in BufReader::new(saida).lines() {
+        if emissor.send(linha).is_err() {
+            break;
+        }
+    }
+}
+
+fn drenar_diagnosticos(mut diagnosticos: ChildStderr) {
+    let _ = io::copy(&mut diagnosticos, &mut io::sink());
 }
 
 fn construir_comando(
@@ -214,15 +412,25 @@ fn erro_segredo() -> io::Error {
     io::Error::other("Não foi possível gerar a credencial efêmera do backend.")
 }
 
+fn erro_prontidao() -> io::Error {
+    io::Error::other("O backend desktop não comprovou prontidão vinculada ao processo.")
+}
+
+fn erro_sessao() -> io::Error {
+    io::Error::other("Não foi possível validar a sessão local do backend desktop.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{BufRead, BufReader, Read};
-    use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
+    use std::io::Read;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
     use std::process::ExitStatus;
     use std::sync::mpsc;
     use std::thread;
     use std::time::{Duration, Instant};
+
+    static LOCK_PORTA_API: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn executavel_de_recurso_e_absoluto_e_nao_aceita_raiz_relativa() {
@@ -241,7 +449,219 @@ mod tests {
     }
 
     #[test]
+    fn marcador_de_prontidao_exige_versao_e_nonce_da_execucao_corrente() {
+        let nonce = STANDARD.encode([0x2a_u8; 32]);
+        let pronto = format!("{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce}\"}}");
+        let nonce_alheio = STANDARD.encode([0x2b_u8; 32]);
+        let marcador_alheio =
+            format!("{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce_alheio}\"}}");
+
+        assert!(matches!(
+            validar_marcador_prontidao(&pronto, &nonce),
+            ResultadoMarcador::Pronto
+        ));
+        assert!(matches!(
+            validar_marcador_prontidao(&marcador_alheio, &nonce),
+            ResultadoMarcador::Invalido
+        ));
+        assert!(matches!(
+            validar_marcador_prontidao(
+                "{\"version\":2,\"type\":\"ready\",\"nonce\":\"x\"}",
+                &nonce
+            ),
+            ResultadoMarcador::Invalido
+        ));
+        assert!(matches!(
+            validar_marcador_prontidao("info: Microsoft.Hosting.Lifetime", &nonce),
+            ResultadoMarcador::Ignorar
+        ));
+    }
+
+    #[test]
+    fn filho_lento_expira_e_e_encerrado_sem_consulta_http() {
+        let processo = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 10",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("iniciar filho sintético lento");
+        let mut api = montar_api_supervisionada(
+            processo,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("supervisionar filho sintético lento");
+
+        assert!(
+            api.aguardar_prontidao_com_prazo(Duration::from_millis(100))
+                .is_err()
+        );
+        assert!(!api.pronta);
+        assert!(
+            api.processo
+                .try_wait()
+                .expect("consultar filho lento")
+                .is_some()
+        );
+        assert!(!api.sessao_validada());
+    }
+
+    #[test]
+    fn marcador_invalido_encerra_filho_e_bloqueia_validacao_de_sessao() {
+        let nonce_inesperado = STANDARD.encode([0x77_u8; 32]);
+        let comando = format!(
+            "Write-Output '{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce_inesperado}\"}}'; Start-Sleep -Seconds 10"
+        );
+        let processo = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &comando])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("iniciar filho sintético com marcador inválido");
+        let mut api = montar_api_supervisionada(
+            processo,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("supervisionar filho sintético");
+
+        assert!(
+            api.aguardar_prontidao_com_prazo(Duration::from_secs(2))
+                .is_err()
+        );
+        assert!(!api.pronta);
+        assert!(
+            api.processo
+                .try_wait()
+                .expect("consultar filho inválido")
+                .is_some()
+        );
+        assert!(!api.sessao_validada());
+    }
+
+    #[test]
+    fn filho_que_encerrou_antes_do_marcador_invalida_a_sessao() {
+        let processo = Command::new("cmd.exe")
+            .args(["/C", "exit 0"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("iniciar filho sintético encerrado");
+        let mut api = montar_api_supervisionada(
+            processo,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("supervisionar filho encerrado");
+        let _ = api.processo.wait().expect("aguardar encerramento do filho");
+        api.pronta = true;
+        api.sessao_validada = true;
+
+        assert!(
+            api.aguardar_prontidao_com_prazo(Duration::from_secs(1))
+                .is_err()
+        );
+        assert!(!api.pronta);
+        assert!(!api.sessao_validada);
+    }
+
+    #[test]
+    fn listener_alheio_healthy_permanece_intocado_e_nao_recebe_bearer() {
+        let _exclusao_porta = LOCK_PORTA_API
+            .lock()
+            .expect("serializar teste da porta 5070");
+        let api_exe = executavel_api_publicado()
+            .expect("publish autocontido sintético em desktop/publish/api");
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
+            .expect("reservar porta sintética 5070 para o listener alheio");
+        listener
+            .set_nonblocking(true)
+            .expect("configurar listener sintético");
+        let listener_thread = listener.try_clone().expect("clonar listener sintético");
+        listener_thread
+            .set_nonblocking(true)
+            .expect("configurar listener sintético no worker");
+        let (parar_tx, parar_rx) = mpsc::channel::<()>();
+        let (requisicoes_tx, requisicoes_rx) = mpsc::channel::<String>();
+        let servidor = thread::spawn(move || {
+            loop {
+                if parar_rx.try_recv().is_ok() {
+                    break;
+                }
+                match listener_thread.accept() {
+                    Ok((mut stream, _)) => {
+                        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                        let mut requisicao = [0_u8; 4096];
+                        let tamanho = stream.read(&mut requisicao).unwrap_or_default();
+                        let _ = requisicoes_tx
+                            .send(String::from_utf8_lossy(&requisicao[..tamanho]).into_owned());
+                        let resposta = b"Healthy";
+                        let _ = write!(
+                            stream,
+                            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            resposta.len()
+                        );
+                        let _ = stream.write_all(resposta);
+                    }
+                    Err(erro) if erro.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let diretorio =
+            std::env::temp_dir().join(format!("desktop-untrusted-{}", std::process::id()));
+        std::fs::create_dir_all(&diretorio).expect("criar diretório sintético");
+        let banco = diretorio.join("vendas.sqlite");
+        let mut api =
+            iniciar_api_por_executavel(&api_exe, &banco).expect("iniciar somente o filho próprio");
+
+        let prontidao = api.aguardar_prontidao_com_prazo(Duration::from_secs(10));
+        let sessao = tauri::async_runtime::block_on(api.consultar_sessao());
+        let status = esperar_saida(&mut api.processo, Duration::from_secs(5));
+
+        thread::sleep(Duration::from_millis(100));
+        let _ = parar_tx.send(());
+        servidor.join().expect("encerrar servidor sintético");
+        assert!(
+            prontidao.is_err(),
+            "listener sem filho próprio não comprova ready"
+        );
+        assert!(sessao.is_err(), "sessão não deve ser consultada sem ready");
+        assert!(
+            !status.success(),
+            "filho próprio deve falhar sem adotar a porta alheia"
+        );
+        assert!(
+            requisicoes_rx.try_recv().is_err(),
+            "o listener que responde Healthy não deve receber nem Bearer nem outra requisição"
+        );
+        let conexao = TcpStream::connect(listener.local_addr().expect("endereço do listener"));
+        assert!(
+            conexao.is_ok(),
+            "o supervisor não deve encerrar o listener alheio"
+        );
+
+        drop(api);
+        drop(listener);
+        let _ = std::fs::remove_dir_all(diretorio);
+    }
+
+    #[test]
     fn inicia_api_com_ambiente_hostil_neutralizado_e_segredo_apenas_no_filho() {
+        let _exclusao_porta = LOCK_PORTA_API
+            .lock()
+            .expect("serializar teste da porta 5070");
         let Some(api) = executavel_api_publicado() else {
             panic!("Publish autocontido sintético ausente em desktop/publish/api.");
         };
@@ -334,69 +754,19 @@ mod tests {
         assert!(!variaveis.contains_key("PATH") || !variaveis["PATH"].contains("hostil"));
 
         let nonce = Zeroizing::new(STANDARD.encode([0xa5_u8; 32]));
-        let mut processo = iniciar_comando(comando, nonce).expect("iniciar backend autocontido");
+        let nonce_esperado = nonce.to_string();
+        let mut processo = iniciar_comando(comando, Zeroizing::new(segredo.clone()), nonce)
+            .expect("iniciar backend autocontido");
         let mut entrada = processo.entrada.take().expect("stdin privado");
-        let saida = processo.saida.take().expect("stdout privado");
-        let diagnosticos = processo.diagnosticos.take().expect("stderr privado");
-        let (tx_saida, rx_saida) = mpsc::channel();
-        let (tx_diagnosticos, rx_diagnosticos) = mpsc::channel();
-        thread::spawn(move || {
-            for linha in BufReader::new(saida).lines() {
-                if tx_saida.send(linha.unwrap_or_default()).is_err() {
-                    break;
-                }
-            }
-        });
-        thread::spawn(move || {
-            let mut texto = String::new();
-            let _ = BufReader::new(diagnosticos).read_to_string(&mut texto);
-            let _ = tx_diagnosticos.send(texto);
-        });
-
-        let prazo = Instant::now() + Duration::from_secs(20);
-        let mut linhas = Vec::new();
-        let mut pronto = false;
-        while Instant::now() < prazo {
-            match rx_saida.recv_timeout(Duration::from_millis(250)) {
-                Ok(linha) => {
-                    if linha.contains(&segredo) {
-                        terminar_processo(&mut processo.processo);
-                        panic!("A credencial apareceu em stdout.");
-                    }
-                    if let Ok(mensagem) = serde_json::from_str::<serde_json::Value>(&linha)
-                        && mensagem["type"] == "ready"
-                    {
-                        assert_eq!(mensagem["version"], 1);
-                        assert_eq!(mensagem["nonce"], processo.nonce());
-                        pronto = true;
-                        linhas.push(linha);
-                        break;
-                    }
-                    linhas.push(linha);
-                }
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-            }
-            if processo
-                .processo
-                .try_wait()
-                .expect("consultar processo")
-                .is_some()
-            {
-                break;
-            }
-        }
-        if !pronto {
-            terminar_processo(&mut processo.processo);
-            let stderr = rx_diagnosticos
-                .recv_timeout(Duration::from_secs(2))
-                .unwrap_or_default();
-            let status = processo.processo.try_wait().ok().flatten();
-            panic!(
-                "API não publicou prontidão; status: {status:?}; stdout sintético: {}; stderr sintético: {stderr}",
-                linhas.join("\\n")
-            );
-        }
+        assert!(!tauri::async_runtime::block_on(processo.consultar_sessao()).is_ok());
+        processo
+            .aguardar_prontidao_com_prazo(Duration::from_secs(20))
+            .expect("aguardar ready vinculado ao filho");
+        assert_eq!(processo.nonce(), nonce_esperado);
+        let sessao = tauri::async_runtime::block_on(processo.consultar_sessao())
+            .expect("validar sessão autenticada após ready");
+        assert_eq!(sessao["modo"], "Local");
+        assert!(processo.sessao_validada());
 
         assert!(
             banco.is_file(),
@@ -409,6 +779,7 @@ mod tests {
         let corpo = health_loopback(porta);
         assert!(corpo.contains("Healthy"));
         assert!(!corpo.contains(&segredo));
+        assert!(!sessao.to_string().contains(&segredo));
         assert_loopback_only(porta.port());
         writeln!(
             entrada,
@@ -424,20 +795,11 @@ mod tests {
             status.success(),
             "shutdown sintético deve encerrar sem falha"
         );
-        let linhas_restantes = rx_saida.iter().collect::<Vec<_>>();
-        let stderr = rx_diagnosticos
-            .recv_timeout(Duration::from_secs(2))
-            .unwrap_or_default();
-        assert!(
-            !stderr.contains(&segredo),
-            "a credencial não deve aparecer em stderr"
-        );
-        assert!(linhas.iter().all(|linha| !linha.contains(&segredo)));
-        assert!(
-            linhas_restantes
-                .iter()
-                .all(|linha| !linha.contains(&segredo))
-        );
+        assert!(!processo.sessao_validada());
+        {
+            let linhas = processo.linhas_capturadas.lock().expect("captura stdout");
+            assert!(linhas.iter().all(|linha| !linha.contains(&segredo)));
+        }
 
         drop(processo);
         let _ = std::fs::remove_dir_all(diretorio);
