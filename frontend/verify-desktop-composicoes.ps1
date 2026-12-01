@@ -21,6 +21,12 @@ try {
             throw "Build $($build.Script) não gerou index.html em $browserOutputPath."
         }
 
+        $indexHtml = [IO.File]::ReadAllText((Join-Path $browserOutputPath 'index.html'))
+        if ($indexHtml -notmatch '<link[^>]+rel="icon"[^>]+type="image/png"[^>]+href="favicon\.png"' -or
+            -not (Test-Path (Join-Path $browserOutputPath 'favicon.png'))) {
+            throw "Build $($build.Script) não referencia o favicon PNG local derivado da logo."
+        }
+
         $scripts = Get-ChildItem $browserOutputPath -Filter '*.js' -File -Recurse
         $hasTauriDetection = $false
         $hasIpcBridge = $false
@@ -38,7 +44,6 @@ try {
         }
 
         if ($build.EsperaDeteccaoTauri) {
-            $indexHtml = [IO.File]::ReadAllText((Join-Path $browserOutputPath 'index.html'))
             if ($indexHtml -match '<style\b|<script(?![^>]*\bsrc=)') {
                 throw 'Build desktop contém style ou script inline incompatível com a CSP.'
             }

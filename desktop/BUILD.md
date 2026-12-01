@@ -14,8 +14,18 @@ Os diretórios completos de saída ficam em `desktop/publish/api/` e
 `desktop/publish/importador/`. A configuração Tauri copia cada diretório sem achatar
 sua estrutura para `$RESOURCE/backend/api/` e `$RESOURCE/backend/importador/`.
 Os publishes são ignorados pelo Git e podem ser recriados pelo script.
-O ícone Windows é gerado pelo Tauri CLI fixado a partir do favicon SVG existente do
-frontend (`frontend/public/favicon.svg`), sem introduzir outra fonte visual.
+O asset original de identidade fornecido fica em `frontend/public/imgs/logoTCC.png`.
+`frontend/public/favicon.png` é uma derivação quadrada transparente, centralizada e
+sem recorte; o index referencia esse PNG em demo, local e desktop. `npm run icons`
+usa o CLI Tauri fixado e esse favicon como entrada quadrada para gerar os ícones
+Windows (`desktop/src-tauri/icons/icon.ico`), mantendo uma única fonte visual.
+Verificado em 01/12/2026: fonte original RGBA 1448×1086; favicon 512×512 RGBA com
+canvas transparente e sem recorte; Tauri CLI 2.13.0 gerou `icon.ico` Windows. O Release
+`desktop/target/release/vendas-em-aberto-desktop.exe` foi reconstruído e a extração do
+ícone associado ao executável retornou 32×32. `npm run verify:desktop-compositions`
+validou arquivo/referência favicon nos builds demo, local e desktop, além da presença
+de Tauri somente na composição desktop. Isso valida os assets/builds, não a distribuição
+por instalador nem o teste em VM limpa.
 
 O Tauri executa `npm --prefix ../frontend run start:desktop` no modo de
 desenvolvimento e `npm --prefix ../frontend run build:desktop` ao empacotar. O build
