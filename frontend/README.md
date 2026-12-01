@@ -205,6 +205,38 @@ Verificações em 01/12/2026:
 - Prettier direcionado e `git diff --check` — aprovados. Cenários são sintéticos e
   demonstrativos, não aceite operacional.
 
+### Auditoria visual final — RRP-04.2
+
+Capturas de página inteira e metadados Chromium em `evidencias/refinar-relatorios-page/final/`
+(`relatorios-{dark,light}-{1366x768,390x844}.{png,json}`) foram regenerados após os
+ajustes. Baseline/final: desktop passou de 2.960 para 2.258 CSS px de altura e móvel de
+3.977 para 4.069 px, ambos sem overflow horizontal global. A tabela diária de 31 linhas
+foi substituída pelo gráfico de 220 CSS px (`viewBox="0 0 760 220"`) e seletor consultável;
+no móvel o SVG de 640 CSS px rola dentro do seu próprio contêiner. Cinco expansões e as
+tabelas mensais continuam disponíveis (fonte de 18 px); recebimentos sem data não têm
+mais seção de apresentação.
+
+A inspeção visual revelou inicialmente fatias claras com contraste de 2,05:1 e quebra
+vertical prematura em legendas de cards estreitos. Paletas claras foram escurecidas e
+o arranjo da pizza/legenda passou a responder à largura do card por container query,
+empilhando em cards estreitos e alinhando lado a lado quando há espaço. Nas quatro
+combinações tema/viewport, metadados medem contraste mínimo de texto de 5,64:1 (claro)
+e 7,02:1 (escuro), contraste mínimo de fatia de 4,71:1 (claro) e 3,15:1 (escuro),
+sem qualquer resultado de texto abaixo de 4,5:1. Overflow global horizontal: nenhum;
+gráfico diário: 220 px em todos os casos. Legendas ficam locais roláveis e focáveis;
+links de contrato conservam foco visível e ID, incluindo o cenário de nove fatias. Os
+testes de teclado/consulta diária, controles de mês e tabelas roláveis foram aprovados
+nas verificações direcionadas RRP-03.1/03.3.
+
+O ambiente de captura é Chromium headless, sem interface do navegador; não foi possível
+acionar/verificar o zoom nativo do navegador a 200%. Não se declara essa medição nem se
+usa emulação de viewport como substituta. A limitação fica registrada; comportamento
+responsivo em 390×844 está medido separadamente.
+
+Verificação visual em 01/12/2026: quatro combinações de tema/viewport capturadas e
+metadados conferidos; Prettier direcionado e `git diff --check` aprovados. Dados são
+sintéticos; capturas não constituem aceite operacional nem teste com leitor de tela.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
