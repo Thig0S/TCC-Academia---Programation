@@ -86,8 +86,12 @@ test('estiliza as barras de rolagem nos dois temas sem substituir alto contraste
   expect(escuro.corConteudo).toBe(escuro.corRaiz);
   expect(escuro.indicadorConteudo).toBe(escuro.indicadorRaiz);
 
-  await page.getByRole('button', { name: 'Tema escuro' }).click();
+  await page.keyboard.press('PageDown');
+  const posicaoAntes = await page.evaluate(() => window.scrollY);
+  expect(posicaoAntes).toBeGreaterThan(0);
+  await page.locator('.controle-tema').evaluate((botao) => botao.click());
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
+  expect(await page.evaluate(() => window.scrollY)).toBe(posicaoAntes);
   const claro = await lerCores();
   expect(claro.corRaiz).not.toBe(escuro.corRaiz);
   expect(claro.indicadorRaiz).not.toBe(escuro.indicadorRaiz);
