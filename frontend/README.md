@@ -129,6 +129,23 @@ Verificações em 01/12/2026:
 - Prettier direcionado e `git diff --check` — aprovados. E2E é sintético; zoom nativo
   de 200% permanece para a verificação integrada.
 
+### Histórico sem data fora da apresentação — RRP-03.2
+
+Removidos do template de Relatórios somente o cabeçalho, total agregado e tabela de
+recebimentos históricos sem data. `RelatorioMensalLeitura`, `recebimentosSemData`, seu
+total derivado, fontes, detalhes por venda e regras de pago/saldo/elegibilidade não
+foram alterados. Testes de componente agora confirmam a ausência visual com coleção
+preenchida, vazia e maior (37 itens); conferem que a resposta ainda mantém os três
+registros/total de R$ 230,00 e que total/serie diária do mês permanecem em R$ 170,00
+ao alternar a referência. Detalhes de parcelas, status Prejuízo, contatos e cobranças
+continuam sendo exercitados nas mesmas fixtures.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20 testes
+aprovados** após a remoção; Prettier direcionado e `git diff --check` — aprovados.
+As expectativas E2E locais que inspecionam a antiga seção histórica permanecem para
+atualização na tarefa RRP-03.3; nenhum dado histórico foi apagado ou atribuído a mês.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
