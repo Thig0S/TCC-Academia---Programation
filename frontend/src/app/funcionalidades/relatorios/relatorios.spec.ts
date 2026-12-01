@@ -363,11 +363,14 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(conteudo).toContain('Fora do total: recebimento anterior');
     expect(conteudo).toContain('Não informado');
     expect(
-      pagina.querySelectorAll('[aria-label="Totais da movimentação do mês"] article'),
+      pagina.querySelectorAll('[aria-label="Totais da movimentação do mês"] > div > article'),
     ).toHaveLength(2);
-    expect(pagina.querySelectorAll('[aria-label="Totais da posição atual"] article')).toHaveLength(
-      3,
-    );
+    expect(
+      pagina.querySelectorAll('[aria-label="Totais da posição atual"] > div > article'),
+    ).toHaveLength(3);
+    expect(pagina.querySelectorAll('app-grafico-pizza')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza svg')).toHaveLength(0);
+    expect(pagina.querySelectorAll('app-grafico-pizza [role="status"]')).toHaveLength(4);
 
     const detalhes = [...pagina.querySelectorAll<HTMLDetailsElement>('details')];
     expect(detalhes).toHaveLength(5);
@@ -401,6 +404,83 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(texto(pagina.querySelector('[aria-label="Tabela de parcelas em Prejuízo"]')!)).toContain(
       'R$ 9,87',
     );
+  });
+
+  it('integra quatro gráficos conciliados, com denominadores e vínculos por contrato', async () => {
+    const anaA = vendaResumo('contrato/opaco-a', 'Ana', {
+      valorTotalEfetivoCentavos: 6000,
+    });
+    const anaB = vendaResumo('contrato/opaco-b', 'Ana', {
+      valorTotalEfetivoCentavos: 4000,
+    });
+    const prejuizoElegivel = vendaResumo('contrato/prejuizo-elegivel', 'Cliente Prejuízo', {
+      statusAdministrativo: 'Prejuízo',
+    });
+    const prejuizoExcluido = vendaResumo('contrato/prejuizo-excluido', 'Cliente com recebimento', {
+      statusAdministrativo: 'Prejuízo',
+    });
+    const base = relatorioMensal();
+    const conciliado: RelatorioMensalLeitura = {
+      ...base,
+      vendasDoMes: [anaA, anaB],
+      totalVendasMesCentavos: 10000,
+      saldos: [
+        { venda: anaA, saldoCentavos: 3000, primeiroVencimentoPendente: null },
+        { venda: anaB, saldoCentavos: 2000, primeiroVencimentoPendente: null },
+      ],
+      totalEmAbertoCentavos: 5000,
+      parcelasAtrasadas: [
+        { venda: anaA, parcela: parcelaLeitura('atrasada/a', '2027-02-01', 'Atrasado', 1000) },
+        { venda: anaB, parcela: parcelaLeitura('atrasada/b', '2027-02-02', 'Atrasado', 500) },
+      ],
+      totalAtrasadoCentavos: 1500,
+      parcelasPrejuizo: [
+        {
+          venda: prejuizoElegivel,
+          parcela: parcelaLeitura('prejuizo/elegivel', '2027-02-03', 'Atrasado', 700),
+          incluirNoTotal: true,
+        },
+        {
+          venda: prejuizoExcluido,
+          parcela: parcelaLeitura('prejuizo/excluido', '2027-02-04', 'Atrasado', 900),
+          incluirNoTotal: false,
+        },
+      ],
+      totalPrejuizoCentavos: 700,
+    };
+    fonte = criarFonte(() => of(conciliado));
+
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+
+    expect(pagina.querySelectorAll('app-grafico-pizza')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza svg[role="img"]')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza [role="status"]')).toHaveLength(0);
+    expect(
+      [...pagina.querySelectorAll<HTMLElement>('app-grafico-pizza article > header')].map((item) =>
+        texto(item),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('R$ 100,00'),
+        expect.stringContaining('R$ 50,00'),
+        expect.stringContaining('R$ 15,00'),
+        expect.stringContaining('R$ 7,00'),
+      ]),
+    );
+    expect(
+      pagina.querySelectorAll('app-grafico-pizza')[0].querySelectorAll('a[href*="opaco"]'),
+    ).toHaveLength(2);
+    expect(
+      [...pagina.querySelectorAll('app-grafico-pizza a')].map((link) => link.getAttribute('href')),
+    ).toContain('/vendas/contrato%2Fprejuizo-elegivel');
+    expect(
+      [...pagina.querySelectorAll('app-grafico-pizza a')].map((link) => link.getAttribute('href')),
+    ).not.toContain('/vendas/contrato%2Fprejuizo-excluido');
+    expect(fonte.consultarRelatorioMensal).toHaveBeenCalledTimes(1);
+    expect(fonte.consultarVenda).not.toHaveBeenCalled();
+    expect(fonte.consultarColecao).not.toHaveBeenCalled();
   });
 
   it('separa histórico sem data de dois meses e preserva contatos desconhecidos nas cobranças', async () => {
