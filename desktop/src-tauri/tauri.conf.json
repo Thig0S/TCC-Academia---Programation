@@ -7,7 +7,7 @@
     "beforeDevCommand": "npm --prefix ../frontend run start:desktop",
     "beforeBuildCommand": "npm --prefix ../frontend run build:desktop",
     "devUrl": "http://127.0.0.1:4200",
-    "frontendDist": "../../frontend/dist/vendas-em-aberto-desktop"
+    "frontendDist": "../../frontend/dist/vendas-em-aberto-desktop/browser"
   },
   "app": {
     "security": {
