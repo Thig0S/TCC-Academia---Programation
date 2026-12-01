@@ -318,6 +318,58 @@ public sealed class RegistrarPagamentoEndpointTests
         Assert.AreEqual(0, final.Conjunto.Vendas.Single(venda => venda.Id == "inativa").Recebimentos.Count);
     }
 
+    [TestMethod]
+    public async Task PostRecebimento_RespostaDescartadaDepoisDoCommitNaoDuplicaBaixaPersistida()
+    {
+        var segredo = CriarSegredo();
+        await using var fixture = await HostApiFixture.CriarAsync(
+            caminhoBanco: _caminhoBanco,
+            segredoLocal: segredo);
+        var armazenamento = fixture.Servicos.GetRequiredService<IArmazenamentoVendas>();
+        var salvo = await armazenamento.SalvarAsync(
+            _caminhoBanco,
+            [CriarVenda("baixa-incerta", total: 20_000, quantidade: 2, parcelasPagas: 0)],
+            revisaoEsperada: 0,
+            Referencia);
+        Assert.AreEqual(1L, Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(salvo).Valor);
+
+        var handlerPerda = new DescartarRespostaDepoisDoCommitHandler(fixture.CriarHandler());
+        using var clienteEscrita = new HttpClient(handlerPerda)
+        {
+            BaseAddress = fixture.Cliente.BaseAddress
+        };
+        var erroTransporte = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            EnviarAsync(
+                clienteEscrita,
+                segredo,
+                CriarCorpoPagamento(
+                    "baixa-incerta",
+                    "baixa-incerta-parcela-1",
+                    10_000,
+                    "2027-03-10",
+                    "Pix",
+                    "baixa sintética",
+                    revisao: 1)));
+
+        StringAssert.Contains(erroTransporte.Message, "resposta descartada após commit");
+        Assert.AreEqual(1, handlerPerda.QuantidadeRequisicoes);
+
+        using var requisicaoLeitura = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/v1/vendas/detalhe?vendaId=baixa-incerta&referencia={Referencia:yyyy-MM-dd}");
+        requisicaoLeitura.Headers.Authorization = new AuthenticationHeaderValue("Bearer", segredo);
+        using var leitura = await fixture.Cliente.SendAsync(requisicaoLeitura);
+        Assert.AreEqual(HttpStatusCode.OK, leitura.StatusCode);
+        using var documento = JsonDocument.Parse(await leitura.Content.ReadAsStringAsync());
+        var resumo = documento.RootElement.GetProperty("resumo");
+        Assert.AreEqual("2", resumo.GetProperty("revisao").GetString());
+        Assert.AreEqual(10_000L, resumo.GetProperty("totalRecebidoCentavos").GetInt64());
+        Assert.AreEqual(1, resumo.GetProperty("quantidadePaga").GetInt32());
+        Assert.AreEqual(1, documento.RootElement.GetProperty("recebimentos").GetArrayLength());
+        Assert.AreEqual(1, handlerPerda.QuantidadeRequisicoes,
+            "A conferência deve ser leitura; o POST de baixa não pode ser repetido.");
+    }
+
     private static string CriarCorpoPagamento(
         string vendaId,
         string parcelaId,
@@ -469,6 +521,21 @@ public sealed class RegistrarPagamentoEndpointTests
                 revisaoEsperada,
                 referencia,
                 cancellationToken);
+        }
+    }
+
+    private sealed class DescartarRespostaDepoisDoCommitHandler(HttpMessageHandler interno)
+        : DelegatingHandler(interno)
+    {
+        public int QuantidadeRequisicoes { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            QuantidadeRequisicoes++;
+            using var resposta = await base.SendAsync(request, cancellationToken);
+            throw new HttpRequestException("resposta descartada após commit sintético");
         }
     }
 }

@@ -234,6 +234,51 @@ public sealed class AlterarStatusVendaEndpointTests
             .Sum(recebimento => recebimento.Valor.Centavos));
     }
 
+    [TestMethod]
+    public async Task PutStatus_RespostaDescartadaDepoisDoCommitMantemEstadoPersistidoSemReenvio()
+    {
+        var segredo = CriarSegredo();
+        await using var fixture = await HostApiFixture.CriarAsync(
+            caminhoBanco: _caminhoBanco,
+            segredoLocal: segredo);
+        var armazenamento = fixture.Servicos.GetRequiredService<IArmazenamentoVendas>();
+        var salvo = await armazenamento.SalvarAsync(
+            _caminhoBanco,
+            [CriarVenda("status-incerto", StatusAdministrativoVenda.Ativo, paga: true)],
+            revisaoEsperada: 0,
+            Referencia);
+        Assert.AreEqual(1L, Assert.IsInstanceOfType<ResultadoArmazenamento<long>.Sucesso>(salvo).Valor);
+
+        var handlerPerda = new DescartarRespostaDepoisDoCommitHandler(fixture.CriarHandler());
+        using var clienteEscrita = new HttpClient(handlerPerda)
+        {
+            BaseAddress = fixture.Cliente.BaseAddress
+        };
+        var erroTransporte = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            EnviarStatusAsync(
+                clienteEscrita,
+                segredo,
+                CriarCorpoStatus("status-incerto", "Inativo", revisao: 1)));
+
+        StringAssert.Contains(erroTransporte.Message, "resposta descartada após commit");
+        Assert.AreEqual(1, handlerPerda.QuantidadeRequisicoes);
+
+        using var leitura = await EnviarGetAsync(
+            fixture.Cliente,
+            segredo,
+            $"/api/v1/vendas/detalhe?vendaId=status-incerto&referencia={Referencia:yyyy-MM-dd}");
+        Assert.AreEqual(HttpStatusCode.OK, leitura.StatusCode);
+        using var documento = JsonDocument.Parse(await leitura.Content.ReadAsStringAsync());
+        var resumo = documento.RootElement.GetProperty("resumo");
+        Assert.AreEqual("Inativo", resumo.GetProperty("statusAdministrativo").GetString());
+        Assert.AreEqual("2", resumo.GetProperty("revisao").GetString());
+        Assert.AreEqual(
+            "status-incerto-recebimento",
+            documento.RootElement.GetProperty("recebimentos")[0].GetProperty("id").GetString());
+        Assert.AreEqual(1, handlerPerda.QuantidadeRequisicoes,
+            "A conferência é uma leitura; o comando não deve ser repetido.");
+    }
+
     private static void AssertDetalheStatus(
         JsonElement detalhe,
         string id,
@@ -316,4 +361,19 @@ public sealed class AlterarStatusVendaEndpointTests
         resultado is ResultadoDominio<T>.Sucesso sucesso
             ? sucesso.Valor
             : throw new AssertFailedException("Esperava sucesso de domínio.");
+
+    private sealed class DescartarRespostaDepoisDoCommitHandler(HttpMessageHandler interno)
+        : DelegatingHandler(interno)
+    {
+        public int QuantidadeRequisicoes { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            QuantidadeRequisicoes++;
+            using var resposta = await base.SendAsync(request, cancellationToken);
+            throw new HttpRequestException("resposta descartada após commit sintético");
+        }
+    }
 }

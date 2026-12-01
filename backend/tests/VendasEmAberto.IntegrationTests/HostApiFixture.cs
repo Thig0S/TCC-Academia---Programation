@@ -40,6 +40,8 @@ internal sealed class HostApiFixture : IAsyncDisposable
 
     public HttpClient CriarCliente() => _factory.CreateClient(CriarOpcoesCliente());
 
+    public HttpMessageHandler CriarHandler() => _factory.Server.CreateHandler();
+
     public static async Task<HostApiFixture> CriarAsync(
         string? ambiente = null,
         Action<IWebHostBuilder>? configurar = null,
