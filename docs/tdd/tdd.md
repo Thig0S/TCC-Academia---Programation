@@ -285,6 +285,8 @@ aceitação em máquina limpa 7.2, o teste de instalador 6.x ou os cenários 7.3
 
 Em 01/12/2026, o usuário informou disponibilidade para testar o setup numa máquina Windows x64 limpa/offline. Foi preparado `desktop/TESTE-MAQUINA-LIMPA.md` com instruções sintéticas e hash esperado. Trata-se de intenção/disponibilidade declarada, não evidência de execução; os resultados de CA-095/102 e os ciclos de instalação/manutenção permanecem pendentes.
 
+**Relato do usuário sobre o instalador, 01/12/2026:** informou ter usado o setup 0.1.0 correspondente ao SHA-256 registrado e instalado/aberto pelo atalho em um PC sem componentes de programação; observou estado vazio e persistência de dados sintéticos após fechar e reabrir. O teste ocorreu online. Edição/build/arquitetura do Windows, presença/versão do WebView2 e conferência independente do hash na máquina de destino não foram informadas. Registrar como relato do usuário, não como teste reproduzido pelo agente: progresso para abertura/persistência básica, mas não comprova cenário desconectado, WebView2 ausente, matriz completa, conteúdo extraído do instalador ou ciclo de manutenção.
+
 ## DEC-048 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
 
 **Origem e escopo:** FON-055/RF-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.
