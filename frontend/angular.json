@@ -48,6 +48,18 @@
               ],
               "outputHashing": "all"
             },
+            "desktop": {
+              "outputPath": "dist/vendas-em-aberto-desktop",
+              "optimization": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/configuracoes/provedores-fonte-vendas.ts",
+                  "with": "src/configuracoes/provedores-fonte-vendas.desktop.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -98,6 +110,11 @@
               "host": "127.0.0.1",
               "port": 4200,
               "proxyConfig": "proxy-local.cjs"
+            },
+            "desktop": {
+              "buildTarget": "vendas-em-aberto:build:production,desktop",
+              "host": "127.0.0.1",
+              "port": 4200
             }
           },
           "defaultConfiguration": "development"

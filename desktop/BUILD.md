@@ -17,6 +17,20 @@ Os publishes são ignorados pelo Git e podem ser recriados pelo script.
 O ícone Windows é gerado pelo Tauri CLI fixado a partir do favicon SVG existente do
 frontend (`frontend/public/favicon.svg`), sem introduzir outra fonte visual.
 
+O Tauri executa `npm --prefix ../frontend run start:desktop` no modo de
+desenvolvimento e `npm --prefix ../frontend run build:desktop` ao empacotar. O build
+Angular desktop usa `dist/vendas-em-aberto-desktop/browser/`, separado da saída web,
+com otimização de produção e provider substituído; os modos demo e local permanecem
+nas configurações existentes. Para verificar as composições:
+
+```powershell
+npm --prefix frontend run verify:desktop-compositions
+```
+
+O verificador compila demo, local e desktop, confirma `index.html`, exige que apenas
+desktop contenha a detecção `isTauri` e que nenhum bundle contenha acesso ao bridge
+IPC `__TAURI_INTERNALS__`.
+
 Os lockfiles NuGet dos projetos passaram a registrar também o grafo `net10.0/win-x64`
 do SQLite nativo (`SQLitePCLRaw.lib.e_sqlite3` 2.1.14). Nenhuma versão de pacote
 existente foi trocada; a entrada de runtime é necessária para restauração bloqueada
@@ -50,3 +64,11 @@ foram exercitados diretamente de `desktop/publish/`, fora de `bin/obj`:
 - O bundle é apenas candidato técnico: instalação offline, comportamento per-user,
   WebView2 offline e ciclo de instalação/desinstalação serão verificados nas tarefas
   posteriores de distribuição; não foram testados aqui.
+
+Na tarefa 1.3, `npm run verify:desktop-compositions` passou para demo, local e desktop.
+Como servidores Angular locais existentes mantinham o binário Lightning CSS bloqueado
+em `frontend/node_modules`, a instalação e os três builds foram executados em uma
+cópia isolada de validação sob `%LOCALAPPDATA%\Temp\opencode`; nenhum processo do
+usuário foi encerrado. Demo e local não contêm detecção Tauri nem bridge IPC; desktop
+contém a detecção `isTauri`, sem bridge IPC. A configuração de produção e o comando do
+workflow GitHub Pages não foram alterados.
