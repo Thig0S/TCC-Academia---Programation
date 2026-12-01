@@ -3,7 +3,7 @@
 ## 1. Estilização e regressão por tema
 
 - [x] 1.1 Aplicar as cores de scrollbar na folha global para viewport e áreas internas, respeitando alto contraste e mantendo dimensões nativas; confirmar valores calculados distintos por tema no teste E2E.
-- [x] 1.2 Adicionar teste E2E que confira scrollbar no claro/escuro, propagação para conteúdo interno e retorno à aparência nativa em `forced-colors`; `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` em `frontend/` passou 2/2 em 1366×768 e 390×844.
+- [x] 1.2 Adicionar teste E2E que confira scrollbar no claro/escuro, propagação para conteúdo interno, rolagem PageDown com posição preservada na troca de tema e retorno à aparência nativa em `forced-colors`; `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` em `frontend/` passou 2/2 em 1366×768 e 390×844.
 
 ## 2. Verificação integrada
 
