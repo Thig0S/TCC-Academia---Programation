@@ -29,6 +29,25 @@ o resultado ao SHA-256 acima. Se não coincidir, não execute o pacote.
 
 ## Preparação e execução
 
+Antes de iniciar os testes, execute o inventário somente de leitura incluído no
+repositório, em PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\VERIFICAR-AMBIENTE-TESTE.ps1
+```
+
+Se o instalador estiver na máquina, passe seu caminho entre aspas para verificar o
+checksum sem executar o setup:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\VERIFICAR-AMBIENTE-TESTE.ps1 `
+  -SetupPath '.\Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe'
+```
+
+O script não instala, remove ou altera componentes. Ele informa versões/indicadores,
+sem imprimir caminhos pessoais. Retorne a saída para registrar o ambiente; não envie
+nomes de usuário, dados pessoais ou o instalador.
+
 1. Antes de instalar, anote edição/versão/build e arquitetura do Windows, se há
    conexão de rede, e se o Microsoft Edge WebView2 Runtime está presente (inclua a
    versão, se houver). Anote também se Node, SDK/runtime .NET ou outras ferramentas
