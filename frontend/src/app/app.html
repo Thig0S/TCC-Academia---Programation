@@ -28,6 +28,8 @@
       <span class="text-sm font-semibold">
         @if (contextoSessao.sessao()?.modo === 'Avaliacao') {
           Avaliação privada
+        } @else if (execucaoTauri) {
+          Piloto desktop · persistência local
         } @else {
           {{ modo === 'local' ? 'Modo local persistido' : 'Demonstração independente' }}
         }
@@ -45,6 +47,21 @@
     <div class="p-3 md:px-4 md:py-3">
       <app-aviso-confirmacao-incerta />
       <app-aviso-avaliacao />
+      @if (execucaoTauri) {
+        <section
+          class="mb-4 rounded-xl border border-warning-border bg-warning-bg p-4"
+          aria-labelledby="aviso-piloto-desktop"
+          data-testid="aviso-piloto-desktop"
+        >
+          <h2 id="aviso-piloto-desktop" class="mb-1 text-base font-semibold">
+            Piloto desktop — somente dados fictícios
+          </h2>
+          <p class="mb-0 text-sm">
+            Piloto não homologado para operação. Os dados ficam persistidos no SQLite local; use
+            somente dados sintéticos autorizados. Não registre vendas ou pagamentos reais.
+          </p>
+        </section>
+      }
       <main id="conteudo" tabindex="-1">
         @if (modo !== 'local') {
           <router-outlet />

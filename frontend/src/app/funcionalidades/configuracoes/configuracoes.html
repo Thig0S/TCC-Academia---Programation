@@ -1,4 +1,20 @@
 <app-cabecalho titulo="Configurações" />
+@if (execucaoTauri) {
+  <section
+    class="mb-4 rounded-xl border border-warning-border bg-warning-bg p-4"
+    aria-labelledby="limites-piloto-desktop"
+    data-testid="limites-piloto-desktop"
+  >
+    <h2 id="limites-piloto-desktop" class="mb-2 text-lg font-semibold">
+      Piloto desktop — dados fictícios
+    </h2>
+    <p class="mb-0">
+      Esta distribuição é um piloto não homologado para operação. A persistência no SQLite local não
+      autoriza dados reais: use somente dados sintéticos autorizados e não registre vendas ou
+      pagamentos reais.
+    </p>
+  </section>
+}
 @if (sessaoAvaliacao(); as sessao) {
   <section
     class="mb-4 rounded-xl border border-warning-border bg-warning-bg p-4"

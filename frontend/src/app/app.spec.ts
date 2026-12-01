@@ -9,6 +9,7 @@ import { appConfig } from './app.config';
 import { ContextoConfirmacao, ControleConfirmacoes } from './nucleo/dados/controle-confirmacoes';
 import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
 import { MODO_APLICACAO } from './nucleo/configuracao/modo-aplicacao';
+import { EXECUCAO_EM_TAURI } from '../configuracoes/execucao-desktop';
 
 describe('Estrutura navegável', () => {
   beforeEach(async () => {
@@ -136,7 +137,13 @@ describe('Gate da sessão local', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('bloqueia a rota em loading/erro de API e oferece retry acessível por controle nativo', async () => {
     const fixture = TestBed.createComponent(App);
@@ -160,5 +167,88 @@ describe('Gate da sessão local', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]')).toBeNull();
+  });
+});
+
+describe('Avisos do piloto desktop', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        ...(appConfig.providers ?? []),
+        { provide: MODO_APLICACAO, useValue: 'local' },
+        { provide: EXECUCAO_EM_TAURI, useValue: true },
+        { provide: FONTE_VENDAS, useValue: { referencia: '2026-11-30' } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('mantém aviso acessível durante startup e falha, sem liberar fallback demonstrativo', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const aviso = fixture.nativeElement.querySelector(
+      '[data-testid="aviso-piloto-desktop"]',
+    ) as HTMLElement | null;
+    expect(aviso?.textContent).toContain('somente dados fictícios');
+    expect(aviso?.textContent).toMatch(/Não registre vendas ou pagamentos reais/i);
+    expect(aviso?.getAttribute('aria-labelledby')).toBe('aviso-piloto-desktop');
+    expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
+
+    http.expectOne('/api/v1/sessao').flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
+    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'Nenhum dado de demonstração',
+    );
+    expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
+    const controleTema = fixture.nativeElement.querySelector('.controle-tema') as HTMLButtonElement;
+    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('dark');
+    controleTema.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('light');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
+    ).not.toBeNull();
+    controleTema.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('dark');
+  });
+
+  it('preserva o aviso entre rotas e repete os limites em Configurações após sessão pronta', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/configuracoes');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
+    ).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="limites-piloto-desktop"]')?.textContent,
+    ).toContain('não registre vendas ou pagamentos reais');
+    await TestBed.inject(Router).navigateByUrl('/visao-geral');
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
+    ).not.toBeNull();
   });
 });

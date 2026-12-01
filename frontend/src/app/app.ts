@@ -17,6 +17,7 @@ import { ServicoTema } from './nucleo/configuracao/servico-tema';
 import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
 import { ContextoSessao } from './nucleo/dados/contexto-sessao';
 import { RetornoFormulario } from './nucleo/navegacao/retorno-formulario';
+import { EXECUCAO_EM_TAURI } from '../configuracoes/execucao-desktop';
 
 @Component({
   selector: 'app-root',
@@ -31,6 +32,7 @@ import { RetornoFormulario } from './nucleo/navegacao/retorno-formulario';
 export class App {
   protected readonly servicoTema = inject(ServicoTema);
   protected readonly modo = inject(MODO_APLICACAO);
+  protected readonly execucaoTauri = inject(EXECUCAO_EM_TAURI);
   private readonly fonte = inject(FONTE_VENDAS);
   protected readonly contextoSessao = inject(ContextoSessao);
   private readonly retornoFormulario = inject(RetornoFormulario);

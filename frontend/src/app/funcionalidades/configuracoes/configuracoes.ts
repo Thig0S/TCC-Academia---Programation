@@ -4,6 +4,7 @@ import { FONTE_VENDAS } from '../../nucleo/dados/fonte-vendas';
 import { MODO_APLICACAO } from '../../nucleo/configuracao/modo-aplicacao';
 import { ContextoSessao } from '../../nucleo/dados/contexto-sessao';
 import { formatarDataCivil } from '../vendas/data-civil';
+import { EXECUCAO_EM_TAURI } from '../../../configuracoes/execucao-desktop';
 
 @Component({
   selector: 'app-configuracoes',
@@ -13,6 +14,7 @@ import { formatarDataCivil } from '../vendas/data-civil';
 })
 export class Configuracoes {
   protected readonly modo = inject(MODO_APLICACAO);
+  protected readonly execucaoTauri = inject(EXECUCAO_EM_TAURI);
   protected readonly contextoSessao = inject(ContextoSessao);
   protected readonly sessaoAvaliacao = computed(() => {
     const sessao = this.contextoSessao.sessao();
