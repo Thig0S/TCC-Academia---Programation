@@ -106,6 +106,29 @@ Verificações em 01/12/2026, Chromium pela configuração isolada na porta 4303
 - Prettier direcionado e `git diff --check` — aprovados. Fixtures são sintéticas; não
   constituem aceite operacional nem auditoria independente de leitor de tela.
 
+### Gráfico diário compacto e consulta por dia — RRP-03.1
+
+A tabela diária extensa foi substituída por um seletor nativo com todas as datas civis
+do mês. A data e o valor exato em BRL são anunciados em uma região `polite`; dias sem
+recebimentos também podem ser consultados. Aplicar mês/ano válido redefine a seleção
+para o primeiro dia sem deslocar o foco do botão Aplicar; seleção inválida conserva o
+mês, dia e valor atuais. A série diária do DTO e as barras do gráfico permanecem
+intactas. O SVG usa `viewBox="0 0 760 220"` e altura CSS de 220 px; a figura pode rolar
+localmente em largura móvel, sem overflow horizontal global.
+
+Verificações em 01/12/2026:
+
+- `npm.cmd test -- --watch=false
+  --include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+  aprovados; cobre consulta diária exata/zero, todos os dias, seleção inválida, reset,
+  fevereiro de 2023/2024 (28/29 dias), dezembro/janeiro e limites de ano.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+  e2e/relatorios-cobranca.spec.ts --grep "consulta cada dia"` — **2/2**, Chromium em
+  1366×768 e 390×844; altura do SVG ≤280 px, navegação por teclado, consulta de valor,
+  reset para fevereiro bissexto e preservação após seleção inválida.
+- Prettier direcionado e `git diff --check` — aprovados. E2E é sintético; zoom nativo
+  de 200% permanece para a verificação integrada.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
