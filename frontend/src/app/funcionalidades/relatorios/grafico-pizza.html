@@ -1,0 +1,92 @@
+<article
+  class="flex min-w-0 flex-col gap-3"
+  [class.paleta-vendas]="paleta() === 'vendas'"
+  [class.paleta-aberto]="paleta() === 'aberto'"
+  [class.paleta-vencidas]="paleta() === 'vencidas'"
+  [class.paleta-prejuizo]="paleta() === 'prejuizo'"
+  [attr.aria-labelledby]="id() + '-cabecalho'"
+>
+  <header>
+    <h3 class="mb-1 text-base font-semibold" [id]="id() + '-cabecalho'">{{ titulo() }}</h3>
+    <p class="m-0 text-2xl font-semibold tabular-nums text-text">
+      {{ formatarDinheiro(serie().totalCentavos) }}
+    </p>
+  </header>
+
+  @if (!serie().reconciliado) {
+    <p
+      class="m-0 rounded-lg border border-warning-border bg-warning-bg p-3 text-warning-text"
+      role="status"
+    >
+      Gráfico indisponível: os valores por contrato não conciliam com o total da seção.
+    </p>
+  } @else if (serie().totalCentavos === 0 || !geometria()?.length) {
+    <p class="m-0 rounded-lg bg-surface-muted p-3 text-text-muted" role="status">
+      Nenhum valor nesta seção; não há fatias para exibir.
+    </p>
+  } @else {
+    <div class="flex min-w-0 flex-wrap items-center gap-4 sm:flex-nowrap">
+      <svg
+        class="grafico-pizza mx-auto block h-40 w-40 shrink-0 sm:mx-0"
+        viewBox="0 0 100 100"
+        role="img"
+        [attr.aria-labelledby]="id() + '-titulo ' + id() + '-descricao'"
+      >
+        <title [id]="id() + '-titulo'">{{ titulo() }} por contrato</title>
+        <desc [id]="id() + '-descricao'">
+          {{ geometria()?.length }} contratos; total {{ formatarDinheiro(serie().totalCentavos) }}.
+          A legenda apresenta cada valor e percentual.
+        </desc>
+        @if (geometria()?.length === 1) {
+          <circle class="fatia fatia-0" cx="50" cy="50" r="36" />
+        } @else {
+          @for (fatia of geometria(); track fatia.id; let indice = $index) {
+            <circle
+              class="fatia"
+              [class]="'fatia fatia-' + (indice % 6)"
+              cx="50"
+              cy="50"
+              r="36"
+              fill="none"
+              stroke-width="28"
+              stroke-linecap="butt"
+              [attr.stroke-dasharray]="comprimentoArco(fatia.percentual)"
+              [attr.stroke-dashoffset]="deslocamentoArco(fatia.inicioGraus)"
+            />
+          }
+        }
+      </svg>
+
+      <div
+        class="min-w-0 max-h-48 flex-1 overflow-y-auto rounded-lg border border-border"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'Legenda de ' + titulo()"
+      >
+        <ol class="m-0 list-none p-2">
+          @for (fatia of geometria(); track fatia.id; let indice = $index) {
+            <li class="flex items-start gap-2 border-b border-border py-2 last:border-b-0">
+              <span
+                class="marcador mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full border bg-surface text-xs font-bold text-text"
+                [class]="'marcador marcador-' + (indice % 6)"
+                aria-hidden="true"
+                >{{ indice + 1 }}</span
+              >
+              <a
+                class="min-w-0 flex-1 break-words font-medium underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-2"
+                [routerLink]="['/vendas', fatia.id]"
+                [attr.aria-label]="'Abrir contrato ' + fatia.id + ', cliente ' + fatia.nome"
+              >
+                {{ fatia.nome }}<span class="block text-sm text-text-muted">ID {{ fatia.id }}</span>
+              </a>
+              <span class="shrink-0 text-right text-sm tabular-nums">
+                {{ formatarDinheiro(fatia.valorCentavos) }}
+                <span class="block text-text-muted">{{ fatia.percentual }}%</span>
+              </span>
+            </li>
+          }
+        </ol>
+      </div>
+    </div>
+  }
+</article>

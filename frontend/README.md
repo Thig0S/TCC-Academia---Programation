@@ -44,7 +44,25 @@ a uma casa decimal apenas para exibição; centavos permanecem inalterados.
 Verificação da geometria em 01/12/2026: a mesma suíte direcionada passou **7/7**;
 Prettier direcionado e `git diff --check` — aprovados. Os testes incluem zero, uma
 fatia, várias fatias desiguais, fechamento angular, finitude, arredondamento e recusa
-de geometria para divergência. A renderização SVG ainda não foi implementada.
+de geometria para divergência. A renderização SVG é coberta separadamente em RRP-02.1.
+
+### Componente local de pizza — RRP-02.1
+
+`grafico-pizza` recebe série, título, ID de acessibilidade e paleta; não consulta a
+fonte de dados. SVG nativo usa círculos/arcos com título/descrição próprios; a legenda
+HTML mantém todas as fatias, valor BRL exato, percentual, cliente, ID opaco e link da
+venda. IDs de acessibilidade são fornecidos pelo consumidor para não colidir entre
+gráficos. Legenda tem região local rolável e focável, e a numeração continua visível em
+marcador com tokens de superfície/texto mesmo sem perceber a cor; paletas e matizes são
+CSS local, sem dependência ou estilo inline. Zero e divergência têm estados textuais,
+sem SVG inválido. Cores finais e contraste do conjunto ficam sujeitos à verificação
+integrada quando os quatro cards forem usados nos dois temas.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/grafico-pizza.spec.ts"` — **4/4 testes
+aprovados**; Prettier direcionado e `git diff --check` — aprovados. Cobertura inclui
+descrição SVG, homônimos/IDs, URLs com segmento opaco codificado pelo Router, BRL,
+percentuais, vazio, divergência, círculo de um contrato, nove fatias e foco da legenda.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
