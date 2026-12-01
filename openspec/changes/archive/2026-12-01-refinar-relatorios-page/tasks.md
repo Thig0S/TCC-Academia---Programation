@@ -1,6 +1,6 @@
 # Tasks
 
-Planejamento somente, baseado em PRD/RF-018–020/CA-042/043 e TDD/DEC-032 extensão de 01/12/2026, roadmap RRP-01–05, `proposal.md`, `design.md` e delta `relatorios-financeiros`. Nenhuma tarefa de implementação está autorizada ou concluída nesta proposta. Iniciar somente após revisão e novo pedido explícito de apply. Manter commits por funcionalidade com testes/documentação correspondentes na branch `feature/refinamento-relatorios`.
+Change implementada e arquivada, baseada em PRD/RF-018–020/CA-042/043 e TDD/DEC-032 extensão de 01/12/2026, roadmap RRP-01–05, `proposal.md`, `design.md` e delta `relatorios-financeiros`. Todas as tarefas autorizadas foram concluídas e verificadas na branch `feature/refinamento-relatorios`; commits foram separados por funcionalidade com testes/documentação correspondentes. O escopo entregue é frontend compartilhado; nenhuma alteração financeira, backend ou DTO foi incluída.
 
 ## 1. RRP-01 — Baseline e projeções monetárias
 
@@ -33,6 +33,6 @@ Planejamento somente, baseado em PRD/RF-018–020/CA-042/043 e TDD/DEC-032 exten
 
 ## Workflow follow-up
 
-- Somente com implementação autorizada e todas as tarefas/verificações aplicáveis concluídas: sincronizar o delta e arquivar automaticamente pelo fluxo OpenSpec; conferir resultado, inclusive preservação da semântica histórica sem data e precedência sobre a redação antiga do dashboard. Não arquivar Changes anteriores por efeito desta mudança.
+- Concluído: delta sincronizado e Change arquivada em `2026-12-01-refinar-relatorios-page`; a especificação preserva a semântica de histórico sem data e substitui a redação anterior do dashboard. Nenhuma Change anterior foi arquivada por efeito desta mudança.
 - Incluir arquivo e specs sincronizadas na mesma feature branch e abrir um único PR para `main` com `.github/pull_request_template.md`, referências PRD/TDD/SDD, evidências e limites; sem PR antecipado por planejamento ou funcionalidade.
 - Merge depende de autorização explícita/revisão exigida. Após integração autorizada, conferir PR/main e execução do workflow Pages/URL, distinguindo deploy frontend demonstrativo de entrega do desktop. Não colocar publicação pós-merge como checkbox que impeça archive pré-PR.
