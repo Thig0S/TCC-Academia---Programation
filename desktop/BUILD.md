@@ -48,6 +48,23 @@ solicita `StopApplication`. Mensagem de shutdown inválida ou de versão/nonce
 diferente encerra de forma bloqueante. O canal não publica Bearer, nonce em logs,
 controle HTTP ou endpoint público de shutdown.
 
+O supervisor nativo resolve somente `$RESOURCE/backend/api/VendasEmAberto.Api.exe`
+por caminho absoluto e inicia o EXE diretamente (sem `PATH`, shell ou argumentos
+com segredo). Limpa o ambiente herdado e fornece apenas variáveis Windows/runtime
+necessárias, `Production`, modo desktop explícito, avaliação desligada, banco
+exclusivo recebido pelo chamador e porta fixa 5070; o segredo aleatório de 32 bytes
+é mantido em memória protegida contra zeroização e passado somente no ambiente do
+filho. O nonce do protocolo é separado do Bearer. O processo tem stdin/stdout/stderr
+privados redirecionados; a API fixa o listener em `127.0.0.1`.
+
+Limite de ameaça: este isolamento protege contra configuração ambiental acidental,
+não contra código executado pela mesma conta Windows com capacidade de inspecionar
+processos/memória ou arquivos; não promete cofre de credenciais nem criptografia da
+base. A execução standalone do supervisor ainda não está ligada ao startup da janela:
+isso permanece bloqueado até existir o backup pré-startup da tarefa 3.2. O Job Object,
+associação antes da retomada e garantia contra órfãos são tratados separadamente na
+tarefa 2.5; o supervisor desta etapa não os declara concluídos.
+
 Os lockfiles NuGet dos projetos passaram a registrar também o grafo `net10.0/win-x64`
 do SQLite nativo (`SQLitePCLRaw.lib.e_sqlite3` 2.1.14). Nenhuma versão de pacote
 existente foi trocada; a entrada de runtime é necessária para restauração bloqueada
@@ -99,3 +116,16 @@ diretório `backend/` com .NET SDK 10.0.404 e Microsoft.Testing.Platform:
 - `dotnet test --project tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~SupervisaoDesktopProcessTests"`: 4 aprovados.
 - `dotnet test --project tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj --no-restore`: 286 total, 283 aprovados, 3 ignorados por exigirem fixtures sintéticas E2E externas, nenhum falhou.
 - `dotnet test --project tests/VendasEmAberto.UnitTests/VendasEmAberto.UnitTests.csproj --no-restore --filter "FullyQualifiedName~ConfiguracaoBackendTests"`: 37 aprovados.
+
+Na tarefa 2.2, o publish `win-x64` foi regenerado pelo script oficial para incluir o
+protocolo da tarefa 2.1. Com Rust 1.100.1/Rustup instalado em
+`%LOCALAPPDATA%\Temp\opencode\rust`, as verificações em `desktop/src-tauri/` passaram:
+
+- `cargo fmt --check` e `cargo check --locked --target x86_64-pc-windows-msvc`.
+- `cargo test --locked --target x86_64-pc-windows-msvc supervisor::tests -- --nocapture`: 2 aprovados.
+- O teste executou o EXE autocontido publicado com variáveis hostis sintéticas e comprovou banco/porta fixos, health e listener somente em `127.0.0.1`, nonce de sessão e ausência do segredo nos argumentos, stdout, stderr e resposta. A porta 5070 estava ocupada por uma API local anterior; após identificação, o PID 7812 foi encerrado com autorização do usuário. Nenhum processo alheio foi contatado pelo teste.
+- `cargo check` reporta apenas dependências Tauri `reqwest`, `tauri-plugin-single-instance` e `windows` ainda não consumidas; elas pertencem às tarefas de integração posteriores.
+
+O supervisor permanece como componente testável ainda não ligado ao startup, até a
+salvaguarda prévia da tarefa 3.2. Instância única e proteção contra órfãos/Job Object
+seguem pendentes (tarefas 2.4–2.5).

@@ -4121,11 +4121,15 @@ dependencies = [
 name = "vendas-em-aberto-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.4.3",
  "reqwest",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
  "windows 0.101.0",
+ "zeroize",
 ]
 
 [[package]]
