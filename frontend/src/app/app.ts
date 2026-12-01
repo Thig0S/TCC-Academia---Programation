@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -18,6 +19,8 @@ import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
 import { ContextoSessao } from './nucleo/dados/contexto-sessao';
 import { RetornoFormulario } from './nucleo/navegacao/retorno-formulario';
 import { EXECUCAO_EM_TAURI } from '../configuracoes/execucao-desktop';
+import { ControleConfirmacoes } from './nucleo/dados/controle-confirmacoes';
+import { ADAPTADOR_JANELA_DESKTOP } from '../configuracoes/janela-desktop';
 
 @Component({
   selector: 'app-root',
@@ -33,6 +36,9 @@ export class App {
   protected readonly servicoTema = inject(ServicoTema);
   protected readonly modo = inject(MODO_APLICACAO);
   protected readonly execucaoTauri = inject(EXECUCAO_EM_TAURI);
+  protected readonly dialogoSaidaAberto = signal(false);
+  private readonly confirmacoes = inject(ControleConfirmacoes);
+  private readonly adaptadorJanela = inject(ADAPTADOR_JANELA_DESKTOP);
   private readonly fonte = inject(FONTE_VENDAS);
   protected readonly contextoSessao = inject(ContextoSessao);
   private readonly retornoFormulario = inject(RetornoFormulario);
@@ -42,11 +48,17 @@ export class App {
   private focoPendente?: AfterRenderRef;
   private observadorFoco?: MutationObserver;
   private ultimoDestino?: string;
+  private focoAntesDoDialogo: HTMLElement | null = null;
 
   constructor() {
     // Captura e mantém a referência da fonte efetiva desde a abertura do app.
     void this.fonte.referencia;
     if (this.modo === 'local') this.contextoSessao.carregar();
+    if (this.execucaoTauri && this.adaptadorJanela) {
+      void this.adaptadorJanela
+        .aoSolicitarFechamento(() => this.tratarPedidoFechamento())
+        .catch(() => undefined);
+    }
     this.router.events.pipe(takeUntilDestroyed()).subscribe((evento) => {
       if (evento instanceof NavigationStart) this.cancelarFocoPendente();
       if (!(evento instanceof NavigationEnd)) return;
@@ -75,6 +87,39 @@ export class App {
         { injector: this.injector },
       );
     });
+  }
+
+  protected cancelarSaida(): void {
+    const dialogo = this.elemento.nativeElement.querySelector<HTMLDialogElement>(
+      '[data-testid="confirmacao-saida-desktop"]',
+    );
+    if (dialogo?.open) dialogo.close();
+    this.dialogoSaidaAberto.set(false);
+    this.focoAntesDoDialogo?.focus();
+    this.focoAntesDoDialogo = null;
+  }
+
+  protected async confirmarSaida(): Promise<void> {
+    this.dialogoSaidaAberto.set(false);
+    await this.adaptadorJanela?.destruir();
+  }
+
+  private tratarPedidoFechamento(): boolean {
+    if (this.confirmacoes.estado().tipo !== 'enviando') return false;
+    if (this.dialogoSaidaAberto()) return true;
+    this.focoAntesDoDialogo =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.dialogoSaidaAberto.set(true);
+    afterNextRender(
+      () => {
+        const dialogo = this.elemento.nativeElement.querySelector<HTMLDialogElement>(
+          '[data-testid="confirmacao-saida-desktop"]',
+        );
+        if (dialogo && !dialogo.open) dialogo.showModal();
+      },
+      { injector: this.injector },
+    );
+    return true;
   }
 
   private focarConteudoDaRota(navegacaoId: number): void {

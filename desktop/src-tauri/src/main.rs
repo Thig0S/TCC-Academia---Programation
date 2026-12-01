@@ -142,7 +142,7 @@ mod tests {
         assert!(capability.get("remote").is_none());
         assert_eq!(
             capability["permissions"],
-            serde_json::json!(["allow-encaminhar-operacao"])
+            serde_json::json!(["allow-encaminhar-operacao", "core:window:allow-destroy"])
         );
         for permission in [
             "shell:default",
@@ -176,7 +176,7 @@ mod tests {
         assert!(csp.contains("connect-src ipc: http://ipc.localhost"));
         assert_eq!(
             configuracao["build"]["frontendDist"],
-            "../../frontend/dist/vendas-em-aberto-desktop"
+            "../../frontend/dist/vendas-em-aberto-desktop/browser"
         );
 
         let manifest = include_str!("../Cargo.toml");

@@ -4,5 +4,5 @@
   "description": "Permite somente o comando de transporte do piloto na webview local principal.",
   "windows": ["main"],
   "local": true,
-  "permissions": ["allow-encaminhar-operacao"]
+  "permissions": ["allow-encaminhar-operacao", "core:window:allow-destroy"]
 }

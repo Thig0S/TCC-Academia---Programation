@@ -1,1 +1,1 @@
-{"main-window-local":{"identifier":"main-window-local","description":"Permite somente o comando de transporte do piloto na webview local principal.","local":true,"windows":["main"],"permissions":["allow-encaminhar-operacao"]}}
+{"main-window-local":{"identifier":"main-window-local","description":"Permite somente o comando de transporte do piloto na webview local principal.","local":true,"windows":["main"],"permissions":["allow-encaminhar-operacao","core:window:allow-destroy"]}}

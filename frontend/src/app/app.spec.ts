@@ -3,13 +3,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { throwError } from 'rxjs';
+import { NEVER, throwError } from 'rxjs';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { ContextoConfirmacao, ControleConfirmacoes } from './nucleo/dados/controle-confirmacoes';
 import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
 import { MODO_APLICACAO } from './nucleo/configuracao/modo-aplicacao';
 import { EXECUCAO_EM_TAURI } from '../configuracoes/execucao-desktop';
+import { ADAPTADOR_JANELA_DESKTOP } from '../configuracoes/janela-desktop';
 
 describe('Estrutura navegável', () => {
   beforeEach(async () => {
@@ -42,6 +43,7 @@ describe('Estrutura navegável', () => {
   it('não exibe aviso global e mantém perfil claramente estático', async () => {
     const { pagina } = await renderizar();
     expect(pagina.querySelector('[data-testid="aviso-demonstracao"]')).toBeNull();
+    expect(pagina.querySelector('[data-testid="confirmacao-saida-desktop"]')).toBeNull();
     expect(pagina.textContent).toContain('Perfil estático · sem autenticação');
     expect(pagina.querySelectorAll('form, input').length).toBe(0);
     expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(4);
@@ -173,6 +175,7 @@ describe('Gate da sessão local', () => {
 
 describe('Avisos do piloto desktop', () => {
   let http: HttpTestingController;
+  let destruicoes: number;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -181,12 +184,22 @@ describe('Avisos do piloto desktop', () => {
         ...(appConfig.providers ?? []),
         { provide: MODO_APLICACAO, useValue: 'local' },
         { provide: EXECUCAO_EM_TAURI, useValue: true },
+        {
+          provide: ADAPTADOR_JANELA_DESKTOP,
+          useValue: {
+            aoSolicitarFechamento: async () => undefined,
+            destruir: async () => {
+              destruicoes += 1;
+            },
+          },
+        },
         { provide: FONTE_VENDAS, useValue: { referencia: '2026-11-30' } },
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    destruicoes = 0;
   });
 
   afterEach(() => {
@@ -205,6 +218,7 @@ describe('Avisos do piloto desktop', () => {
     ) as HTMLElement | null;
     expect(aviso?.textContent).toContain('somente dados fictícios');
     expect(aviso?.textContent).toMatch(/Não registre vendas ou pagamentos reais/i);
+    expect(aviso?.textContent).toMatch(/confira os registros persistidos antes de repetir/i);
     expect(aviso?.getAttribute('aria-labelledby')).toBe('aviso-piloto-desktop');
     expect(fixture.nativeElement.querySelector('[aria-busy="true"]')).not.toBeNull();
 
@@ -250,5 +264,92 @@ describe('Avisos do piloto desktop', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
     ).not.toBeNull();
+  });
+
+  it('expõe confirmação de saída somente no desktop e esclarece o resultado incerto', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialogo = fixture.nativeElement.querySelector(
+      '[data-testid="confirmacao-saida-desktop"]',
+    ) as HTMLDialogElement | null;
+    expect(dialogo).not.toBeNull();
+    expect(dialogo?.getAttribute('aria-labelledby')).toBe('titulo-confirmacao-saida-desktop');
+    expect(dialogo?.textContent).toContain('O comando já enviado não será repetido');
+    expect(dialogo?.textContent).toContain('Sair sem reenviar');
+    expect(dialogo?.querySelector('[autofocus]')?.textContent).toContain('Continuar aguardando');
+    const app = fixture.componentInstance as unknown as { tratarPedidoFechamento(): boolean };
+    expect(app.tratarPedidoFechamento()).toBe(false);
+    expect(dialogo?.open).toBe(false);
+  });
+
+  it('cancela o fechamento durante envio e restaura o foco sem interromper a confirmação', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const controleTema = fixture.nativeElement.querySelector('.controle-tema') as HTMLButtonElement;
+    const dialogo = fixture.nativeElement.querySelector(
+      '[data-testid="confirmacao-saida-desktop"]',
+    ) as HTMLDialogElement;
+    Object.defineProperty(dialogo, 'showModal', {
+      value: () => dialogo.setAttribute('open', ''),
+    });
+    Object.defineProperty(dialogo, 'close', {
+      value: () => dialogo.removeAttribute('open'),
+    });
+    controleTema.focus();
+    const contexto: ContextoConfirmacao = {
+      operacao: 'baixa',
+      alvo: { tipo: 'detalhe', vendaId: 'venda-sintetica' },
+      referencia: '2026-12-01',
+      revisaoEsperada: '1',
+      rascunho: { valorCentavos: 10000 },
+    };
+    void TestBed.inject(ControleConfirmacoes).confirmar(contexto, () => NEVER);
+    expect(TestBed.inject(ControleConfirmacoes).estado().tipo).toBe('enviando');
+
+    const app = fixture.componentInstance as unknown as {
+      tratarPedidoFechamento(): boolean;
+    };
+    const bloqueouFechamento = app.tratarPedidoFechamento();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(bloqueouFechamento).toBe(true);
+    expect(dialogo.open).toBe(true);
+    dialogo.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(dialogo.open).toBe(false);
+    expect(document.activeElement).toBe(controleTema);
+    expect(TestBed.inject(ControleConfirmacoes).estado().tipo).toBe('enviando');
+  });
+
+  it('confirma saída sem repetir a única escrita ainda pendente', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    let envios = 0;
+    const contexto: ContextoConfirmacao = {
+      operacao: 'baixa',
+      alvo: { tipo: 'detalhe', vendaId: 'venda-sintetica' },
+      referencia: '2026-12-01',
+      revisaoEsperada: '1',
+      rascunho: { valorCentavos: 10000 },
+    };
+    void TestBed.inject(ControleConfirmacoes).confirmar(contexto, () => {
+      envios += 1;
+      return NEVER;
+    });
+    const app = fixture.componentInstance as unknown as { confirmarSaida(): Promise<void> };
+    await app.confirmarSaida();
+
+    expect(destruicoes).toBe(1);
+    expect(envios).toBe(1);
+    expect(TestBed.inject(ControleConfirmacoes).estado().tipo).toBe('enviando');
   });
 });

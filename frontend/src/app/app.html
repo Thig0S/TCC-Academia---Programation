@@ -58,9 +58,46 @@
           </h2>
           <p class="mb-0 text-sm">
             Piloto não homologado para operação. Os dados ficam persistidos no SQLite local; use
-            somente dados sintéticos autorizados. Não registre vendas ou pagamentos reais.
+            somente dados sintéticos autorizados. Não registre vendas ou pagamentos reais. Se você
+            fechou durante um envio sem resposta, confira os registros persistidos antes de repetir;
+            rascunhos e bloqueios em memória não são recuperados.
           </p>
         </section>
+        <dialog
+          class="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl border border-warning-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/60"
+          aria-labelledby="titulo-confirmacao-saida-desktop"
+          aria-describedby="texto-confirmacao-saida-desktop"
+          data-testid="confirmacao-saida-desktop"
+          (cancel)="$event.preventDefault(); cancelarSaida()"
+        >
+          <section class="p-5">
+            <h2 id="titulo-confirmacao-saida-desktop" class="mb-2 text-lg font-semibold">
+              Confirmação ainda em andamento
+            </h2>
+            <p id="texto-confirmacao-saida-desktop" class="mb-5">
+              O comando já enviado não será repetido. Se sair agora, o resultado pode ficar incerto.
+              Ao reabrir, confira vendas e pagamentos persistidos antes de tentar novamente; sair
+              não desfaz a operação nem recupera rascunhos.
+            </p>
+            <div class="flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                autofocus
+                class="rounded-lg border border-control-border bg-surface-muted px-4 py-2 font-semibold focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-4"
+                (click)="cancelarSaida()"
+              >
+                Continuar aguardando
+              </button>
+              <button
+                type="button"
+                class="rounded-lg border border-danger bg-danger px-4 py-2 font-semibold text-white focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-4"
+                (click)="confirmarSaida()"
+              >
+                Sair sem reenviar
+              </button>
+            </div>
+          </section>
+        </dialog>
       }
       <main id="conteudo" tabindex="-1">
         @if (modo !== 'local') {
