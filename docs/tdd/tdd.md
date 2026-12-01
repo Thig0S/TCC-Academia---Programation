@@ -1,5 +1,41 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
+## DEC-047 — Estilização global das barras de rolagem (01/12/2026)
+
+### Estado e origem
+
+Desenho técnico aprovado para implementação pela solicitação do usuário. Rastreabilidade:
+PRD/RF-056/CA-095 e Change OpenSpec `estilizar-barras-rolagem-temas`. A aplicação já expõe
+`data-tema` (`dark`/`light`) no `app-root`, e `frontend/src/styles.css` é a folha global.
+Nenhum estilo de scrollbar ou comportamento de rolagem existente será removido.
+
+### Decisões e arquitetura
+
+1. Manter a solução em `frontend/src/styles.css`, sem markup, JavaScript, novos tokens de
+   componentes ou dependências. `html:has(app-root[data-tema=...])` seleciona o tema na raiz,
+   que controla a scrollbar do viewport e herda `scrollbar-color` para regiões internas.
+   Pseudo-elementos WebKit completam as cores do trilho e do indicador nos motores compatíveis.
+2. No tema claro, usar o cinza de borda de controle `#6c757d` para o indicador e superfície
+   transparente; no escuro, usar `#adb5bd` sobre trilho transparente. O hover usa cores mais
+   escuras no claro e mais claras no escuro. Não definir largura/altura nem esconder a barra,
+   preservando dimensões e comportamento nativos.
+3. Aplicar os estilos somente quando `forced-colors` estiver inativo, mantendo a aparência
+   nativa em alto contraste. Não animar a barra.
+4. Verificar por E2E os valores calculados no viewport e em conteúdo descendente após alternar
+   ambos os temas, e conferir a restauração nativa ao emular `forced-colors: active`.
+   Executar build e formatação existentes; a verificação de CSS não substitui inspeção visual.
+
+### Roadmap obrigatório
+
+| Fase | Entrega | Dependência | Verificação |
+| --- | --- | --- | --- |
+| SB-01 | Registrar requisito e desenho, criar proposta/spec delta/tarefas e revisar OpenSpec | PRD/RF-056/CA-095 e DEC-047 | `openspec validate` e leitura de rastreabilidade |
+| SB-02 | Aplicar CSS global e teste E2E dos dois temas/alto contraste | SB-01 | Cores calculadas distintas, tema dinâmico, estilo nativo em alto contraste |
+| SB-03 | Verificar formatação/build, sincronizar spec e arquivar Change | SB-02 | Comandos reais registrados, `openspec validate` e archive conferidos |
+
+Sem alteração de contratos ou de dados. A Change será concluída no PR #45 existente; não abrir
+PR separado. O merge permanece sujeito a revisão e autorização explícita.
+
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
 ### Estado e origem
@@ -4935,6 +4971,7 @@ detalhe/modal permanece pendente, assim como o aceite da ótica, validação Ope
 
 | Revisão e data | Alteração | Decisões | Origem |
 | --- | --- | --- | --- |
+| 1.28 — 01/12/2026 | Especificar barras de rolagem temáticas na folha global, com suporte a claro/escuro e alto contraste | DEC-047; PRD RF-056/CA-095 | Solicitação explícita do usuário; implementação pendente até concluir OpenSpec |
 | 1.27 — 24/11/2026 | Consistência visual dos controles de pesquisa em Quitadas, Inativas e Prejuízo, sem filtro por situação | DEC-031; sem alterar o comportamento das consultas | Solicitação explícita do usuário; PRD/FON-033/RF-017/CA-041 |
 | 1.26 — 24/11/2026 | Registrar status repetido como no-op idempotente na matriz de status da DEC-028 | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |
 | 1.25 — 24/11/2026 | Confirmar reativação de vendas Inativas, matriz completa de status e rejeição de transições diretas entre Inativo e Prejuízo, antes da revisão SDD | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |
