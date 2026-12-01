@@ -20,6 +20,12 @@ export interface SerieGraficoRelatorio {
   readonly reconciliado: boolean;
 }
 
+export interface FatiaComGeometriaRelatorio extends FatiaGraficoRelatorio {
+  readonly percentual: number;
+  readonly inicioGraus: number;
+  readonly fimGraus: number;
+}
+
 interface EntradaFatiaRelatorio {
   readonly venda: VendaResumoLeitura;
   readonly valorCentavos: number;
@@ -96,4 +102,25 @@ export function projetarSeriesPizzaRelatorio(
       relatorio.totalPrejuizoCentavos,
     ),
   ];
+}
+
+/** Calcula proporções somente para séries conciliadas e com total positivo. */
+export function calcularGeometriaPizza(
+  serie: SerieGraficoRelatorio,
+): readonly FatiaComGeometriaRelatorio[] | null {
+  if (!serie.reconciliado || serie.totalCentavos <= 0) return null;
+
+  let anguloAtual = 0;
+  return serie.fatias.map((fatia, indice) => {
+    const percentual = (fatia.valorCentavos / serie.totalCentavos) * 100;
+    const inicioGraus = anguloAtual;
+    const fimGraus = indice === serie.fatias.length - 1 ? 360 : inicioGraus + percentual * 3.6;
+    anguloAtual = fimGraus;
+    return {
+      ...fatia,
+      percentual: Math.round(percentual * 10) / 10,
+      inicioGraus,
+      fimGraus,
+    };
+  });
 }
