@@ -15,6 +15,7 @@ import {
 import { disabled, form, FormField, submit, validate } from '@angular/forms/signals';
 import { firstValueFrom, map } from 'rxjs';
 import { Modal } from '../../../compartilhado/componentes/modal/modal';
+import { AvisoAvaliacao } from '../../../compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { MODO_APLICACAO } from '../../../nucleo/configuracao/modo-aplicacao';
 import { ControleConfirmacoes } from '../../../nucleo/dados/controle-confirmacoes';
 import { ErroContratoApi } from '../../../nucleo/dados/contratos-api';
@@ -46,7 +47,7 @@ interface BaixaPreparada {
 
 @Component({
   selector: 'app-registrar-pagamento',
-  imports: [Modal, FormField, ErroCampo],
+  imports: [Modal, FormField, ErroCampo, AvisoAvaliacao],
   templateUrl: './registrar-pagamento.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

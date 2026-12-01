@@ -10,6 +10,7 @@ import {
 import { form, FormField, submit, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { Cabecalho } from '../../../compartilhado/componentes/cabecalho/cabecalho';
+import { AvisoAvaliacao } from '../../../compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { MODO_APLICACAO } from '../../../nucleo/configuracao/modo-aplicacao';
 import { ControleConfirmacoes } from '../../../nucleo/dados/controle-confirmacoes';
 import { ControleConsultas } from '../../../nucleo/dados/controle-consultas';
@@ -57,7 +58,7 @@ function mapearCampoApi(campo: string | null | undefined): CampoCadastro | null 
 
 @Component({
   selector: 'app-cadastrar-venda',
-  imports: [Cabecalho, RouterLink, FormField, IdentificacaoCliente, ErroCampo],
+  imports: [Cabecalho, RouterLink, FormField, IdentificacaoCliente, ErroCampo, AvisoAvaliacao],
   templateUrl: './cadastrar-venda.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

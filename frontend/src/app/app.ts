@@ -11,14 +11,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { BarraNavegacao } from './compartilhado/componentes/barra-navegacao/barra-navegacao';
 import { AvisoConfirmacaoIncerta } from './compartilhado/componentes/aviso-confirmacao-incerta/aviso-confirmacao-incerta';
+import { AvisoAvaliacao } from './compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { MODO_APLICACAO } from './nucleo/configuracao/modo-aplicacao';
 import { ServicoTema } from './nucleo/configuracao/servico-tema';
 import { FONTE_VENDAS } from './nucleo/dados/fonte-vendas';
+import { ContextoSessao } from './nucleo/dados/contexto-sessao';
 import { RetornoFormulario } from './nucleo/navegacao/retorno-formulario';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, BarraNavegacao, AvisoConfirmacaoIncerta],
+  imports: [RouterLink, RouterOutlet, BarraNavegacao, AvisoConfirmacaoIncerta, AvisoAvaliacao],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +32,7 @@ export class App {
   protected readonly servicoTema = inject(ServicoTema);
   protected readonly modo = inject(MODO_APLICACAO);
   private readonly fonte = inject(FONTE_VENDAS);
+  protected readonly contextoSessao = inject(ContextoSessao);
   private readonly retornoFormulario = inject(RetornoFormulario);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -41,6 +44,7 @@ export class App {
   constructor() {
     // Captura e mantém a referência da fonte efetiva desde a abertura do app.
     void this.fonte.referencia;
+    if (this.modo === 'local') this.contextoSessao.carregar();
     this.router.events.pipe(takeUntilDestroyed()).subscribe((evento) => {
       if (evento instanceof NavigationStart) this.cancelarFocoPendente();
       if (!(evento instanceof NavigationEnd)) return;

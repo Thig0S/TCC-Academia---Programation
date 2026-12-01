@@ -16,6 +16,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map, Observable } from 'rxjs';
 import { SeloSituacao } from '../../../compartilhado/componentes/selo-situacao/selo-situacao';
+import { AvisoAvaliacao } from '../../../compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { Modal } from '../../../compartilhado/componentes/modal/modal';
 import { formatarDataCivil } from '../data-civil';
 import { formatarDinheiro } from '../dinheiro';
@@ -60,7 +61,15 @@ interface AcompanhamentoBaixa {
 
 @Component({
   selector: 'app-detalhes-venda',
-  imports: [Cabecalho, RouterLink, SeloSituacao, RegistrarPagamento, CorrigirPagamento, Modal],
+  imports: [
+    Cabecalho,
+    RouterLink,
+    SeloSituacao,
+    RegistrarPagamento,
+    CorrigirPagamento,
+    Modal,
+    AvisoAvaliacao,
+  ],
   templateUrl: './detalhes-venda.html',
   styleUrl: './detalhes-venda.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
