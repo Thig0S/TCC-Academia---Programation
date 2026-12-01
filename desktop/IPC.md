@@ -20,6 +20,16 @@
   do envio; após a resposta, revalida o processo. Um erro/perda depois do envio é
   indeterminado, especialmente para escrita: não há repetição, replay ou promessa de
   rollback. Status HTTP e corpo textual são devolvidos sem tradução pelo Rust.
+- O `HttpBackendDesktop` transforma somente requisições relativas Angular para as
+  rotas desta matriz em nomes `operacao` fechados. Query strings são decodificadas e
+  validadas contra os parâmetros esperados; corpos de escrita JSON são serializados
+  uma vez para o envelope, sem conversão de campos financeiros ou revisão. O Rust
+  repete a validação da allowlist antes do HTTP e continua sendo a fronteira final.
+- Resposta nativa 2xx vira `HttpResponse`; demais status HTTP viram
+  `HttpErrorResponse` com o status e o corpo JSON preservados para o parser existente
+  de Problem Details. JSON inválido conserva o status e resulta em erro de parse;
+  falha IPC/transporte vira status `0`. `unsubscribe` descarta a resposta localmente,
+  mas não cancela um envio já iniciado nem desfaz uma operação confirmada.
 
 ## Matriz autorizada
 

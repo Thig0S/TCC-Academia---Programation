@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $builds = @(
-        @{ Script = 'build'; Output = 'dist/vendas-em-aberto'; EsperaDeteccaoTauri = $false },
-        @{ Script = 'build:local'; Output = 'dist/vendas-em-aberto'; EsperaDeteccaoTauri = $false },
-        @{ Script = 'build:desktop'; Output = 'dist/vendas-em-aberto-desktop'; EsperaDeteccaoTauri = $true }
+        @{ Script = 'build'; Output = 'dist/vendas-em-aberto'; EsperaDeteccaoTauri = $false; EsperaBridgeIpc = $false },
+        @{ Script = 'build:local'; Output = 'dist/vendas-em-aberto'; EsperaDeteccaoTauri = $false; EsperaBridgeIpc = $false },
+        @{ Script = 'build:desktop'; Output = 'dist/vendas-em-aberto-desktop'; EsperaDeteccaoTauri = $true; EsperaBridgeIpc = $true }
     )
 
     foreach ($build in $builds) {
@@ -33,8 +33,8 @@ try {
         if ($hasTauriDetection -ne $build.EsperaDeteccaoTauri) {
             throw "Composição incorreta em $($build.Script): detecção Tauri presente=$hasTauriDetection."
         }
-        if ($hasIpcBridge) {
-            throw "Composição incorreta em $($build.Script): bundle contém acesso ao bridge IPC."
+        if ($hasIpcBridge -ne $build.EsperaBridgeIpc) {
+            throw "Composição incorreta em $($build.Script): bridge IPC presente=$hasIpcBridge, esperado=$($build.EsperaBridgeIpc)."
         }
 
         if ($build.EsperaDeteccaoTauri) {
