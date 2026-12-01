@@ -127,8 +127,9 @@ protocolo da tarefa 2.1. Com Rust 1.100.1/Rustup instalado em
 - Na verificação 2.2, `cargo check` reportou dependências ainda não consumidas que estavam previstas para integração; `reqwest` passou a ser utilizado na tarefa 2.3. `tauri-plugin-single-instance` e `windows` continuam reservadas às tarefas posteriores.
 
 O supervisor permanece como componente testável ainda não ligado ao startup, até a
-salvaguarda prévia da tarefa 3.2. Instância única e proteção contra órfãos/Job Object
-seguem pendentes (tarefas 2.4–2.5).
+salvaguarda prévia da tarefa 3.2. Naquele ponto do histórico, instância única e
+proteção contra órfãos/Job Object ainda estavam pendentes; foram verificadas nas
+seções das tarefas 2.4–2.5 abaixo.
 
 Na tarefa 2.3, o supervisor consome continuamente stdout/stderr do filho, aceita
 `ready` apenas com versão 1 e nonce exato da execução corrente e expira sem prontidão
@@ -166,8 +167,7 @@ Limitação do probe: `npm --prefix frontend run build:desktop` não conseguiu r
 o builder `@angular/build:application` no `node_modules` deste checkout; portanto os
 ensaios cobriram a janela nativa Tauri, sem alegar carregamento/validação do bundle
 Angular. O comportamento de instância única e foco é do plugin nativo. `cargo check`
-Windows x64 e `cargo fmt --check` passaram; Cargo ainda avisa que a dependência
-`windows` está reservada à tarefa 2.5.
+Windows x64 e `cargo fmt --check` passaram.
 
 Na tarefa 2.5, cada processo próprio é criado com a thread primária suspensa,
 associado a um Job Object privado com `KILL_ON_JOB_CLOSE` e só então retomado. O
@@ -183,3 +183,17 @@ Verificações Windows x64 com filhos sintéticos:
 - `cargo test --locked --target x86_64-pc-windows-msvc job::tests -- --nocapture`: 3 aprovados, 1 fixture ignorado por padrão. Verifica encerramento abrupto do pai antes e depois do spawn (o filho atribuído terminou ao fechar o Job), falha de associação com filho suspenso sem execução de marcador e handle do Job não herdável.
 - Todos os processos usados nesses testes foram iniciados pela própria suíte; não houve encerramento de processo alheio. O Job Object do supervisor permanece isolado e sem integração com startup até a salvaguarda da tarefa 3.2.
 - `cargo check --locked --target x86_64-pc-windows-msvc` e `cargo fmt --check`: passaram sem avisos de dependências ou código.
+
+Na tarefa 2.6, o supervisor mantém estados explícitos de espera, pronto, erro,
+encerrando e encerrado. A sessão só libera encaminhamento quando o filho permanece
+vivo; queda observada invalida prontidão/sessão e `pode_encaminhar()` falha fechado.
+Falhas de consulta também entram em erro; não há restart, retry automático nem
+promessa de rollback de comandos enviados.
+
+Verificação Windows x64 com dados e filhos sintéticos:
+
+- `cargo test --locked --target x86_64-pc-windows-msvc supervisor::tests -- --nocapture`: 11 aprovados, incluindo morte do processo durante consulta HTTP, bloqueio de encaminhamento, transição para erro sem retry e saída graciosa/forçada.
+- O teste de queda durante consulta executou o listener HTTP no próprio filho Tauri-supervisionado, encerrou-o antes da resposta e confirmou falha de sessão, ausência de encaminhamento e liberação da porta 5070 para reabertura. A verificação não antecipa IPC de comandos, previsto para tarefas posteriores.
+- O caso de shutdown confirmou que, após a saída, novas operações são bloqueadas e a porta é reaberta sem restart automático. Nenhum teste promete rollback.
+- `cargo fmt --check`, `cargo check --locked --target x86_64-pc-windows-msvc` e `openspec validate desktop --strict`: passaram.
+- Limitação: não foi testado comando comercial em voo; a ponte/IPC comercial ainda não está no escopo concluído. O backend/supervisor continua desconectado do startup até o backup pré-startup da tarefa 3.2.

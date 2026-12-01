@@ -19,6 +19,15 @@ const VERSAO_PROTOCOLO: u64 = 1;
 const PRAZO_PRONTIDAO: Duration = Duration::from_secs(30);
 const URL_SESSAO_API: &str = "http://127.0.0.1:5070/api/v1/sessao";
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EstadoSupervisor {
+    AguardandoBackend,
+    Pronto,
+    Encerrando,
+    Encerrado,
+    Erro,
+}
+
 pub struct ApiSupervisionada {
     pub(crate) processo: Child,
     job: JobObject,
@@ -28,11 +37,24 @@ pub struct ApiSupervisionada {
     nonce: Zeroizing<String>,
     pronta: bool,
     sessao_validada: bool,
+    estado: EstadoSupervisor,
     #[cfg(test)]
     linhas_capturadas: Arc<Mutex<Vec<String>>>,
 }
 
 impl ApiSupervisionada {
+    pub fn estado(&mut self) -> EstadoSupervisor {
+        let _ = self.verificar_processo_vivo();
+        self.estado
+    }
+
+    pub fn pode_encaminhar(&mut self) -> bool {
+        self.estado == EstadoSupervisor::Pronto
+            && self.sessao_validada
+            && self.verificar_processo_vivo().unwrap_or(false)
+            && self.estado == EstadoSupervisor::Pronto
+    }
+
     pub fn id_processo(&self) -> u32 {
         self.processo.id()
     }
@@ -50,6 +72,9 @@ impl ApiSupervisionada {
     }
 
     fn aguardar_prontidao_com_prazo(&mut self, prazo: Duration) -> io::Result<()> {
+        if self.estado != EstadoSupervisor::AguardandoBackend {
+            return Err(erro_prontidao());
+        }
         let limite = Instant::now() + prazo;
         loop {
             if !self.verificar_processo_vivo()? {
@@ -88,40 +113,67 @@ impl ApiSupervisionada {
     }
 
     pub async fn consultar_sessao(&mut self) -> io::Result<serde_json::Value> {
-        if !self.pronta || !self.verificar_processo_vivo()? {
+        if !self.pronta || self.estado != EstadoSupervisor::AguardandoBackend {
             self.sessao_validada = false;
+            return Err(erro_sessao());
+        }
+        if !self.verificar_processo_vivo()? {
             return Err(erro_sessao());
         }
         self.sessao_validada = false;
 
-        let cliente = reqwest::Client::builder()
+        let cliente = match reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(PRAZO_PRONTIDAO)
             .build()
-            .map_err(|_| erro_sessao())?;
-        let resposta = cliente
+        {
+            Ok(cliente) => cliente,
+            Err(_) => {
+                self.marcar_erro();
+                return Err(erro_sessao());
+            }
+        };
+        let resposta = match cliente
             .get(URL_SESSAO_API)
             .bearer_auth(self.segredo.as_str())
             .send()
             .await
-            .map_err(|_| erro_sessao())?;
+        {
+            Ok(resposta) => resposta,
+            Err(_) => {
+                self.marcar_erro();
+                return Err(erro_sessao());
+            }
+        };
         if !resposta.status().is_success() {
-            self.sessao_validada = false;
+            self.marcar_erro();
             return Err(erro_sessao());
         }
 
-        let bytes = resposta.bytes().await.map_err(|_| erro_sessao())?;
-        let sessao: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|_| erro_sessao())?;
+        let bytes = match resposta.bytes().await {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                self.marcar_erro();
+                return Err(erro_sessao());
+            }
+        };
+        let sessao: serde_json::Value = match serde_json::from_slice(&bytes) {
+            Ok(sessao) => sessao,
+            Err(_) => {
+                self.marcar_erro();
+                return Err(erro_sessao());
+            }
+        };
         if sessao.get("modo").and_then(serde_json::Value::as_str) != Some("Local")
             || !self.verificar_processo_vivo()?
         {
-            self.sessao_validada = false;
+            self.marcar_erro();
             return Err(erro_sessao());
         }
 
         self.sessao_validada = true;
+        self.estado = EstadoSupervisor::Pronto;
         Ok(sessao)
     }
 
@@ -137,12 +189,14 @@ impl ApiSupervisionada {
             Ok(Some(_)) => {
                 self.pronta = false;
                 self.sessao_validada = false;
+                self.estado = EstadoSupervisor::Erro;
                 Ok(false)
             }
             Ok(None) => Ok(true),
             Err(_) => {
                 self.pronta = false;
                 self.sessao_validada = false;
+                self.estado = EstadoSupervisor::Erro;
                 Err(erro_prontidao())
             }
         }
@@ -151,14 +205,23 @@ impl ApiSupervisionada {
     fn invalidar(&mut self) {
         self.pronta = false;
         self.sessao_validada = false;
+        self.estado = EstadoSupervisor::Erro;
         let _ = self.job.terminar();
         let _ = self.processo.wait();
     }
 
+    fn marcar_erro(&mut self) {
+        self.pronta = false;
+        self.sessao_validada = false;
+        self.estado = EstadoSupervisor::Erro;
+    }
+
     fn encerrar_graciosamente(&mut self) {
+        self.estado = EstadoSupervisor::Encerrando;
         if matches!(self.processo.try_wait(), Ok(Some(_))) {
             self.pronta = false;
             self.sessao_validada = false;
+            self.estado = EstadoSupervisor::Encerrado;
             return;
         }
 
@@ -172,6 +235,7 @@ impl ApiSupervisionada {
             if matches!(self.processo.try_wait(), Ok(Some(_))) {
                 self.pronta = false;
                 self.sessao_validada = false;
+                self.estado = EstadoSupervisor::Encerrado;
                 return;
             }
             thread::sleep(Duration::from_millis(50));
@@ -183,6 +247,7 @@ impl ApiSupervisionada {
             let _ = self.job.terminar();
             let _ = self.processo.wait();
         }
+        self.estado = EstadoSupervisor::Encerrado;
     }
 }
 
@@ -303,6 +368,7 @@ fn montar_api_supervisionada(
         nonce,
         pronta: false,
         sessao_validada: false,
+        estado: EstadoSupervisor::AguardandoBackend,
         #[cfg(test)]
         linhas_capturadas,
     })
@@ -609,6 +675,121 @@ mod tests {
         );
         assert!(!api.pronta);
         assert!(!api.sessao_validada);
+        assert_eq!(api.estado(), EstadoSupervisor::Erro);
+        assert!(!api.pode_encaminhar());
+    }
+
+    #[test]
+    fn queda_do_backend_apos_sessao_bloqueia_novos_encaminhamentos_sem_retry() {
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 60",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar filho sintético para teste de queda");
+        let mut api = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("montar supervisor sintético");
+
+        assert_eq!(api.estado(), EstadoSupervisor::AguardandoBackend);
+        api.pronta = true;
+        api.sessao_validada = true;
+        api.estado = EstadoSupervisor::Pronto;
+        assert!(api.pode_encaminhar());
+
+        api.processo.kill().expect("simular queda do filho próprio");
+        let _ = api.processo.wait().expect("aguardar queda sintética");
+
+        assert_eq!(api.estado(), EstadoSupervisor::Erro);
+        assert!(!api.pode_encaminhar());
+        assert!(!api.sessao_validada());
+    }
+
+    #[test]
+    fn falha_de_validacao_da_sessao_transiciona_para_erro_sem_retentativa() {
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 60",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) =
+            spawn_suspenso_no_job(&mut comando).expect("iniciar filho sintético sem sessão");
+        let mut api = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(STANDARD.encode([0xa5_u8; 32])),
+        )
+        .expect("montar supervisor sintético");
+        api.pronta = true;
+        api.estado = EstadoSupervisor::Erro;
+
+        assert!(tauri::async_runtime::block_on(api.consultar_sessao()).is_err());
+        assert_eq!(api.estado, EstadoSupervisor::Erro);
+        assert!(!api.pode_encaminhar());
+        let _ = api.processo.kill();
+        let _ = api.processo.wait();
+    }
+
+    #[test]
+    fn queda_durante_consulta_de_sessao_bloqueia_encaminhamento_e_libera_porta() {
+        let _exclusao_porta = LOCK_PORTA_API
+            .lock()
+            .expect("serializar teste da porta 5070");
+        let nonce = STANDARD.encode([0xa5_u8; 32]);
+        let marcador = format!("{{\"version\":1,\"type\":\"ready\",\"nonce\":\"{nonce}\"}}");
+        let script = format!(
+            "$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 5070); $listener.Start(); [Console]::Out.WriteLine('{}'); $client = $listener.AcceptTcpClient(); Start-Sleep -Milliseconds 300; $client.Close(); $listener.Stop()",
+            marcador.replace('\'', "''")
+        );
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar servidor HTTP sintético do próprio filho");
+        let mut api = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new(STANDARD.encode([0x5a_u8; 32])),
+            Zeroizing::new(nonce),
+        )
+        .expect("montar supervisor sintético");
+        api.aguardar_prontidao_com_prazo(Duration::from_secs(5))
+            .expect("aguardar o filho próprio publicar prontidão");
+        assert_eq!(api.estado(), EstadoSupervisor::AguardandoBackend);
+
+        assert!(tauri::async_runtime::block_on(api.consultar_sessao()).is_err());
+        assert_eq!(api.estado, EstadoSupervisor::Erro);
+        assert!(!api.pode_encaminhar());
+        assert!(!api.sessao_validada());
+        let status = esperar_saida(&mut api.processo, Duration::from_secs(2));
+        assert!(
+            status.success(),
+            "o filho sintético encerra durante a consulta"
+        );
+        let listener_reabertura = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
+            .expect("porta liberada após a queda do backend");
+        drop(listener_reabertura);
     }
 
     #[test]
@@ -896,7 +1077,11 @@ mod tests {
             status.success(),
             "shutdown sintético deve encerrar sem falha"
         );
+        assert!(!processo.pode_encaminhar());
         assert!(!processo.sessao_validada());
+        let listener_reabertura = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
+            .expect("porta liberada após saída do backend sintético");
+        drop(listener_reabertura);
         {
             let linhas = processo.linhas_capturadas.lock().expect("captura stdout");
             assert!(linhas.iter().all(|linha| !linha.contains(&segredo)));
