@@ -19,6 +19,25 @@ atuais. O SVG diário conserva `viewBox="0 0 760 300"`; sua altura CSS medida é
 line-height de 20 px. Capturas e valores são sintéticos; a medição descreve o baseline,
 não comprova aceite visual/operacional nem inclui zoom nativo.
 
+### Projeções monetárias das pizzas — RRP-01.2
+
+`relatorios.graficos.ts` deriva quatro séries imutáveis de apresentação do DTO pronto:
+total efetivo de vendas do mês por venda; saldo em aberto por venda; valores-base das
+parcelas vencidas somados por venda; e somente parcelas `incluirNoTotal` de Prejuízo,
+somadas por venda. IDs opacos são a identidade; nomes repetidos permanecem em fatias
+distintas. Parcelas repetidas do mesmo contrato agregam por ID, com ordenação por valor
+decrescente e ID no empate. Totais recebidos não são recalculados: cada série expõe
+total da fonte, soma das fatias e `reconciliado`, para a interface não exibir geometria
+enganosa em caso de divergência. Centavos são somados com `somarCentavos`; valores zero
+não criam fatias. O DTO de entrada não é mutado.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.graficos.spec.ts"` — **4/4
+testes aprovados**; Prettier direcionado aos dois arquivos — aprovado. Testes sintéticos
+cobrem homônimos/IDs, ordenação, múltiplas ocorrências por contrato, parcelas não
+elegíveis de Prejuízo, reconciliação, divergência explícita, zero e não mutação. A
+geometria/percentuais e o componente ainda não foram implementados nesta tarefa.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no
