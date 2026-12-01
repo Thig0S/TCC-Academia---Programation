@@ -147,3 +147,24 @@ Verificação Windows x64 do componente, com publish sintético atualizado:
 O supervisor continua não integrado ao startup da janela; o backup pré-startup da
 tarefa 3.2 permanece pré-requisito. Não há retry, adoção de listener existente ou
 promessa de rollback.
+
+Na tarefa 2.4, `tauri-plugin-single-instance` foi registrado como primeiro e único
+plugin do Builder. O callback procura somente a janela `main` e tenta desminimizar,
+exibir e focar a janela existente; o plugin conserva o mutex/recurso até o cleanup
+normal da aplicação.
+
+Verificação Windows x64 do executável nativo debug (`cargo build --locked --target
+x86_64-pc-windows-msvc`): duas aberturas rápidas deixaram uma instância com uma janela
+principal; em uso, a segunda abertura preservou a PID primária, restaurou a janela
+minimizada e a trouxe ao primeiro plano (foreground PID igual à PID primária). Os
+dois cenários observaram zero processos `VendasEmAberto.Api`; nenhum backup ou
+preparação foi executado, pois integrar o startup do backend continua proibido até a
+tarefa 3.2. Assim, esta verificação prova a exclusão de duplicatas sem afirmar que
+existe backend único ativo nesta etapa.
+
+Limitação do probe: `npm --prefix frontend run build:desktop` não conseguiu resolver
+o builder `@angular/build:application` no `node_modules` deste checkout; portanto os
+ensaios cobriram a janela nativa Tauri, sem alegar carregamento/validação do bundle
+Angular. O comportamento de instância única e foco é do plugin nativo. `cargo check`
+Windows x64 e `cargo fmt --check` passaram; Cargo ainda avisa que a dependência
+`windows` está reservada à tarefa 2.5.
