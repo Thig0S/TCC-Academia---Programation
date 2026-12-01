@@ -15,6 +15,11 @@
 - O caminho é sempre relativo ao host interno `http://127.0.0.1:5070`; esse host, o
   Bearer e headers são responsabilidade exclusiva do cliente Rust da tarefa 4.2, nunca
   do envelope. A validação/mapeamento da tarefa 4.1 não faz I/O.
+- O cliente nativo usa `no_proxy()`, política de redirect `none`, timeout delimitado e
+  retry `never()`. Só encaminha com o processo próprio vivo e a sessão validada antes
+  do envio; após a resposta, revalida o processo. Um erro/perda depois do envio é
+  indeterminado, especialmente para escrita: não há repetição, replay ou promessa de
+  rollback. Status HTTP e corpo textual são devolvidos sem tradução pelo Rust.
 
 ## Matriz autorizada
 

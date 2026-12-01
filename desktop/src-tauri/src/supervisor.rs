@@ -1,3 +1,4 @@
+use crate::ipc::{MetodoHttp, PedidoIpc, RespostaIpc, mapear_pedido};
 use crate::job::{JobObject, spawn_suspenso_no_job};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::env;
@@ -18,6 +19,7 @@ const PORTA_API: &str = "5070";
 const VERSAO_PROTOCOLO: u64 = 1;
 const PRAZO_PRONTIDAO: Duration = Duration::from_secs(30);
 const URL_SESSAO_API: &str = "http://127.0.0.1:5070/api/v1/sessao";
+const URL_BASE_API: &str = "http://127.0.0.1:5070";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EstadoSupervisor {
@@ -125,6 +127,7 @@ impl ApiSupervisionada {
         let cliente = match reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
             .timeout(PRAZO_PRONTIDAO)
             .build()
         {
@@ -175,6 +178,53 @@ impl ApiSupervisionada {
         self.sessao_validada = true;
         self.estado = EstadoSupervisor::Pronto;
         Ok(sessao)
+    }
+
+    /// Forwards exactly one allowlisted request through the authenticated local client.
+    /// A transport failure is returned as indeterminate; it never retries or replays writes.
+    pub async fn encaminhar(&mut self, pedido: PedidoIpc) -> io::Result<RespostaIpc> {
+        self.encaminhar_com_prazo(pedido, PRAZO_PRONTIDAO).await
+    }
+
+    async fn encaminhar_com_prazo(
+        &mut self,
+        pedido: PedidoIpc,
+        prazo: Duration,
+    ) -> io::Result<RespostaIpc> {
+        if !self.pode_encaminhar() {
+            return Err(erro_sessao());
+        }
+        let requisicao = mapear_pedido(&pedido).map_err(|_| erro_requisicao_ipc())?;
+        let cliente = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .timeout(prazo)
+            .build()
+            .map_err(|_| erro_requisicao_ipc())?;
+        let url = format!("{URL_BASE_API}{}", requisicao.caminho);
+        let metodo = match requisicao.metodo {
+            MetodoHttp::Get => reqwest::Method::GET,
+            MetodoHttp::Post => reqwest::Method::POST,
+            MetodoHttp::Put => reqwest::Method::PUT,
+        };
+        let mut builder = cliente
+            .request(metodo, url)
+            .bearer_auth(self.segredo.as_str());
+        if let Some(corpo) = requisicao.corpo {
+            builder = builder
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(corpo);
+        }
+
+        // Intentionally one send: response loss after a write is indeterminate and must not replay.
+        let resposta = builder.send().await.map_err(|_| erro_sessao())?;
+        let status = resposta.status().as_u16();
+        let corpo = resposta.text().await.map_err(|_| erro_sessao())?;
+        if !self.pode_encaminhar() {
+            return Err(erro_sessao());
+        }
+        Ok(RespostaIpc { status, corpo })
     }
 
     pub fn sessao_validada(&mut self) -> bool {
@@ -520,6 +570,10 @@ fn erro_prontidao() -> io::Error {
 
 fn erro_sessao() -> io::Error {
     io::Error::other("Não foi possível validar a sessão local do backend desktop.")
+}
+
+fn erro_requisicao_ipc() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "Operação IPC não autorizada.")
 }
 
 #[cfg(test)]
@@ -1093,6 +1147,216 @@ mod tests {
 
         drop(processo);
         let _ = std::fs::remove_dir_all(diretorio);
+    }
+
+    #[test]
+    fn cliente_ipc_nao_segue_redirect_e_envia_bearer_somente_ao_loopback() {
+        let _exclusao_porta = lock_porta_api();
+        let listener =
+            TcpListener::bind((Ipv4Addr::LOCALHOST, 5070)).expect("reservar loopback sintético");
+        listener.set_nonblocking(true).expect("modo não bloqueante");
+        let servidor = thread::spawn(move || {
+            let limite = Instant::now() + Duration::from_secs(3);
+            let mut requisicoes = Vec::new();
+            while Instant::now() < limite {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        stream
+                            .set_read_timeout(Some(Duration::from_secs(2)))
+                            .unwrap();
+                        let mut buffer = [0_u8; 4096];
+                        let tamanho = stream.read(&mut buffer).unwrap_or_default();
+                        requisicoes.push(String::from_utf8_lossy(&buffer[..tamanho]).into_owned());
+                        let corpo = b"redirect response";
+                        let resposta = format!(
+                            "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:5070/fora-da-allowlist\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            corpo.len()
+                        );
+                        let _ = stream.write_all(resposta.as_bytes());
+                        let _ = stream.write_all(corpo);
+                        let _ = stream.flush();
+                    }
+                    Err(erro) if erro.kind() == io::ErrorKind::WouldBlock => {
+                        if !requisicoes.is_empty() {
+                            thread::sleep(Duration::from_millis(300));
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+            requisicoes
+        });
+
+        let mut api = api_sintetica_pronta();
+        let resposta = tauri::async_runtime::block_on(api.encaminhar(PedidoIpc {
+            operacao: "consultar_sessao".to_owned(),
+            dados: "{}".to_owned(),
+        }))
+        .expect("retornar resposta HTTP sem seguir redirect");
+        assert_eq!(resposta.status, 302);
+        assert_eq!(resposta.corpo, "redirect response");
+        let requisicoes = servidor.join().expect("encerrar servidor sintético");
+        assert_eq!(
+            requisicoes.len(),
+            1,
+            "redirect não pode gerar outra requisição"
+        );
+        assert!(requisicoes[0].starts_with("GET /api/v1/sessao HTTP/1.1"));
+        assert!(
+            requisicoes[0]
+                .to_ascii_lowercase()
+                .contains("authorization: bearer synthetic-secret")
+        );
+        assert!(!resposta.corpo.contains("synthetic-secret"));
+        terminar_api_sintetica(&mut api);
+    }
+
+    #[test]
+    fn processo_morto_antes_do_envio_nao_faz_io_http() {
+        let _exclusao_porta = lock_porta_api();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
+            .expect("reservar loopback sem aceitar requisições");
+        listener.set_nonblocking(true).expect("modo não bloqueante");
+        let mut api = api_sintetica_pronta();
+        api.processo.kill().expect("simular queda antes do pedido");
+        let _ = api.processo.wait();
+
+        let resultado = tauri::async_runtime::block_on(api.encaminhar(PedidoIpc {
+            operacao: "consultar_sessao".to_owned(),
+            dados: "{}".to_owned(),
+        }));
+        assert!(resultado.is_err());
+        assert!(
+            listener.accept().is_err(),
+            "processo morto não deve iniciar HTTP"
+        );
+    }
+
+    #[test]
+    fn perda_de_resposta_apos_envio_de_escrita_nao_reenvia_comando() {
+        let _exclusao_porta = lock_porta_api();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 5070))
+            .expect("reservar loopback para perda simulada");
+        listener.set_nonblocking(true).expect("modo não bloqueante");
+        let servidor = thread::spawn(move || {
+            let limite = Instant::now() + Duration::from_secs(3);
+            let mut quantidade = 0;
+            while Instant::now() < limite {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        quantidade += 1;
+                        let mut buffer = [0_u8; 4096];
+                        let _ = stream.read(&mut buffer);
+                        drop(stream); // Simula resposta perdida depois do encaminhamento.
+                    }
+                    Err(erro) if erro.kind() == io::ErrorKind::WouldBlock => {
+                        if quantidade > 0 {
+                            thread::sleep(Duration::from_millis(300));
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+            quantidade
+        });
+        let mut api = api_sintetica_pronta();
+        let pedido = PedidoIpc {
+            operacao: "alterar_status".to_owned(),
+            dados: r#"{"vendaId":"v1","novoStatus":"Inativo","referencia":"2027-02-01","revisaoEsperada":"1"}"#.to_owned(),
+        };
+        let resultado = tauri::async_runtime::block_on(api.encaminhar(pedido));
+        assert!(
+            resultado.is_err(),
+            "perda após encaminhamento é indeterminada"
+        );
+        assert_eq!(servidor.join().expect("encerrar servidor de perda"), 1);
+        terminar_api_sintetica(&mut api);
+    }
+
+    #[test]
+    fn timeout_de_resposta_nao_gera_retentativa() {
+        let _exclusao_porta = lock_porta_api();
+        let listener =
+            TcpListener::bind((Ipv4Addr::LOCALHOST, 5070)).expect("reservar loopback para timeout");
+        listener.set_nonblocking(true).expect("modo não bloqueante");
+        let servidor = thread::spawn(move || {
+            let limite = Instant::now() + Duration::from_secs(3);
+            let mut quantidade = 0;
+            while Instant::now() < limite {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        quantidade += 1;
+                        let mut buffer = [0_u8; 4096];
+                        let _ = stream.read(&mut buffer);
+                        thread::sleep(Duration::from_millis(200));
+                        let corpo = b"ok";
+                        let resposta = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            corpo.len()
+                        );
+                        let _ = stream.write_all(resposta.as_bytes());
+                        let _ = stream.write_all(corpo);
+                    }
+                    Err(erro) if erro.kind() == io::ErrorKind::WouldBlock => {
+                        if quantidade > 0 {
+                            thread::sleep(Duration::from_millis(200));
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+            quantidade
+        });
+        let mut api = api_sintetica_pronta();
+        let resultado = tauri::async_runtime::block_on(api.encaminhar_com_prazo(
+            PedidoIpc {
+                operacao: "consultar_sessao".to_owned(),
+                dados: "{}".to_owned(),
+            },
+            Duration::from_millis(60),
+        ));
+        assert!(resultado.is_err(), "timeout deve retornar falha sem replay");
+        assert_eq!(servidor.join().expect("encerrar servidor de timeout"), 1);
+        terminar_api_sintetica(&mut api);
+    }
+
+    fn api_sintetica_pronta() -> ApiSupervisionada {
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 60",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let (processo, job) =
+            spawn_suspenso_no_job(&mut comando).expect("iniciar processo sintético próprio");
+        let mut api = montar_api_supervisionada(
+            processo,
+            job,
+            Zeroizing::new("synthetic-secret".to_owned()),
+            Zeroizing::new("synthetic-nonce".to_owned()),
+        )
+        .expect("montar supervisor sintético");
+        api.pronta = true;
+        api.sessao_validada = true;
+        api.estado = EstadoSupervisor::Pronto;
+        api
+    }
+
+    fn terminar_api_sintetica(api: &mut ApiSupervisionada) {
+        let _ = api.job.terminar();
+        let _ = api.processo.wait();
+        api.estado = EstadoSupervisor::Erro;
     }
 
     fn executavel_api_publicado() -> Option<PathBuf> {
