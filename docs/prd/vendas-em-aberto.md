@@ -165,7 +165,7 @@ direcionada, e a API compilou com zero avisos/erros.
 
 | Critério | Estado atual e limite da evidência |
 | --- | --- |
-| CA-095 | Evidência parcial declarada pelo usuário: informou que instalou e usou offline o setup 0.1.0 deste candidato em PC sem componentes de programação, abriu pelo atalho, viu o estado vazio e persistiu dados sintéticos após fechar/reabrir sem rede. Edição/build/arquitetura do Windows e estado/versão do WebView2 não foram informados. Não satisfaz a matriz Windows 11 x64 nem os cenários WebView2 presente/ausente. |
+| CA-095 | Evidência parcial declarada pelo usuário: informou que instalou e usou offline o setup 0.1.0 deste candidato em PC sem componentes de programação, abriu pelo atalho, viu o estado vazio e persistiu dados sintéticos após fechar/reabrir sem rede. Edição/build/arquitetura do Windows e estado/versão do WebView2 não foram informados. Em 01/12/2026, o usuário autorizou prosseguir sem executar a matriz em máquina limpa; a verificação fica pendente e o critério não é considerado satisfeito. |
 | CA-096 | Supervisão, listener alheio e falhas de processos cobertos por testes Windows; matriz completa no candidato instalado pendente. |
 | CA-097 | Allowlist, origem/capability e segredo no lado nativo cobertos por testes; inspeção estática do bundle desktop não encontrou as chaves/markers examinados. |
 | CA-098 | Contratos, precisão, conflito e envio único cobertos por testes Rust/Angular/backend e fluxos locais; matriz financeira no executável instalado permanece pendente. |
