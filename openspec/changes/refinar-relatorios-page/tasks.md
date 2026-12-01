@@ -6,7 +6,7 @@ Planejamento somente, baseado em PRD/RF-018–020/CA-042/043 e TDD/DEC-032 exten
 
 - [x] 1.1 Após autorização de apply, capturar a página atual com sintéticos em 1366×768/390×844 e claro/escuro; registrar arquivos existentes e ambiente em `frontend/README.md`, incluindo lista diária/histórico e dimensões do gráfico como baseline (CA-043).
 - [x] 1.2 Criar projeções puras em `relatorios.graficos.ts` a partir do DTO existente para vendas efetivas, saldos, vencidas por venda e Prejuízo elegível; verificar soma exata por seção, identidade por ID, homônimos, múltiplas parcelas, ordem determinística, não mutação e divergência com total em testes próprios; documentar contrato e resultados no mesmo commit (D1; CA-042).
-- [ ] 1.3 Implementar geometria/percentuais de pizza sem novo pacote; testar zero, uma fatia de 100%, muitas fatias, valores desiguais, ausência de NaN/infinito e arredondamento sem alterar centavos; documentar os limites visuais e resultado dos testes (D1/D2; CA-042/043).
+- [x] 1.3 Implementar geometria/percentuais de pizza sem novo pacote; testar zero, uma fatia de 100%, muitas fatias, valores desiguais, ausência de NaN/infinito e arredondamento sem alterar centavos; documentar os limites visuais e resultado dos testes (D1/D2; CA-042/043).
 
 ## 2. RRP-02 — Pizzas e detalhes acessíveis
 

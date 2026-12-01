@@ -2,7 +2,7 @@ import type {
   RelatorioMensalLeitura,
   VendaResumoLeitura,
 } from '../../nucleo/dados/modelos-leitura';
-import { projetarSeriesPizzaRelatorio } from './relatorios.graficos';
+import { calcularGeometriaPizza, projetarSeriesPizzaRelatorio } from './relatorios.graficos';
 
 function venda(id: string, nome: string): VendaResumoLeitura {
   return {
@@ -179,5 +179,66 @@ describe('Projeções monetárias das pizzas de Relatórios', () => {
     const [vendas] = projetarSeriesPizzaRelatorio(entrada);
     expect(vendas.fatias.map(({ id }) => id)).toEqual(['a', 'z']);
     expect(entrada).toEqual(original);
+  });
+
+  it('não cria geometria para total zero e descreve uma fatia como círculo completo', () => {
+    const semValor = projetarSeriesPizzaRelatorio(relatorio())[0];
+    const umaFatia = projetarSeriesPizzaRelatorio(
+      relatorio({
+        vendasDoMes: [{ ...venda('única/opaca', 'Uma venda'), valorTotalEfetivoCentavos: 1 }],
+        totalVendasMesCentavos: 1,
+      }),
+    )[0];
+
+    expect(calcularGeometriaPizza(semValor)).toEqual(null);
+    expect(calcularGeometriaPizza(umaFatia)).toEqual([
+      {
+        id: 'única/opaca',
+        nome: 'Uma venda',
+        valorCentavos: 1,
+        percentual: 100,
+        inicioGraus: 0,
+        fimGraus: 360,
+      },
+    ]);
+  });
+
+  it('divide valores desiguais em ângulos finitos e fecha exatamente em 360 graus', () => {
+    const serie = projetarSeriesPizzaRelatorio(
+      relatorio({
+        vendasDoMes: [
+          { ...venda('a', 'A'), valorTotalEfetivoCentavos: 1 },
+          { ...venda('b', 'B'), valorTotalEfetivoCentavos: 2 },
+          { ...venda('c', 'C'), valorTotalEfetivoCentavos: 7 },
+        ],
+        totalVendasMesCentavos: 10,
+      }),
+    )[0];
+
+    const geometria = calcularGeometriaPizza(serie);
+    expect(geometria).not.toBeNull();
+    expect(geometria?.map(({ percentual }) => percentual)).toEqual([70, 20, 10]);
+    expect(geometria?.[0].inicioGraus).toBe(0);
+    expect(geometria?.[0].fimGraus).toBeCloseTo(252);
+    expect(geometria?.at(-1)?.fimGraus).toBe(360);
+    expect(
+      geometria?.every((fatia) =>
+        [fatia.percentual, fatia.inicioGraus, fatia.fimGraus].every(Number.isFinite),
+      ),
+    ).toBe(true);
+    expect(serie.totalCentavos).toBe(10);
+  });
+
+  it('recusa geometria não reconciliada sem alterar valores monetários', () => {
+    const serie = projetarSeriesPizzaRelatorio(
+      relatorio({
+        vendasDoMes: [{ ...venda('contrato', 'Cliente'), valorTotalEfetivoCentavos: 100 }],
+        totalVendasMesCentavos: 200,
+      }),
+    )[0];
+
+    expect(calcularGeometriaPizza(serie)).toBeNull();
+    expect(serie.totalCentavos).toBe(200);
+    expect(serie.totalFatiasCentavos).toBe(100);
   });
 });

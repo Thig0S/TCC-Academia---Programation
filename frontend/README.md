@@ -31,12 +31,20 @@ total da fonte, soma das fatias e `reconciliado`, para a interface não exibir g
 enganosa em caso de divergência. Centavos são somados com `somarCentavos`; valores zero
 não criam fatias. O DTO de entrada não é mutado.
 
-Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+Verificação da projeção em 01/12/2026: `npm.cmd test -- --watch=false
 --include="src/app/funcionalidades/relatorios/relatorios.graficos.spec.ts"` — **4/4
 testes aprovados**; Prettier direcionado aos dois arquivos — aprovado. Testes sintéticos
 cobrem homônimos/IDs, ordenação, múltiplas ocorrências por contrato, parcelas não
 elegíveis de Prejuízo, reconciliação, divergência explícita, zero e não mutação. A
-geometria/percentuais e o componente ainda não foram implementados nesta tarefa.
+geometria e os percentuais foram adicionados em RRP-01.3: série sem total positivo ou
+inconciliável não produz geometria; fatia única termina em 360°, as demais usam
+proporções finitas e a última fecha o círculo exatamente. Percentuais são arredondados
+a uma casa decimal apenas para exibição; centavos permanecem inalterados.
+
+Verificação da geometria em 01/12/2026: a mesma suíte direcionada passou **7/7**;
+Prettier direcionado e `git diff --check` — aprovados. Os testes incluem zero, uma
+fatia, várias fatias desiguais, fechamento angular, finitude, arredondamento e recusa
+de geometria para divergência. A renderização SVG ainda não foi implementada.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
