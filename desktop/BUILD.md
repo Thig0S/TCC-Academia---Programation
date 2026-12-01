@@ -31,6 +31,23 @@ O verificador compila demo, local e desktop, confirma `index.html`, exige que ap
 desktop contenha a detecção `isTauri` e que nenhum bundle contenha acesso ao bridge
 IPC `__TAURI_INTERNALS__`.
 
+## Canal privado API/supervisor
+
+Somente `Backend__ModoDesktop=true` ativa o protocolo; ausente ou `false`, a API
+mantém o fluxo API-only e não lê stdin nem exige stdout redirecionado. No modo
+desktop, o supervisor fornece stdin/stdout redirecionados e envia a primeira linha
+JSON `{"version":1,"type":"start","nonce":"<Base64 canônico de 32 bytes>"}`.
+A API valida a versão e o nonce antes de adquirir o lease ou preparar o banco.
+
+Depois da preparação do armazenamento e de `WebApplication.StartAsync()` concluir
+(incluindo `ApplicationStarted`), a API escreve e descarrega em stdout
+`{"version":1,"type":"ready","nonce":"<mesmo nonce>"}`. Mensagem inicial
+inválida/EOF encerra antes de publicar prontidão. Após `ready`, o supervisor pode
+enviar `{"version":1,"type":"shutdown","nonce":"<mesmo nonce>"}`; EOF também
+solicita `StopApplication`. Mensagem de shutdown inválida ou de versão/nonce
+diferente encerra de forma bloqueante. O canal não publica Bearer, nonce em logs,
+controle HTTP ou endpoint público de shutdown.
+
 Os lockfiles NuGet dos projetos passaram a registrar também o grafo `net10.0/win-x64`
 do SQLite nativo (`SQLitePCLRaw.lib.e_sqlite3` 2.1.14). Nenhuma versão de pacote
 existente foi trocada; a entrada de runtime é necessária para restauração bloqueada
@@ -72,3 +89,13 @@ cópia isolada de validação sob `%LOCALAPPDATA%\Temp\opencode`; nenhum process
 usuário foi encerrado. Demo e local não contêm detecção Tauri nem bridge IPC; desktop
 contém a detecção `isTauri`, sem bridge IPC. A configuração de produção e o comando do
 workflow GitHub Pages não foram alterados.
+
+Na tarefa 2.1, os quatro testes de processo comprovaram que versão/nonce de início
+inválidos não criam banco nem publicam prontidão; sem handshake, não há banco ou
+`ready`; após handshake e `ApplicationStarted`, `ready` contém o nonce e `/health`
+responde; EOF e shutdown privado válido liberam o lease. Verificações executadas no
+diretório `backend/` com .NET SDK 10.0.404 e Microsoft.Testing.Platform:
+
+- `dotnet test --project tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~SupervisaoDesktopProcessTests"`: 4 aprovados.
+- `dotnet test --project tests/VendasEmAberto.IntegrationTests/VendasEmAberto.IntegrationTests.csproj --no-restore`: 286 total, 283 aprovados, 3 ignorados por exigirem fixtures sintéticas E2E externas, nenhum falhou.
+- `dotnet test --project tests/VendasEmAberto.UnitTests/VendasEmAberto.UnitTests.csproj --no-restore --filter "FullyQualifiedName~ConfiguracaoBackendTests"`: 37 aprovados.

@@ -3,6 +3,7 @@ using VendasEmAberto.Api.Contratos;
 using VendasEmAberto.Api.Erros;
 using VendasEmAberto.Api.Endpoints;
 using VendasEmAberto.Api.Seguranca;
+using VendasEmAberto.Api.Supervisao;
 using VendasEmAberto.Aplicacao.Composicao;
 using VendasEmAberto.Aplicacao.Persistencia;
 using VendasEmAberto.Infraestrutura.Composicao;
@@ -11,6 +12,19 @@ using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+var modoDesktop = ConfiguracaoBackend.ObterModoDesktop(
+    Environment.GetEnvironmentVariable(ConfiguracaoBackend.VariavelModoDesktop));
+CanalSupervisaoDesktop? canalSupervisao = null;
+if (modoDesktop)
+{
+    if (!Console.IsInputRedirected || !Console.IsOutputRedirected)
+    {
+        throw new InvalidOperationException("O modo desktop exige canais stdin/stdout privados do supervisor.");
+    }
+
+    canalSupervisao = await CanalSupervisaoDesktop.LerInicioAsync(Console.In);
+}
+
 ConfiguracaoBackend.ValidarAusenciaDeSobrescritaDeEndpoints(
     builder.Configuration,
     args,
@@ -147,6 +161,16 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 });
 app.MapGrupoComercial().MapVendasEndpoints();
 
-await app.RunAsync();
+if (canalSupervisao is null)
+{
+    await app.RunAsync();
+}
+else
+{
+    await app.StartAsync();
+    await canalSupervisao.PublicarProntidaoAsync(Console.Out);
+    await canalSupervisao.AguardarEncerramentoAsync(Console.In, app.Lifetime);
+    await app.WaitForShutdownAsync();
+}
 
 public partial class Program { }

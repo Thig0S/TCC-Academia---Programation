@@ -133,6 +133,25 @@ public sealed class ConfiguracaoBackendTests
     }
 
     [TestMethod]
+    public void ObterModoDesktop_AtivaSomenteQuandoOptInExplicito()
+    {
+        Assert.IsFalse(ConfiguracaoBackend.ObterModoDesktop(null));
+        Assert.IsFalse(ConfiguracaoBackend.ObterModoDesktop("false"));
+        Assert.IsTrue(ConfiguracaoBackend.ObterModoDesktop("true"));
+    }
+
+    [TestMethod]
+    [DataRow("sim")]
+    public void ObterModoDesktop_RejeitaOptInInvalidoSemEcoarValor(string valor)
+    {
+        var erro = Assert.ThrowsExactly<InvalidOperationException>(
+            () => ConfiguracaoBackend.ObterModoDesktop(valor));
+
+        Assert.IsFalse(erro.Message.Contains(valor, StringComparison.Ordinal));
+        StringAssert.Contains(erro.Message, ConfiguracaoBackend.VariavelModoDesktop);
+    }
+
+    [TestMethod]
     [DataRow("--Kestrel:Endpoints=http://0.0.0.0:5000")]
     [DataRow("--Kestrel:Endpoints:Http:Url=http://0.0.0.0:5000")]
     public void ValidarAusenciaDeSobrescrita_RejeitaArgumentoDeEndpointKestrel(string argumento)
