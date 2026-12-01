@@ -265,10 +265,13 @@ test(
 
       assert.equal(browserResult.status, 200);
       assert.equal(browserResult.body.url, browserPath);
-      assert.equal(received.length, 1);
-      assert.equal(received[0].url, browserPath);
-      assert.equal(received[0].headers.authorization, `Bearer ${secret}`);
-      assert.equal(received[0].headers['sec-fetch-site'], 'same-origin');
+      const browserEntry = received.find((entry) => entry.url === browserPath);
+      assert.ok(
+        browserEntry,
+        'a chamada do browser deve atravessar o proxy exatamente com seu path',
+      );
+      assert.equal(browserEntry.headers.authorization, `Bearer ${secret}`);
+      assert.equal(browserEntry.headers['sec-fetch-site'], 'same-origin');
 
       const credentialsPath = '/api/v1/vendas?marker=credential-replacement';
       const credentialsResponse = await httpRequest({
@@ -282,9 +285,10 @@ test(
         },
       });
       assert.equal(credentialsResponse.statusCode, 200);
-      assert.equal(received.length, 2);
-      assert.equal(received[1].headers.authorization, `Bearer ${secret}`);
-      assert.equal(received[1].headers.cookie, undefined);
+      const credentialEntry = received.find((entry) => entry.url === credentialsPath);
+      assert.ok(credentialEntry, 'a chamada direta também deve atravessar o proxy');
+      assert.equal(credentialEntry.headers.authorization, `Bearer ${secret}`);
+      assert.equal(credentialEntry.headers.cookie, undefined);
       assert.equal(credentialsResponse.body.includes(secret), false);
 
       const countBeforeDenial = received.length;

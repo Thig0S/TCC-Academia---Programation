@@ -198,6 +198,25 @@ demonstração não exibem identidade de avaliação. A referência civil contin
 abertura, sem alterar datas de vencimento. A abertura da stack depende ainda do gate humano de
 autorização e revisão descrito neste runbook.
 
+#### Evidência E2E técnica sintética
+
+`cd frontend; npm run test:e2e:local -- --grep "seleção v2 sintética"` percorre
+source sintética → candidatos → revisão → seleção parcial → XLSX v2 → SQLite → API → browser
+em Chromium desktop e mobile. O cenário executa edição, baixa e correção; consulta IDs, valores
+e revisão pela API após reload/reinício; verifica indisponibilidade da API sem fallback; e cria
+uma seleção com manifesto/digest e banco alternativos, conferindo a preservação do banco/fonte
+principal e da sentinela sintética. O CLI valida prévia, aplicação, totais e consulta do lote.
+O fixture e os bancos são temporários, gerados exclusivamente por testes, e as capturas ficam no
+diretório Playwright ignorado. Essa evidência técnica não constitui conferência, aprovação ou
+autorização humana dos dados.
+
+Os testes automatizam foco/teclado, live region, temas e reflow em viewports reduzidos; não houve
+ensaio com leitor de tela real, zoom do sistema operacional ou tecnologia assistiva. Para evitar
+retenção de traces/capturas de uma futura avaliação humana, desative gravação de evidências antes
+de qualquer sessão com dados aprovados e siga a política de retenção definida pelo responsável.
+Os traces desta Change contêm somente fixture sintética e não devem ser reutilizados como
+evidência de avaliação humana.
+
 ### 6. Restaurar backup com salvaguarda
 
 Restauração substitui o arquivo de destino. Pare a API e todos os consumidores; confirme que

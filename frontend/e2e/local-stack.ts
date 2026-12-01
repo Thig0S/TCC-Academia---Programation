@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   appendFileSync,
@@ -46,9 +46,12 @@ export interface LocalStack {
   readonly runId: string;
   readonly logFiles: readonly string[];
   importarLoteSintetico(): Promise<ImportacaoSinteticaE2E>;
+  importarSelecaoV2Sintetica(): Promise<SelecaoV2SinteticaE2E>;
+  criarOutraSelecaoV2Sintetica(): Promise<void>;
   apiRequest(path: string, init?: RequestInit): Promise<Response>;
   resetDatabase(): Promise<void>;
   restartApi(): Promise<void>;
+  stopApi(): Promise<void>;
   logsSemSegredo(): boolean;
   dadosSemSegredo(valor: string): boolean;
   lerLogs(): string;
@@ -58,6 +61,14 @@ export interface ImportacaoSinteticaE2E {
   readonly loteId: string;
   readonly digest: string;
   readonly referencia: string;
+}
+
+export interface SelecaoV2SinteticaE2E {
+  readonly loteId: string;
+  readonly digest: string;
+  readonly digestManifesto: string;
+  readonly referencia: string;
+  readonly fonteSha256: string;
 }
 
 export { expect };
@@ -82,7 +93,9 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
       let apiPort: number | null = null;
       let apiIniciada = false;
       let apiProcesso: ChildOutput | null = null;
+      let apiModoAvaliacao = false;
       let cliIniciado = false;
+      let selecaoV2Principal: SelecaoV2SinteticaE2E | null = null;
       const marcadorRedacao = '[credencial removida]'
         .padEnd(secret.length, '*')
         .slice(0, secret.length);
@@ -155,12 +168,17 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           Backend__CaminhoBanco: databasePath,
           Backend__Porta: String(apiPort),
           VendasLocal__PortaInterface: String(uiPort),
+          Backend__ModoAvaliacao: 'false',
         };
         delete ambienteServidor.ASPNETCORE_URLS;
         delete ambienteServidor.DOTNET_URLS;
 
-        async function iniciarApi(semBuild: boolean): Promise<void> {
+        async function iniciarApi(
+          semBuild: boolean,
+          modoAvaliacao = apiModoAvaliacao,
+        ): Promise<void> {
           if (apiPort === null) throw new Error('A porta da API local não foi reservada.');
+          apiModoAvaliacao = modoAvaliacao;
           const argumentos = [
             'run',
             ...(semBuild ? ['--no-build'] : []),
@@ -168,10 +186,13 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
             apiProject,
             '--no-launch-profile',
           ];
-          apiProcesso = iniciarProcesso('dotnet', argumentos, backendRoot, ambienteServidor, [
-            logFiles[0]!,
-            logFiles[1]!,
-          ]);
+          apiProcesso = iniciarProcesso(
+            'dotnet',
+            argumentos,
+            backendRoot,
+            { ...ambienteServidor, Backend__ModoAvaliacao: String(modoAvaliacao) },
+            [logFiles[0]!, logFiles[1]!],
+          );
           apiIniciada = true;
           await aguardarHttp(`http://${uiHost}:${apiPort}/health`, apiProcesso, 'API .NET');
         }
@@ -195,7 +216,9 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
               encontrouSegredoNosLogs = true;
               writeFileSync(leakMarkerPath, 'credential-detected');
             }
-            throw new Error(`Falha na etapa sintética local: ${etapa}.`);
+            throw new Error(
+              `Falha na etapa sintética local: ${etapa}. ${saida.trim() || 'Sem diagnóstico seguro.'}`,
+            );
           }
           const saida = `${resultado.stdout ?? ''}${resultado.stderr ?? ''}`;
           if (saida.includes(secret)) {
@@ -296,6 +319,237 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           return { loteId, digest, referencia: referenciaImportada };
         }
 
+        function executarTesteFixtureV2(nomeMetodo: string, ambiente: NodeJS.ProcessEnv): void {
+          executarComandoSintetico(
+            [
+              'test',
+              integrationTestsProject,
+              '--configuration',
+              'Release',
+              '--no-restore',
+              '--filter',
+              `FullyQualifiedName~${nomeMetodo}`,
+            ],
+            ambiente,
+            'preparação de fixture v2 sintética',
+          );
+        }
+
+        function executarCliV2(...argumentos: readonly string[]): string {
+          return executarComandoSintetico(
+            [
+              'run',
+              '--project',
+              importerProject,
+              '--configuration',
+              'Release',
+              '--no-restore',
+              '--',
+              ...argumentos,
+            ],
+            ambienteServidor,
+            `CLI v2: ${argumentos[0] ?? 'comando'}`,
+          );
+        }
+
+        async function importarSelecaoV2Sintetica(): Promise<SelecaoV2SinteticaE2E> {
+          if (apiPort === null || apiProcesso === null) {
+            throw new Error('A API local ainda não foi iniciada.');
+          }
+          await encerrarProcesso(apiProcesso);
+          await aguardarPortaLivre(uiHost, apiPort, 'API .NET para aplicação v2 sintética');
+
+          const fonte = path.join(runDirectory, 'origem-v2-sintetica.xlsx');
+          const pacote = path.join(runDirectory, 'pacote-v2-sintetico');
+          const exportacao = path.join(runDirectory, 'exportacao-v2-sintetica');
+          const backup = path.join(runDirectory, 'backup-v2-sintetico.sqlite');
+          const sentinela = path.join(runDirectory, 'sentinela-operacional-sintetica.txt');
+          writeFileSync(sentinela, 'sentinela sintética não operacional', { flag: 'wx' });
+          const ambienteFixture: NodeJS.ProcessEnv = {
+            ...ambienteServidor,
+            VENDAS_E2E_V2_FONTE: fonte,
+            VENDAS_E2E_V2_PACOTE: pacote,
+            VENDAS_E2E_V2_VARIACAO: 'principal',
+          };
+          executarTesteFixtureV2('CriarFonteOriginalSinteticaParaE2eV2', ambienteFixture);
+          const hashFonteAntes = createHash('sha256').update(readFileSync(fonte)).digest('hex');
+          executarCliV2('preparar-original', fonte, pacote, referencia);
+          executarTesteFixtureV2('RevisarPacoteSinteticoParaSelecaoV2E2e', ambienteFixture);
+          executarCliV2('exportar-selecao', pacote, exportacao);
+          const manifestoPath = path.join(exportacao, 'manifesto.json');
+          const manifesto = JSON.parse(readFileSync(manifestoPath, 'utf8')) as {
+            readonly digestManifestoSha256: string;
+            readonly escopoSelecao: string;
+          };
+          if (manifesto.escopoSelecao !== 'Parcial' || !manifesto.digestManifestoSha256) {
+            throw new Error('A exportação sintética não declarou seleção parcial identificada.');
+          }
+          const planilha = path.join(exportacao, 'lote-v2.xlsx');
+          const previa = executarCliV2('previa', planilha);
+          const loteId = previa.match(/^LoteId: ([^\r\n]+)$/m)?.[1];
+          const digest = previa.match(/^Digest SHA-256: ([A-Fa-f0-9]{64})$/m)?.[1];
+          const referenciaImportada = previa.match(/^Referência: (\d{4}-\d{2}-\d{2})$/m)?.[1];
+          if (!loteId || !digest || !referenciaImportada) {
+            throw new Error('A prévia do lote v2 sintético não retornou sua identidade.');
+          }
+
+          executarCliV2('backup', databasePath, backup);
+          const aplicacao = executarCliV2(
+            'aplicar',
+            planilha,
+            databasePath,
+            backup,
+            loteId,
+            digest,
+            '0',
+            '--manifesto',
+            manifestoPath,
+          );
+          if (!aplicacao.includes('Lote aplicado')) {
+            throw new Error('O CLI não confirmou a aplicação v2 sintética.');
+          }
+          const consulta = executarCliV2('consultar-lote', databasePath, loteId);
+          for (const trecho of [
+            `Digest SHA-256: ${digest}`,
+            'Revisão confirmada: 1',
+            'Global/GLOBAL: vendas=1',
+            'Aba/ControlePorFora: vendas=1',
+            'Aba/PrejuizosParaLancamento2026: vendas=0',
+          ]) {
+            if (!consulta.includes(trecho))
+              throw new Error('A consulta do lote v2 divergiu do fixture esperado.');
+          }
+          if (createHash('sha256').update(readFileSync(fonte)).digest('hex') !== hashFonteAntes) {
+            throw new Error('A fonte original sintética foi alterada durante a preparação.');
+          }
+          if (readFileSync(sentinela, 'utf8') !== 'sentinela sintética não operacional') {
+            throw new Error('A sentinela sintética foi alterada durante a aplicação v2.');
+          }
+
+          await iniciarApi(true, true);
+          const sessao = await fetch(`http://${uiHost}:${apiPort}/api/v1/sessao`, {
+            headers: { Authorization: `Bearer ${secret}` },
+          });
+          if (!sessao.ok) throw new Error('O host não confirmou a sessão de avaliação sintética.');
+          const corpoSessao = (await sessao.json()) as {
+            readonly modo: string;
+            readonly loteId: string;
+            readonly escopoSelecao: string;
+          };
+          if (
+            corpoSessao.modo !== 'Avaliacao' ||
+            corpoSessao.loteId !== loteId ||
+            corpoSessao.escopoSelecao !== 'Parcial'
+          ) {
+            throw new Error('A API retornou contexto diferente do lote v2 sintético aplicado.');
+          }
+          const selecao = {
+            loteId,
+            digest,
+            digestManifesto: manifesto.digestManifestoSha256,
+            referencia: referenciaImportada,
+            fonteSha256: hashFonteAntes,
+          };
+          selecaoV2Principal = selecao;
+          return selecao;
+        }
+
+        async function criarOutraSelecaoV2Sintetica(): Promise<void> {
+          if (!selecaoV2Principal) throw new Error('A seleção principal ainda não foi aplicada.');
+          if (apiPort === null || apiProcesso === null) {
+            throw new Error('A API local ainda não foi iniciada.');
+          }
+          await encerrarProcesso(apiProcesso);
+          await aguardarPortaLivre(uiHost, apiPort, 'API .NET para troca de base sintética');
+          const pacote = path.join(runDirectory, 'pacote-v2-alternativo');
+          const exportacao = path.join(runDirectory, 'exportacao-v2-alternativa');
+          const bancoAlternativo = path.join(runDirectory, 'avaliacao-alternativa.sqlite');
+          const backupAlternativo = path.join(runDirectory, 'backup-alternativo.sqlite');
+          const manifestoPath = path.join(exportacao, 'manifesto.json');
+          const ambienteFixture: NodeJS.ProcessEnv = {
+            ...ambienteServidor,
+            VENDAS_E2E_V2_FONTE: path.join(runDirectory, 'origem-v2-sintetica.xlsx'),
+            VENDAS_E2E_V2_PACOTE: pacote,
+            VENDAS_E2E_V2_BANCO: bancoAlternativo,
+            VENDAS_E2E_V2_VARIACAO: 'segunda',
+          };
+          executarCliV2(
+            'preparar-original',
+            path.join(runDirectory, 'origem-v2-sintetica.xlsx'),
+            pacote,
+            referencia,
+          );
+          executarTesteFixtureV2('RevisarPacoteSinteticoParaSelecaoV2E2e', ambienteFixture);
+          executarCliV2('exportar-selecao', pacote, exportacao);
+          const previa = executarCliV2('previa', path.join(exportacao, 'lote-v2.xlsx'));
+          const loteId = previa.match(/^LoteId: ([^\r\n]+)$/m)?.[1];
+          const digest = previa.match(/^Digest SHA-256: ([A-Fa-f0-9]{64})$/m)?.[1];
+          if (!loteId || !digest) throw new Error('A seleção alternativa não tem identidade.');
+          const manifestoAlternativo = JSON.parse(readFileSync(manifestoPath, 'utf8')) as {
+            readonly digestManifestoSha256: string;
+          };
+          if (
+            loteId === selecaoV2Principal.loteId ||
+            digest === selecaoV2Principal.digest ||
+            manifestoAlternativo.digestManifestoSha256 === selecaoV2Principal.digestManifesto
+          ) {
+            throw new Error('A seleção alternativa não gerou uma identidade independente.');
+          }
+          const bancoPrincipalAntes = executarCliV2(
+            'consultar-lote',
+            databasePath,
+            selecaoV2Principal.loteId,
+          );
+          executarTesteFixtureV2('InicializarBancoVazioSinteticoParaE2eV2', ambienteFixture);
+          executarCliV2('backup', bancoAlternativo, backupAlternativo);
+          executarCliV2(
+            'aplicar',
+            path.join(exportacao, 'lote-v2.xlsx'),
+            bancoAlternativo,
+            backupAlternativo,
+            loteId,
+            digest,
+            '0',
+            '--manifesto',
+            manifestoPath,
+          );
+          const consulta = executarCliV2('consultar-lote', bancoAlternativo, loteId);
+          if (
+            !consulta.includes(`Digest SHA-256: ${digest}`) ||
+            !consulta.includes('Revisão confirmada: 1')
+          ) {
+            throw new Error('A base alternativa não confirmou seu lote sintético independente.');
+          }
+          const bancoPrincipalDepois = executarCliV2(
+            'consultar-lote',
+            databasePath,
+            selecaoV2Principal.loteId,
+          );
+          if (bancoPrincipalDepois !== bancoPrincipalAntes) {
+            throw new Error('A aplicação alternativa alterou o registro do lote principal.');
+          }
+          const fonte = path.join(runDirectory, 'origem-v2-sintetica.xlsx');
+          if (
+            createHash('sha256').update(readFileSync(fonte)).digest('hex') !==
+            selecaoV2Principal.fonteSha256
+          ) {
+            throw new Error('A seleção alternativa alterou a fonte sintética original.');
+          }
+          if (existsSync(`${bancoAlternativo}-wal`) || existsSync(`${bancoAlternativo}-shm`)) {
+            throw new Error(
+              'A verificação da base alternativa deixou arquivos SQLite auxiliares abertos.',
+            );
+          }
+          const conteudoSentinela = path.join(runDirectory, 'sentinela-operacional-sintetica.txt');
+          if (
+            !existsSync(conteudoSentinela) ||
+            readFileSync(conteudoSentinela, 'utf8') !== 'sentinela sintética não operacional'
+          ) {
+            throw new Error('A sentinela operacional sintética desapareceu.');
+          }
+          await iniciarApi(true);
+        }
+
         await iniciarApi(false);
 
         const cli = iniciarProcesso(
@@ -327,6 +581,8 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
           runId,
           logFiles,
           importarLoteSintetico,
+          importarSelecaoV2Sintetica,
+          criarOutraSelecaoV2Sintetica,
           resetDatabase: async () => {
             if (apiPort === null || apiProcesso === null) {
               throw new Error('A API local ainda não foi iniciada.');
@@ -337,7 +593,7 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
               const caminho = `${databasePath}${sufixo}`;
               if (existsSync(caminho)) rmSync(caminho, { force: true });
             }
-            await iniciarApi(true);
+            await iniciarApi(true, false);
           },
           restartApi: async () => {
             if (apiPort === null || apiProcesso === null) {
@@ -346,6 +602,13 @@ export const test = base.extend<{}, { localStack: LocalStack }>({
             await encerrarProcesso(apiProcesso);
             await aguardarPortaLivre(uiHost, apiPort, 'API .NET');
             await iniciarApi(true);
+          },
+          stopApi: async () => {
+            if (apiPort === null || apiProcesso === null) {
+              throw new Error('A API local ainda não foi iniciada.');
+            }
+            await encerrarProcesso(apiProcesso);
+            await aguardarPortaLivre(uiHost, apiPort, 'API .NET');
           },
           apiRequest: (requestPath, init = {}) => {
             const headers = new Headers(init.headers);

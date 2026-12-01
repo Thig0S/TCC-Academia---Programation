@@ -5,13 +5,20 @@ test('modo local explica persistência, renova ao recarregar e não recorre ao d
   localStack,
 }) => {
   expect(new URL(localStack.baseURL).hostname).toBe('127.0.0.1');
-  await page.route('**/api/v1/**', (route) =>
-    route.fulfill({
+  await page.route('**/api/v1/**', (route) => {
+    if (new URL(route.request().url()).pathname === '/api/v1/sessao') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '{"modo":"Local"}',
+      });
+    }
+    return route.fulfill({
       status: 502,
       contentType: 'application/json',
       body: '{"code":"indisponivel"}',
-    }),
-  );
+    });
+  });
 
   await page.goto('/configuracoes');
   await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
