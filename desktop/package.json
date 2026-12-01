@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "description": "Pinned JavaScript dependencies for the Windows desktop pilot",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon ../frontend/public/favicon.svg --output src-tauri/icons"
+  },
   "dependencies": {
     "@tauri-apps/api": "2.13.0"
   },

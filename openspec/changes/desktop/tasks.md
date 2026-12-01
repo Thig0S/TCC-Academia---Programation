@@ -12,7 +12,7 @@ independentes em um commit final. Evidências usam somente sintéticos e process
 ## 1. DESK-01 — Baseline e montagem autocontida
 
 - [x] 1.1 Fixar versões compatíveis de Tauri 2/API/CLI, single-instance, cliente HTTP Rust, bindings Windows e toolchain/MSRV em `desktop/` e lockfiles; verificar resolução bloqueada, licenças/advisories disponíveis e compatibilidade com Angular/Node/.NET existentes, documentando versões/fontes sem alterar baselines incidentalmente.
-- [ ] 1.2 Criar estrutura Tauri e scripts Windows de publicação Release `win-x64` autocontida de API/Importador, sem trimming/NativeAOT, empacotando diretórios completos de publish como recursos; verificar execução dos EXEs publicados fora de `bin/obj` e inventário de runtime/DLLs/SQLite nativo/configurações, documentando layout e comandos reproduzíveis.
+- [x] 1.2 Criar estrutura Tauri e scripts Windows de publicação Release `win-x64` autocontida de API/Importador, sem trimming/NativeAOT, empacotando diretórios completos de publish como recursos; verificar execução dos EXEs publicados fora de `bin/obj` e inventário de runtime/DLLs/SQLite nativo/configurações, documentando layout e comandos reproduzíveis.
 - [ ] 1.3 Criar configuração Angular desktop otimizada com saída/provedores próprios e carregamento isolado da biblioteca Tauri; verificar builds desktop/demo/local, ausência de dependência IPC no bundle demo e preservação da configuração de produção/Pages, registrando evidência de composição (CA-102).
 
 ## 2. DESK-02 — Supervisão opt-in e ciclo de vida
