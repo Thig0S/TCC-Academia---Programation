@@ -18,10 +18,12 @@ import type {
 } from '../../nucleo/dados/modelos-leitura';
 import { formatarDataCivil, interpretarDataCivil } from '../vendas/data-civil';
 import { formatarDinheiro } from '../vendas/dinheiro';
+import { GraficoPizza } from './grafico-pizza';
+import { projetarSeriesPizzaRelatorio } from './relatorios.graficos';
 
 @Component({
   selector: 'app-relatorios',
-  imports: [Cabecalho, RouterLink],
+  imports: [Cabecalho, GraficoPizza, RouterLink],
   templateUrl: './relatorios.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -72,6 +74,10 @@ export class Relatorios {
     return this.ehErroAtual(estado);
   });
   protected readonly carregando = computed(() => !this.dados() && !this.erroConsulta());
+  protected readonly seriesGraficos = computed(() => {
+    const relatorio = this.dados();
+    return relatorio ? projetarSeriesPizzaRelatorio(relatorio) : null;
+  });
 
   private readonly acompanharConsulta = effect((onCleanup) => {
     this.controleConsultas.geracao();

@@ -64,6 +64,26 @@ aprovados**; Prettier direcionado e `git diff --check` — aprovados. Cobertura 
 descrição SVG, homônimos/IDs, URLs com segmento opaco codificado pelo Router, BRL,
 percentuais, vazio, divergência, círculo de um contrato, nove fatias e foco da legenda.
 
+### Integração das quatro pizzas — RRP-02.2
+
+`Relatorios.seriesGraficos` deriva as quatro séries somente do DTO pronto da consulta
+mensal corrente. Vendas do mês usa o total efetivo por venda; as três posições usam
+saldo, parcelas vencidas agregadas e parcelas elegíveis de Prejuízo. O SVG/legenda é
+montado somente quando as fatias reconciliam com o total recebido da própria seção;
+resposta incompatível conserva os indicadores/tabelas existentes e anuncia que o
+gráfico está indisponível. Cada card mantém título, total e texto contextual. Os quatro
+cards compartilham a consulta já existente; nenhuma consulta por contrato é emitida.
+Percentuais informam arredondamento e nunca recalculam os centavos.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"
+--include="src/app/funcionalidades/relatorios/grafico-pizza.spec.ts"` — **19/19 testes
+aprovados**; Prettier direcionado e `git diff --check` — aprovados. Fixtures sintéticas
+cobrem estados de consulta já exercitados pela página, quatro totais, homônimos com IDs
+distintos, elegibilidade/exclusão de Prejuízo, resposta divergente sem pizza e ausência
+de consultas de coleção/venda por fatia. A abertura independente das cinco expansões e
+a avaliação visual/responsiva integrada permanecem para RRP-02.3/RRP-04.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no

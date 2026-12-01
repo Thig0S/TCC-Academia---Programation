@@ -11,7 +11,7 @@ Planejamento somente, baseado em PRD/RF-018–020/CA-042/043 e TDD/DEC-032 exten
 ## 2. RRP-02 — Pizzas e detalhes acessíveis
 
 - [x] 2.1 Criar componente apresentacional `grafico-pizza` local à funcionalidade com SVG, título/descrição únicos, legenda HTML completa, BRL/percentuais/identificação por contrato e links por ID; testar renderização, vazio, divergência, mais de cinco fatias, nomes iguais, IDs opacos e rolagem/teclado da legenda; registrar decisões e testes no README (D2; CA-042/043).
-- [ ] 2.2 Integrar quatro pizzas/cards ao `Relatorios` com dados derivados somente da consulta pronta, paletas distintas e layout mensal/posição atual; testar os quatro totais, elegibilidade de Prejuízo, estados carregando/erro/chave obsoleta e ausência de consultas por fatia ou comandos comerciais; documentar comportamento e verificações no commit (D1–D3; CA-042).
+- [x] 2.2 Integrar quatro pizzas/cards ao `Relatorios` com dados derivados somente da consulta pronta, paletas distintas e layout mensal/posição atual; testar os quatro totais, elegibilidade de Prejuízo, estados carregando/erro/chave obsoleta e ausência de consultas por fatia ou comandos comerciais; documentar comportamento e verificações no commit (D1–D3; CA-042).
 - [ ] 2.3 Associar os cards às quatro tabelas existentes sem remover o quinto detalhe de Recebimentos no mês; verificar em componentes e navegador que cinco expansões iniciam fechadas, abrem independentemente por teclado e preservam foco/abertura na troca mensal, tabelas completas/contatos/ordem/links e linhas Prejuízo fora do total; registrar evidências sintéticas no README (D3; CA-043).
 
 ## 3. RRP-03 — Diário compacto e remoções visuais

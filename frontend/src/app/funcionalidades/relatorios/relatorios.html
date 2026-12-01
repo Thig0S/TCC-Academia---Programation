@@ -96,24 +96,28 @@
 
 @if (relatorio) {
   <section class="mb-6" aria-label="Totais da movimentação do mês">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
-        <h3 class="mb-2 text-base font-semibold">Recebimentos no mês</h3>
-        <p class="m-0 text-2xl font-semibold tabular-nums text-success">
-          {{ formatarDinheiro(relatorio.totalRecebidoCentavos) }}
-        </p>
-        <p class="mt-1 mb-0 text-sm text-text-muted">Pagamentos efetivos de todos os status.</p>
-      </article>
-      <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
-        <h3 class="mb-2 text-base font-semibold">Vendas no mês</h3>
-        <p class="m-0 text-2xl font-semibold tabular-nums text-text">
-          {{ formatarDinheiro(relatorio.totalVendasMesCentavos) }}
-        </p>
-        <p class="mt-1 mb-0 text-sm text-text-muted">
-          {{ relatorio.quantidadeVendasMes }} vendas Ativas.
-        </p>
-      </article>
-    </div>
+    @if (seriesGraficos(); as series) {
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
+          <h3 class="mb-2 text-base font-semibold">Recebimentos no mês</h3>
+          <p class="m-0 text-2xl font-semibold tabular-nums text-success">
+            {{ formatarDinheiro(relatorio.totalRecebidoCentavos) }}
+          </p>
+          <p class="mt-1 mb-0 text-sm text-text-muted">Pagamentos efetivos de todos os status.</p>
+        </article>
+        <article class="min-w-0 rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
+          <app-grafico-pizza
+            [serie]="series[0]"
+            titulo="Vendas do mês"
+            id="grafico-vendas-mes"
+            paleta="vendas"
+          />
+          <p class="mt-2 mb-0 text-sm text-text-muted">
+            {{ relatorio.quantidadeVendasMes }} vendas Ativas no período.
+          </p>
+        </article>
+      </div>
+    }
   </section>
 }
 
@@ -241,31 +245,39 @@
 
 @if (relatorio) {
   <section class="mb-6" aria-label="Totais da posição atual">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
-        <h3 class="mb-2 text-base font-semibold">Parcelas em aberto</h3>
-        <p class="m-0 text-2xl font-semibold tabular-nums text-text">
-          {{ formatarDinheiro(relatorio.totalEmAbertoCentavos) }}
-        </p>
-        <p class="mt-1 mb-0 text-sm text-text-muted">Somente contratos Ativos.</p>
-      </article>
-      <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
-        <h3 class="mb-2 text-base font-semibold">Parcelas vencidas</h3>
-        <p class="m-0 text-2xl font-semibold tabular-nums text-danger">
-          {{ formatarDinheiro(relatorio.totalAtrasadoCentavos) }}
-        </p>
-        <p class="mt-1 mb-0 text-sm text-text-muted">Já incluídas no saldo em aberto.</p>
-      </article>
-      <article class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
-        <h3 class="mb-2 text-base font-semibold">Prejuízo elegível</h3>
-        <p class="m-0 text-2xl font-semibold tabular-nums text-danger">
-          {{ formatarDinheiro(relatorio.totalPrejuizoCentavos) }}
-        </p>
-        <p class="mt-1 mb-0 text-sm text-text-muted">
-          Pendências de contratos sem recebimentos; total separado dos Ativos.
-        </p>
-      </article>
-    </div>
+    @if (seriesGraficos(); as series) {
+      <div class="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <article class="min-w-0 rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
+          <app-grafico-pizza
+            [serie]="series[1]"
+            titulo="Parcelas em aberto"
+            id="grafico-parcelas-abertas"
+            paleta="aberto"
+          />
+          <p class="mt-2 mb-0 text-sm text-text-muted">Somente contratos Ativos.</p>
+        </article>
+        <article class="min-w-0 rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
+          <app-grafico-pizza
+            [serie]="series[2]"
+            titulo="Parcelas vencidas"
+            id="grafico-parcelas-vencidas"
+            paleta="vencidas"
+          />
+          <p class="mt-2 mb-0 text-sm text-text-muted">Já incluídas no saldo em aberto.</p>
+        </article>
+        <article class="min-w-0 rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm">
+          <app-grafico-pizza
+            [serie]="series[3]"
+            titulo="Prejuízo elegível"
+            id="grafico-prejuizo"
+            paleta="prejuizo"
+          />
+          <p class="mt-2 mb-0 text-sm text-text-muted">
+            Pendências de contratos sem recebimentos; total separado dos Ativos.
+          </p>
+        </article>
+      </div>
+    }
   </section>
 }
 
