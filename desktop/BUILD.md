@@ -132,6 +132,8 @@ atalhos, permissões ou funcionamento noutra máquina. O conteúdo/autocontenç�
 diretórios de API e Importador consta da auditoria NSIS anterior acima; inventário
 completo de licenças transitivas também não foi aprovado (ver `DEPENDENCIES.md`).
 Este SHA identifica somente este candidato e deixa de valer após qualquer rebuild.
+O roteiro para teste em máquina clean está em `desktop/TESTE-MAQUINA-LIMPA.md`;
+ele ainda não foi executado e não constitui aceite do candidato.
 
 Na tarefa 1.3, `npm run verify:desktop-compositions` passou para demo, local e desktop.
 Como servidores Angular locais existentes mantinham o binário Lightning CSS bloqueado

@@ -283,6 +283,8 @@ aceitação em máquina limpa 7.2, o teste de instalador 6.x ou os cenários 7.3
 
 **Candidato NSIS em 01/12/2026:** configuração validada e compilação `npm --prefix desktop run tauri -- build --bundles nsis` passou após disponibilizar Cargo no PATH. `bundle.windows.nsis.installMode` está explícito como `currentUser`; `webviewInstallMode` como `offlineInstaller`. Setup gerado em `desktop/target/release/bundle/nsis/Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe`, 345.125.268 bytes (329,14 MiB), SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`; metadados de produto/versão conferidos e Authenticode `NotSigned`. Ainda não foi instalado nem inspecionado em VM limpa; isso não valida conteúdo extraído, instalação per-user, atalho ou WebView2 sem rede. Licenças diretas e limites da auditoria transitiva constam em `desktop/DEPENDENCIES.md`. Detalhes em `desktop/BUILD.md`.
 
+Em 01/12/2026, o usuário informou disponibilidade para testar o setup numa máquina Windows x64 limpa/offline. Foi preparado `desktop/TESTE-MAQUINA-LIMPA.md` com instruções sintéticas e hash esperado. Trata-se de intenção/disponibilidade declarada, não evidência de execução; os resultados de CA-095/102 e os ciclos de instalação/manutenção permanecem pendentes.
+
 ## DEC-048 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
 
 **Origem e escopo:** FON-055/RF-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.
