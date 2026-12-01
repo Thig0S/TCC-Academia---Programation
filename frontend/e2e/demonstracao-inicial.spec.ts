@@ -93,12 +93,12 @@ test('Visão Geral e Relatórios apresentam as consultas financeiras definidas',
   for (let indice = 0; indice < 5; indice++) {
     await expect(detalhes.nth(indice)).toHaveJSProperty('open', false);
   }
-  await expect(page.locator('main table')).toHaveCount(5);
+  await expect(page.locator('main table')).toHaveCount(4);
   await expect(page.locator('main details[open] table')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exportar relatório' })).toBeVisible();
   await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
   await expect(page.locator('form, textarea, canvas')).toHaveCount(0);
-  await expect(page.locator('main input[type="number"], main select')).toHaveCount(2);
+  await expect(page.locator('main input[type="number"], main select')).toHaveCount(3);
 });
 
 test('Exportar relatório anuncia indisponibilidade sem download, rede ou mutação', async ({
@@ -144,8 +144,13 @@ test('Relatórios mantém tabelas completas nos dois temas e viewports', async (
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const detalhes = page.locator('main details');
     await expect(detalhes).toHaveCount(5);
-    await expect(page.locator('main table')).toHaveCount(5);
+    await expect(page.locator('main table')).toHaveCount(4);
     await expect(page.locator('main details[open] table')).toHaveCount(0);
+    await expect(page.locator('[aria-labelledby="recebimentos-sem-data"]')).toHaveCount(0);
+    await expect(page.locator('main app-grafico-pizza')).toHaveCount(4);
+    await expect(
+      page.locator('[aria-label="Gráfico de barras diário de recebimentos"] svg rect'),
+    ).toHaveCount(31);
     for (const nome of secoes) {
       const indice = secoes.indexOf(nome);
       await detalhes.nth(indice).locator('summary').click();
@@ -207,7 +212,7 @@ test('Relatórios mantém tabelas completas nos dois temas e viewports', async (
         'auto',
       );
     }
-    await expect(page.locator('main table')).toHaveCount(5);
+    await expect(page.locator('main table')).toHaveCount(4);
     await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
