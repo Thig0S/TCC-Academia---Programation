@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-01
+goal: Melhorar a distinção visual das barras de rolagem em toda a aplicação sem
+  afetar comportamento ou acessibilidade.

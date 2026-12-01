@@ -1406,6 +1406,16 @@ Manter as cinco tabelas de detalhes existentes em expansões independentes, inic
 
 **Validação e riscos:** capturas sintéticas antes/depois, testes de projeções/componentes/E2E e builds são evidências previstas, ainda não executadas. Muitas fatias e nomes repetidos exigem legenda rolável local e identificação por contrato sem truncamento silencioso. Meta verificável: ausência das duas seções removidas, área diária limitada e conciliação exata dos quatro gráficos; sem meta de negócio ou telemetria inventada. Não há decisão de produto bloqueante após o Harness; paletas/medidas finas são escolhas propostas no TDD a validar visualmente. Próximos marcos: TDD → artefatos SDD → revisão → apply explícito → verificações → archive/PR único; merge depende de autorização posterior.
 
+## Rolagem vertical temática — escopo de 01/12/2026
+
+**Problema e objetivo:** a barra vertical de rolagem padrão tem pouca distinção visual em relação ao conteúdo da aplicação. O objetivo é aplicar cores coerentes e distintas para os temas claro e escuro, sem mudar o comportamento de rolagem nem reduzir o acesso ao conteúdo.
+
+**RF-056 — Barra de rolagem temática:** estilizar a barra vertical da página e as regiões internas roláveis conforme o tema ativo, com trilho discreto, indicador claramente visível e estado hover perceptível. Preservar rolagem nativa, operação por teclado e toque, dimensões nativas e conteúdo alcançável. Em modo de alto contraste do sistema, respeitar a apresentação nativa.
+
+**CA-095 — Rolagem vertical nos dois temas:** em claro e escuro, conferir cores distintas do indicador e do trilho na página e nas regiões internas roláveis, incluindo hover quando disponível. A mudança de tema deve atualizar a aparência sem recarregar ou alterar a posição/funcionamento da rolagem; alto contraste deve manter as cores do sistema. Não pode haver conteúdo inacessível nem overflow horizontal global introduzido.
+
+**Rastreabilidade:** solicitação de 01/12/2026 → RF-056/CA-095 → TDD/DEC-047 → Change OpenSpec `estilizar-barras-rolagem-temas`. Alteração exclusivamente visual no frontend compartilhado, sem novos controles, dependências ou regras de negócio.
+
 ## Publicação demonstrativa no GitHub Pages — planejamento de 23/11/2026
 
 **Problema:** a SPA demonstrativa ainda não possui publicação web automatizada para
@@ -2537,6 +2547,7 @@ Na revisão inicial, este PRD foi uma entrega independente, sem alterações em 
 
 | Versão | Data | Alteração | Motivo |
 | --- | --- | --- | --- |
+| 1.28 | 01/12/2026 | Definir RF-056/CA-095 para barras de rolagem temáticas, preservando comportamento nativo e alto contraste | Solicitação explícita do usuário; estilização global nos temas claro e escuro |
 | 1.27 | 24/11/2026 | Harmonizar visualmente os controles de busca de Quitadas, Inativas e Prejuízo com Vendas abertas, sem filtros por situação | Solicitação explícita do usuário; FON-033/RF-017/CA-041 |
 | 1.24 | 24/11/2026 | Confirmar consulta administrativa por coleções e rotas separadas: Ativas em Vendas, Inativas e Prejuízo em destinos próprios, sem seletor desses status na lista normal | Resposta explícita do solicitante no Harness durante a tarefa 4.2; esclarecimento registrado antes da integração final |
 | 1.25 | 24/11/2026 | Dispor Quitadas, Inativas e Prejuízo em links laterais separados, um abaixo do outro, quando Vendas estiver ativo | Solicitação explícita posterior do usuário; FON-031/CA-039; sem alterar rotas, coleções ou status |
