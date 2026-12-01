@@ -172,7 +172,7 @@ direcionada, e a API compilou com zero avisos/erros.
 | CA-099 | Smoke nativo temporário anterior e relato do usuário confirmam abertura/persistência básica; reinstalação e matriz completa de dados continuam pendentes. |
 | CA-100 | Job Object, instância única e shutdown cobertos por testes; saída por teclado durante escrita pendente no WebView2 e matriz instalada pendentes. |
 | CA-101 | Backup/restauração em bases temporárias e testes da CLI passaram; manutenção/reinstalação/desinstalação pelo instalador pendentes. |
-| CA-102 | Builds e isolamento web/local/desktop verificados; candidato NSIS instalado e seus checksum/evidências em máquina clean pendentes. |
+| CA-102 | Candidato NSIS gerado, identificado como versão 0.1.0, SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`, sem assinatura; instalação do candidato e verificação em máquina clean pendentes. |
 | CA-103 | Favicon e ícone derivados da imagem, builds e recurso do executável verificados; evidência detalhada em `desktop/BUILD.md`. |
 
 Os testes Playwright usam Chromium e não substituem a inspeção visual/acessível do

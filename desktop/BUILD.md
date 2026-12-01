@@ -109,6 +109,30 @@ foram exercitados diretamente de `desktop/publish/`, fora de `bin/obj`:
   WebView2 offline e ciclo de instalação/desinstalação serão verificados nas tarefas
   posteriores de distribuição; não foram testados aqui.
 
+## Candidato NSIS com WebView2 offline — 01/12/2026
+
+`tauri.conf.json` declara `bundle.windows.nsis.installMode = currentUser` e
+`bundle.windows.webviewInstallMode.type = offlineInstaller`. A identidade do pacote
+continua `Vendas em Aberto Piloto Desktop`, versão `0.1.0`, identificador
+`br.com.mercadaodosoculos.vendasemaberto.pilotodesktop`; o alvo de bundle é somente
+NSIS. A compilação `npm --prefix desktop run tauri -- build --bundles nsis` passou
+com Rust 1.100.1 e gerou:
+
+- `desktop/target/release/bundle/nsis/Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe`
+- Tamanho: 345.125.268 bytes (329,14 MiB).
+- SHA-256: `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`.
+- Metadados do executável: ProductName/Description `Vendas em Aberto Piloto Desktop`,
+  ProductVersion/FileVersion `0.1.0`; assinatura Authenticode: `NotSigned`, conforme
+  previsto para o piloto privado.
+
+A geração passou com a opção offline e produziu o pacote grande esperado; ainda não
+foi instalado nem inspecionado em VM limpa. Portanto, não declarar comprovados o
+conteúdo extraído do setup, o comportamento real do instalador/WebView2 offline,
+atalhos, permissões ou funcionamento noutra máquina. O conteúdo/autocontenção dos
+diretórios de API e Importador consta da auditoria NSIS anterior acima; inventário
+completo de licenças transitivas também não foi aprovado (ver `DEPENDENCIES.md`).
+Este SHA identifica somente este candidato e deixa de valer após qualquer rebuild.
+
 Na tarefa 1.3, `npm run verify:desktop-compositions` passou para demo, local e desktop.
 Como servidores Angular locais existentes mantinham o binário Lightning CSS bloqueado
 em `frontend/node_modules`, a instalação e os três builds foram executados em uma

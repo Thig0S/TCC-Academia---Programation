@@ -18,6 +18,14 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      }
+    },
     "resources": {
       "../publish/api/": "backend/api/",
       "../publish/importador/": "backend/importador/"
