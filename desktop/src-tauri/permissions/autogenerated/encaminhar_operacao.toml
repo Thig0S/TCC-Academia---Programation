@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-encaminhar-operacao"
+description = "Enables the encaminhar_operacao command without any pre-configured scope."
+commands.allow = ["encaminhar_operacao"]
+
+[[permission]]
+identifier = "deny-encaminhar-operacao"
+description = "Denies the encaminhar_operacao command without any pre-configured scope."
+commands.deny = ["encaminhar_operacao"]

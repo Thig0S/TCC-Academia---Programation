@@ -10,15 +10,6 @@
     "frontendDist": "../../frontend/dist/vendas-em-aberto-desktop"
   },
   "app": {
-    "windows": [
-      {
-        "title": "Vendas em Aberto — Piloto Desktop",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 390,
-        "minHeight": 600
-      }
-    ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"
     }

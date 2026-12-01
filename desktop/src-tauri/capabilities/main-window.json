@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window-local",
+  "description": "Permite somente o comando de transporte do piloto na webview local principal.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["allow-encaminhar-operacao"]
+}

@@ -50,7 +50,15 @@
             },
             "desktop": {
               "outputPath": "dist/vendas-em-aberto-desktop",
-              "optimization": true,
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false,
+                  "removeSpecialComments": true
+                },
+                "fonts": true
+              },
               "sourceMap": false,
               "outputHashing": "all",
               "fileReplacements": [

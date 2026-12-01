@@ -37,6 +37,28 @@ try {
             throw "Composição incorreta em $($build.Script): bundle contém acesso ao bridge IPC."
         }
 
+        if ($build.EsperaDeteccaoTauri) {
+            $indexHtml = [IO.File]::ReadAllText((Join-Path $browserOutputPath 'index.html'))
+            if ($indexHtml -match '<style\b|<script(?![^>]*\bsrc=)') {
+                throw 'Build desktop contém style ou script inline incompatível com a CSP.'
+            }
+            if ($indexHtml -notmatch '<link[^>]+rel="stylesheet"[^>]+href="styles-[^\"]+\.css"') {
+                throw 'Build desktop não referencia a folha de estilos externa esperada.'
+            }
+            if ($indexHtml -notmatch '<script[^>]+src="main-[^\"]+\.js"') {
+                throw 'Build desktop não referencia o script principal externo esperado.'
+            }
+            $css = Get-ChildItem $browserOutputPath -Filter 'styles-*.css' -File
+            if ($css.Count -ne 1 -or $css[0].Length -eq 0) {
+                throw 'Build desktop deve conter uma folha de estilos não vazia.'
+            }
+            $assets = Get-ChildItem (Join-Path $browserOutputPath 'imgs') -File -Recurse
+            if ($assets.Count -eq 0) {
+                throw 'Build desktop não contém os assets de imagem locais esperados.'
+            }
+            Write-Host "OK: CSP desktop, sem style/script inline; CSS externo e $($assets.Count) assets locais."
+        }
+
         Write-Host "OK: $($build.Script), saída $($build.Output), detecção Tauri=$hasTauriDetection, bridge IPC=$hasIpcBridge."
     }
 }
