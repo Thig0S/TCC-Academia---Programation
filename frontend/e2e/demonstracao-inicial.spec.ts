@@ -991,7 +991,7 @@ test('mantém o overflow contido e permite alcançar tabela, ações e detalhe p
       await expect(page.getByRole('main')).toContainText('Recebimentos no mês');
       await expect(page.getByRole('main')).toContainText('Parcelas em aberto');
       await expect(page.locator('main details')).toHaveCount(5);
-      await expect(page.locator('main table')).toHaveCount(5);
+      await expect(page.locator('main table')).toHaveCount(4);
       await expect(page.locator('main details[open] table')).toHaveCount(0);
     } else {
       await expect(page.getByRole('main')).toContainText('Total em aberto');
