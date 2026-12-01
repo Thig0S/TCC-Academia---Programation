@@ -2,6 +2,7 @@
 
 pub mod backup;
 pub mod dados;
+pub mod ipc;
 pub mod job;
 pub mod supervisor;
 
