@@ -1,5 +1,5 @@
 <article
-  class="flex min-w-0 flex-col gap-3"
+  class="grafico-pizza-container flex min-w-0 flex-col gap-3"
   [class.paleta-vendas]="paleta() === 'vendas'"
   [class.paleta-aberto]="paleta() === 'aberto'"
   [class.paleta-vencidas]="paleta() === 'vencidas'"
@@ -25,9 +25,9 @@
       Nenhum valor nesta seção; não há fatias para exibir.
     </p>
   } @else {
-    <div class="flex min-w-0 flex-wrap items-center gap-4 sm:flex-nowrap">
+    <div class="grafico-pizza-conteudo flex min-w-0 flex-col items-center gap-4">
       <svg
-        class="grafico-pizza mx-auto block h-40 w-40 shrink-0 sm:mx-0"
+        class="grafico-pizza mx-auto block h-40 w-40 shrink-0"
         viewBox="0 0 100 100"
         role="img"
         [attr.aria-labelledby]="id() + '-titulo ' + id() + '-descricao'"
@@ -58,7 +58,7 @@
       </svg>
 
       <div
-        class="min-w-0 max-h-48 flex-1 overflow-y-auto rounded-lg border border-border"
+        class="grafico-pizza-legenda min-w-0 max-h-48 w-full overflow-y-auto rounded-lg border border-border"
         role="region"
         tabindex="0"
         [attr.aria-label]="'Legenda de ' + titulo()"

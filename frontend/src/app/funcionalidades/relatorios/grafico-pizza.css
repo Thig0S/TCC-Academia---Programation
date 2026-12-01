@@ -3,43 +3,65 @@
   min-width: 0;
 }
 
+.grafico-pizza-container {
+  container-name: grafico-pizza;
+  container-type: inline-size;
+}
+
 .grafico-pizza {
   transform: rotate(-90deg);
 }
 
+@container grafico-pizza (min-width: 440px) {
+  .grafico-pizza-conteudo {
+    align-items: center;
+    flex-direction: row;
+  }
+
+  .grafico-pizza {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .grafico-pizza-legenda {
+    flex: 1 1 0%;
+    width: auto;
+  }
+}
+
 .paleta-vendas {
   --pie-0: #216eaa;
-  --pie-1: #3188c8;
-  --pie-2: #4fa3dc;
+  --pie-1: #246a98;
+  --pie-2: #3174a0;
   --pie-3: #17618f;
-  --pie-4: #76bce4;
+  --pie-4: #3d7ca5;
   --pie-5: #124e73;
 }
 
 .paleta-aberto {
   --pie-0: #247a55;
-  --pie-1: #30966c;
-  --pie-2: #4caf82;
+  --pie-1: #26734f;
+  --pie-2: #307b58;
   --pie-3: #1d6546;
-  --pie-4: #70c698;
+  --pie-4: #38805e;
   --pie-5: #164f38;
 }
 
 .paleta-vencidas {
   --pie-0: #a65c00;
-  --pie-1: #c57810;
-  --pie-2: #df9428;
+  --pie-1: #9d5a08;
+  --pie-2: #a66410;
   --pie-3: #884700;
-  --pie-4: #e9ad51;
+  --pie-4: #ad6c1a;
   --pie-5: #703a00;
 }
 
 .paleta-prejuizo {
   --pie-0: #a32949;
-  --pie-1: #c03c5e;
-  --pie-2: #d65472;
+  --pie-1: #982d4a;
+  --pie-2: #a23753;
   --pie-3: #81203c;
-  --pie-4: #e47b91;
+  --pie-4: #ac415b;
   --pie-5: #681a32;
 }
 
