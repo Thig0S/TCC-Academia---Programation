@@ -231,9 +231,12 @@ nas verificações direcionadas RRP-03.1/03.3.
 O ambiente de captura é Chromium headless, sem interface do navegador. Também foi
 tentado enviar o atalho de zoom à sessão Chromium automatizada em janela, mas a sessão
 não alterou o `devicePixelRatio`/viewport e não expôs controles de interface que
-permitissem confirmar o nível nativo de 200%. Portanto o zoom nativo não foi verificado;
-não se declara essa medição nem se usa emulação de viewport como substituta. O critério
-permanece pendente; comportamento responsivo em 390×844 está medido separadamente.
+permitissem confirmar o nível nativo de 200%; não se usou emulação de viewport como
+substituta. A verificação manual posterior pelo usuário em Chrome/Edge, com zoom nativo
+de 200%, foi aprovada nos temas claro e escuro: controles, gráficos/legendas e tabelas
+permaneceram legíveis e operáveis, sem overflow horizontal global. Essa confirmação
+resolve o critério obrigatório; comportamento responsivo em 390×844 também está medido
+separadamente.
 
 Verificação visual em 01/12/2026: quatro combinações de tema/viewport capturadas e
 metadados conferidos; Prettier direcionado e `git diff --check` aprovados. Dados são
@@ -264,6 +267,22 @@ de trace/timeout; após atualizar as expectativas de apresentação, aguardar as
 execuções e repetir a suíte geral sem concorrência, todos os 162 testes passaram. As
 falhas iniciais não foram ignoradas nem contabilizadas como sucesso. Fixture e dados de
 negócio são sintéticos; não houve execução de testes nativos/desktop.
+
+### Builds de demonstração e local — RRP-04.4
+
+Em 01/12/2026, os dois builds Angular foram gerados sem alterar workflow, dependências
+ou lockfiles:
+
+- `npm.cmd run build -- --base-href=/TCC-Academia---Programation/` — sucesso; artefatos
+  em `dist/vendas-em-aberto/browser/`, com `index.html` usando o base href exato do Pages,
+  JS/CSS versionados por hash, favicon e imagens locais presentes.
+- `npm.cmd run build -- --configuration local` — sucesso; saída local na mesma pasta
+  `dist/vendas-em-aberto/` (substituiu a saída anterior, já inspecionada).
+- A busca no artefato demo, antes da substituição pela build local, não encontrou
+  `Backend__SegredoLocal`, `PLAYWRIGHT_LOCAL_API_SECRET`, `proxy-local.cjs` ou URL
+  `localhost:`; o bundle demonstra providers demo e não contém credencial/endpoint local.
+- Nenhum build nativo/desktop foi executado: a branch desktop requer reconciliação futura.
+  Isso não valida a aplicação desktop nem constitui publicação/deploy do Pages.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
