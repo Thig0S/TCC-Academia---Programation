@@ -186,7 +186,7 @@ test('mede consultas, relatórios e texto extenso nos cinco limites responsivos'
       for (let indice = 0; indice < 4; indice++) {
         await detalhesRelatorios.nth(indice).locator('summary').click();
       }
-      await expect(page.locator('main table')).toHaveCount(5);
+      await expect(page.locator('main table')).toHaveCount(4);
       larguraDocumento = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(larguraDocumento, `relatorios/${tema}/${largura}`).toBeLessThanOrEqual(largura);
       const regioes = await page

@@ -98,10 +98,10 @@ gráfico foram conferidos em navegador com dados sintéticos.
 Verificações em 01/12/2026, Chromium pela configuração isolada na porta 4303:
 
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/demonstracao-inicial.spec.ts --grep "Relatórios mantém tabelas completas"` — **2/2**
+e2e/demonstracao-inicial.spec.ts --grep "Relatórios mantém tabelas completas"` — **2/2**
   viewports aprovados; cada caso percorre temas escuro/claro.
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/relatorios-cobranca.spec.ts` — **6/6** (detalhes e Prejuízo em dois temas e
+e2e/relatorios-cobranca.spec.ts` — **6/6** (detalhes e Prejuízo em dois temas e
   viewports), com cinco expansões agora cobertas por teclado.
 - Prettier direcionado e `git diff --check` — aprovados. Fixtures são sintéticas; não
   constituem aceite operacional nem auditoria independente de leitor de tela.
@@ -119,11 +119,11 @@ localmente em largura móvel, sem overflow horizontal global.
 Verificações em 01/12/2026:
 
 - `npm.cmd test -- --watch=false
-  --include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
   aprovados; cobre consulta diária exata/zero, todos os dias, seleção inválida, reset,
   fevereiro de 2023/2024 (28/29 dias), dezembro/janeiro e limites de ano.
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/relatorios-cobranca.spec.ts --grep "consulta cada dia"` — **2/2**, Chromium em
+e2e/relatorios-cobranca.spec.ts --grep "consulta cada dia"` — **2/2**, Chromium em
   1366×768 e 390×844; altura do SVG ≤280 px, navegação por teclado, consulta de valor,
   reset para fevereiro bissexto e preservação após seleção inválida.
 - Prettier direcionado e `git diff --check` — aprovados. E2E é sintético; zoom nativo
@@ -162,15 +162,15 @@ mudanças de status sem remover asserções financeiras.
 Verificações em 01/12/2026:
 
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
   1366×768 e 390×844; correção, reconciliação diária, pagamento/status e posições.
 - `$env:PLAYWRIGHT_LOCAL_UI_PORT='4305'; npx.cmd playwright test
-  --config=playwright.local.config.ts e2e/relatorios-historico.local.spec.ts` — **4/4**
+--config=playwright.local.config.ts e2e/relatorios-historico.local.spec.ts` — **4/4**
   em dois viewports. A porta padrão 4200 pertencia a outro projeto e não foi encerrada;
   o ambiente isolado usou 4305.
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/relatorios-cobranca.spec.ts e2e/demonstracao-inicial.spec.ts --grep
-  "Relatórios|consulta cada dia|detalhes independentes"` — **14/14** em desktop/móvel,
+e2e/relatorios-cobranca.spec.ts e2e/demonstracao-inicial.spec.ts --grep
+"Relatórios|consulta cada dia|detalhes independentes"` — **14/14** em desktop/móvel,
   incluindo claro/escuro, tabelas, cinco expansões e escopo dos cinco gráficos.
 - Prettier direcionado e `git diff --check` — aprovados. Todos os dados E2E são
   sintéticos; sem aceite operacional ou mudanças de backend.
@@ -194,13 +194,13 @@ conciliação das tabelas e indicadores.
 Verificações em 01/12/2026:
 
 - `npm.cmd test -- --watch=false
-  --include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
   aprovados, incluindo o fixture integrado, homônimos e cópia imutável do DTO.
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/formularios-vendas.spec.ts --grep "reconcilia cadastro, entrada"` — **2/2** em
+e2e/formularios-vendas.spec.ts --grep "reconcilia cadastro, entrada"` — **2/2** em
   1366×768 e 390×844; inclui confirmação de recebimento em Lote no seed.
 - `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
-  e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
   1366×768 e 390×844; cobre correção, status, posições e conciliação diária.
 - Prettier direcionado e `git diff --check` — aprovados. Cenários são sintéticos e
   demonstrativos, não aceite operacional.
@@ -228,14 +228,42 @@ links de contrato conservam foco visível e ID, incluindo o cenário de nove fat
 testes de teclado/consulta diária, controles de mês e tabelas roláveis foram aprovados
 nas verificações direcionadas RRP-03.1/03.3.
 
-O ambiente de captura é Chromium headless, sem interface do navegador; não foi possível
-acionar/verificar o zoom nativo do navegador a 200%. Não se declara essa medição nem se
-usa emulação de viewport como substituta. A limitação fica registrada; comportamento
-responsivo em 390×844 está medido separadamente.
+O ambiente de captura é Chromium headless, sem interface do navegador. Também foi
+tentado enviar o atalho de zoom à sessão Chromium automatizada em janela, mas a sessão
+não alterou o `devicePixelRatio`/viewport e não expôs controles de interface que
+permitissem confirmar o nível nativo de 200%. Portanto o zoom nativo não foi verificado;
+não se declara essa medição nem se usa emulação de viewport como substituta. O critério
+permanece pendente; comportamento responsivo em 390×844 está medido separadamente.
 
 Verificação visual em 01/12/2026: quatro combinações de tema/viewport capturadas e
 metadados conferidos; Prettier direcionado e `git diff --check` aprovados. Dados são
 sintéticos; capturas não constituem aceite operacional nem teste com leitor de tela.
+
+### Regressão integral — RRP-04.3
+
+Resultados finais em 01/12/2026, na branch `feature/refinamento-relatorios`:
+
+- `npm.cmd test -- --watch=false` — **599/599** unitários, 49 arquivos.
+- `PLAYWRIGHT_DEMO_UI_PORT=4307 npm.cmd run test:e2e` — **162/162** Chromium, 2
+  viewports. O comando exclui os testes `*.local.spec.ts` e a fixture especializada,
+  executadas separadamente abaixo; nenhum teste foi retirado da cobertura.
+- `PLAYWRIGHT_LOCAL_UI_PORT=4305 npm.cmd run test:e2e:local` — **32/32**, 1 worker,
+  2 viewports. A primeira execução detectou `project.assets.json` ausente no projeto
+  IntegrationTests; `dotnet restore` restaurou somente assets NuGet locais/ignorados,
+  sem mudanças rastreadas de backend, solução, projeto ou lockfiles; repetição completa
+  passou.
+- `npm.cmd run test:e2e:paginacao-fixture` — **24/24** em 2 viewports. A primeira
+  rodada revelou duas expectativas antigas de cinco tabelas; ajustadas para quatro
+  tabelas atualmente visíveis, a suíte completa passou.
+- `npm.cmd run format:check` e `git diff --check` — aprovados. A primeira suíte unitária
+  também encontrou contagens antigas no teste de conteúdo; a expectativa foi ajustada
+  para quatro tabelas e dois seletores, e a execução integral repetida passou 599/599.
+
+A primeira execução simultânea de Playwright teve contagens antigas e falhas de coleta
+de trace/timeout; após atualizar as expectativas de apresentação, aguardar as demais
+execuções e repetir a suíte geral sem concorrência, todos os 162 testes passaram. As
+falhas iniciais não foram ignoradas nem contabilizadas como sucesso. Fixture e dados de
+negócio são sintéticos; não houve execução de testes nativos/desktop.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
