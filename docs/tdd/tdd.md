@@ -272,6 +272,15 @@ acessibilidade, instalador e VM continuam pendentes nas tarefas 5.3–7.5; porta
 Change não está concluída nem arquivada. A decisão DEC-048 acrescenta RF-063/CA-103
 à rastreabilidade, sem alterar o escopo financeiro ou autorizar dados reais.
 
+**Relato do usuário em 01/12/2026:** o usuário informou que, em sua máquina, o
+aplicativo desktop abriu e persistiu dados sintéticos. É evidência declarada pelo
+usuário, não reproduzida nem inspecionada pelo agente; versão/checksum, build do
+Windows, estado de rede e sequência detalhada não foram fornecidos. O relato é
+compatível com um smoke test básico, mas não satisfaz a matriz integrada 7.1, a
+aceitação em máquina limpa 7.2, o teste de instalador 6.x ou os cenários 7.3.
+
+**Regressões da tarefa 7.4 em 01/12/2026:** `dotnet test --solution .\VendasEmAberto.slnx -c Release --no-restore` passou com 563 aprovados, 3 ignorados e nenhum erro; `dotnet build .\src\VendasEmAberto.Api\VendasEmAberto.Api.csproj -c Release --no-restore` passou com zero avisos/erros; `dotnet format` direcionado aos três arquivos C# da supervisão desktop passou. A verificação de formatação da solução inteira não passou: além dos problemas de line endings dos dois arquivos desktop corrigidos, ainda retorna CHARSET para `20261130213133_DadosPlanilhaV2.cs` e avisos IDE0005 em arquivos da área de planilhas fora do escopo. `cargo fmt --check` e `cargo test --locked --target x86_64-pc-windows-msvc` passaram com 35 testes aprovados e 1 fixture ignorada; `npm test -- --watch=false` passou 599 testes/50 arquivos; `npm run test:e2e` passou 160 testes; `npm run test:e2e:local` passou 32 testes; `npm run test:proxy-local:cli` passou 2 testes; `npm run format:check` passou. Os E2E local/Web cobrem Chromium em 1366×768 e 390×844 com dados sintéticos. Builds demo/local/desktop foram verificados por `npm run verify:desktop-compositions`; bundle JS desktop inspecionado sem encontrar `Backend__SegredoLocal`, `Backend__CaminhoBanco`, `Authorization` ou `Bearer `; release/ícone Windows e `openspec validate desktop --strict`/`git diff --check` registrados. A primeira execução de frontend/Playwright/proxy em paralelo sofreu timeouts e falha de startup; todas as suítes correspondentes passaram ao repetir isoladas/sequencialmente. Os testes Chromium não substituem WebView2 nativo, inspeção visual/acessibilidade nem VM limpa.
+
 ## DEC-048 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
 
 **Origem e escopo:** FON-055/RF-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.

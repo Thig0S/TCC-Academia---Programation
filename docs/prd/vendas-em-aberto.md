@@ -146,6 +146,41 @@ com o backend; ponte nativa = fronteira IPC restrita sem credencial no JavaScrip
 Histórico: 30/11/2026, inclusão desta seção preservando IDs e conteúdo anteriores.
 Revisão 01/12/2026: FON-055, RF-063 e CA-103 acrescentam somente a identidade de ícone/favicon solicitada; demais regras e critérios permanecem inalterados.
 
+### Estado das verificações — 01/12/2026
+
+As regressões automatizáveis da tarefa 7.4 passaram em execução sequencial: backend
+563 aprovados/3 ignorados; frontend Angular 599/599; Playwright web 160/160;
+Playwright local 32/32; proxy local 2/2; Rust 35 aprovados/1 fixture ignorada;
+`cargo fmt --check`, `npm run format:check`, formatação .NET direcionada aos três
+arquivos da supervisão desktop e build Release da API passaram. Os builds demo/local/desktop,
+o Release Tauri e a verificação do favicon/ícone foram registrados em
+`desktop/BUILD.md`; o bundle JavaScript desktop foi inspecionado para chaves de
+configuração do backend e marcadores Bearer/Authorization, sem ocorrências. Uma
+tentativa inicial concorrente teve timeouts/startup indisponível; as respectivas
+suítes passaram isoladamente/sequencialmente. A validação OpenSpec estrita e
+`git diff --check` também passaram. A verificação `dotnet format` da solução inteira
+continua reportando erro CHARSET numa migration de planilhas e avisos IDE0005 nessa
+área fora do escopo; os arquivos C# relevantes desta Change passaram na verificação
+direcionada, e a API compilou com zero avisos/erros.
+
+| Critério | Estado atual e limite da evidência |
+| --- | --- |
+| CA-095 | Pendente: instalador offline e máquina clean Windows x64 ainda não testados. |
+| CA-096 | Supervisão, listener alheio e falhas de processos cobertos por testes Windows; matriz completa no candidato instalado pendente. |
+| CA-097 | Allowlist, origem/capability e segredo no lado nativo cobertos por testes; inspeção estática do bundle desktop não encontrou as chaves/markers examinados. |
+| CA-098 | Contratos, precisão, conflito e envio único cobertos por testes Rust/Angular/backend e fluxos locais; matriz financeira no executável instalado permanece pendente. |
+| CA-099 | Smoke nativo temporário anterior e relato do usuário confirmam abertura/persistência básica; reinstalação e matriz completa de dados continuam pendentes. |
+| CA-100 | Job Object, instância única e shutdown cobertos por testes; saída por teclado durante escrita pendente no WebView2 e matriz instalada pendentes. |
+| CA-101 | Backup/restauração em bases temporárias e testes da CLI passaram; manutenção/reinstalação/desinstalação pelo instalador pendentes. |
+| CA-102 | Builds e isolamento web/local/desktop verificados; candidato NSIS instalado e seus checksum/evidências em máquina clean pendentes. |
+| CA-103 | Favicon e ícone derivados da imagem, builds e recurso do executável verificados; evidência detalhada em `desktop/BUILD.md`. |
+
+Os testes Playwright usam Chromium e não substituem a inspeção visual/acessível do
+WebView2 nem a VM limpa. O usuário informou em 01/12 que seu aplicativo abriu e
+persistiu dados sintéticos; o relato não contém build/checksum ou roteiro e não é
+verificação independente. Portanto a Change continua aberta e não equivale a aceite
+operacional ou homologação.
+
 ## Dados da planilha para validação privada — 30/11/2026
 
 ### Situação, fontes e objetivo
