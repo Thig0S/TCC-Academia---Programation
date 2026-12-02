@@ -24,8 +24,9 @@ Os itens 1–3 abaixo são histórico do fluxo anterior, não evidência de conc
 ## 4. Publicação isolada — revisão de 02/12/2026
 
 - [x] 4.1 Criar `deploy/github-pages` da `main` atualizada, preservar branch antiga e arquivos desktop não rastreados; revisar PRD, TDD e SDD antes do apply.
-- [ ] 4.2 Ajustar gatilho e guardas do workflow para referência exclusiva `deploy/github-pages`, mantendo build demonstrativo explicitamente `production`, lockfile, base path e fallback; verificar isolamento e permissões.
-- [ ] 4.3 Executar testes unitários e build, inspecionar artefato no subcaminho e validar navegação, assets, seed após recarga e ausência de chamadas comerciais; registrar resultados reais.
-- [ ] 4.4 Migrar a política do ambiente `github-pages` de `main` para somente `deploy/github-pages`, mantendo Pages via Actions e demais proteções; conferir resposta remota.
+- [x] 4.1.1 Alinhar PRD, TDD e SDD à decisão confirmada: Pages na branch demonstrativa e `main` como linha de integração desktop por feature branches/PRs próprios, sem merge da branch de deploy nem alegação de validação desktop.
+- [x] 4.2 Ajustar gatilho e guardas do workflow para referência exclusiva `deploy/github-pages`, mantendo build demonstrativo explicitamente `production`, lockfile, base path e fallback; adicionar `/desktop/` ao `.gitignore` sem apagar os arquivos locais; verificar isolamento e permissões.
+- [x] 4.3 Executar testes unitários e build, inspecionar artefato no subcaminho e validar navegação, assets, seed após recarga e ausência de chamadas comerciais; registrar resultados reais.
+- [x] 4.4 Migrar a política do ambiente `github-pages` de `main` para somente `deploy/github-pages`, mantendo Pages via Actions e demais proteções; conferir resposta remota.
 - [ ] 4.5 Publicar implementação na nova branch, conferir execução Actions, SHA publicado, URL HTTPS, assets e rota direta, restauração sintética e ausência de API comercial em navegador.
 - [ ] 4.6 Atualizar `frontend/README.md` com operação da branch, evidências e limitação do workflow antigo na `main`; validar OpenSpec/diff, concluir e arquivar a Change somente após todas as verificações. Não abrir PR nem integrar à `main`; informar próxima etapa desktop separadamente, sem alegar sua validação.

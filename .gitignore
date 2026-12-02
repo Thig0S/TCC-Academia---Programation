@@ -1,6 +1,9 @@
 *.key
 exemplo
 
+# Artefatos e código local da versão desktop; não publicar na demonstração web
+/desktop/
+
 # Planilhas da loja contêm dados reais; manter somente documentação no Git
 /docs/planilha-loja/*.xlsx
 /docs/planilha-loja/*.xls

@@ -3,7 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches:
-      - main
+      - deploy/github-pages
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/deploy/github-pages'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -36,7 +37,7 @@ jobs:
 
       - name: Build application
         working-directory: frontend
-        run: npm run build -- --base-href=/TCC-Academia---Programation/
+        run: npm run build -- --configuration production --base-href=/TCC-Academia---Programation/
 
       - name: Prepare SPA route fallback
         run: cp frontend/dist/vendas-em-aberto/browser/index.html frontend/dist/vendas-em-aberto/browser/404.html
@@ -47,6 +48,7 @@ jobs:
           path: frontend/dist/vendas-em-aberto/browser
 
   deploy:
+    if: github.ref == 'refs/heads/deploy/github-pages'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
