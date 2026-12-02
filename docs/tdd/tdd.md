@@ -140,6 +140,177 @@ Relatórios 6/6 e E2E local 4/4 aprovados em Chromium 1366×768 e 390×844; vali
 OpenSpec estrita e `git diff --check` aprovados. A suíte E2E local foi executada em porta
 alternativa porque 4200 pertence a um servidor Angular de outro repositório; esse processo
 não foi interrompido. Testes usam dados sintéticos e não constituem aceite operacional.
+## DEC-050 — Conteúdo e navegação das quatro listagens (01/12/2026)
+
+### 1. Identificação e situação
+
+Technical Design Document da Change `alteracao-listagem-vendas`, baseado no PRD
+RF-064–067/CA-104–108/FON-056/057. Apply autorizado e em execução: tabela,
+navegação e regressões foram implementadas; 12/13 tarefas estão concluídas.
+Inspeção nativa de zoom 200% é a pendência restante. ID preserva DEC-047/048
+observados na branch independente `feature/desktop`, que não é incorporada aqui.
+
+### 2. Contexto, objetivos e limites
+
+Mudar apresentação/navegação em Vendas, Quitadas, Inativas e Prejuízo sem alterar
+domínio, backend, transporte ou persistência. README raiz registra briefing
+histórico de protótipo; inspeção confirma fonte demo e integração local atuais.
+Não eliminar integração existente com base no texto histórico nem expandi-la.
+
+### 3. Fontes e estado atual
+
+FON-057: `frontend/src/app/funcionalidades/vendas/` contém tabela compartilhada
+em `componentes/tabela-vendas/`, componentes de abertas/quitadas/administrativas,
+`detalhes-venda/` e `editar-venda/`. `nucleo/dados/modelos-leitura.ts` já entrega
+CPF/telefone anuláveis. `identificacao.validacoes.ts` já formata contatos.
+`listas-vendas.spec.ts` exige três links por linha, data e posições antigas;
+E2E em `frontend/e2e/` usa Visualizar/Editar e índices de células.
+`openspec/specs/consulta-vendas/spec.md` exige ações e conteúdo antigos: atualizar
+os requisitos afetados por delta MODIFIED, incluindo acessibilidade/fidelidade.
+
+FON-058: Context7 em 01/12/2026, documentação oficial
+https://angular.dev/api/router/RouterLink: âncora com `routerLink` preserva href;
+`state` passa contexto de navegação. Não há índice específico 22.2.6 disponível;
+foi servida documentação corrente. A API já é usada no projeto; testes da versão
+instalada continuam necessários, sem alegação de compatibilidade executada.
+
+### 4. Síntese da entrevista
+
+O pedido FON-056 define quatro coleções, oito colunas e edição pelos detalhes.
+Não reabrir stack ou regras financeiras. Suposições menores do PRD preservam
+N/N, valor-base e formatadores atuais; não houve entrevista adicional inventada.
+
+### 5. Arquitetura e responsabilidades
+
+Fluxo proposto, reutilizando componentes existentes:
+`FonteVendas → resumo → página da coleção → TabelaVendas → nome → detalhe → edição`.
+Tabela apenas apresenta dados e navega; páginas conservam busca, critérios e
+paginação; detalhe conserva elegibilidade e `origemEdicao: 'detalhe'`; formulário
+conserva validação/confirmação, revisão e retorno/foco. Nenhuma leitura de detalhe
+adicional por linha para obter contatos.
+
+### 6. Linguagem, framework e ferramentas
+
+Preservar versões do `frontend/package.json`: Angular 22.2.6, TypeScript 6.0.3,
+Tailwind 4.3.5, Vitest 5.1.0 e Playwright 1.65.0, Node 24/npm 11.19.0.
+Sem atualização ou dependência nova. Manter componente OnPush, inputs tipados,
+template com `@for` por ID, âncoras nativas e tokens atuais.
+
+### 7. Organização estrutural e convenções
+
+Arquivos existentes alvo após autorização:
+- `frontend/src/app/funcionalidades/vendas/componentes/tabela-vendas/tabela-vendas.html`:
+  substituir data por CPF/telefone, retirar Ações e renomear cabeçalhos;
+- `.../tabela-vendas.ts`: expor formatadores já existentes. Remover input `origem`
+  e seus bindings nas três páginas consumidoras se, sem Editar na linha, ficar sem uso;
+- `frontend/src/app/funcionalidades/vendas/listas-vendas.spec.ts` e testes adjacentes
+  de administrativas/detalhe/edição: expectativas e cobertura de navegação;
+- `frontend/e2e/`: seletores e cenários afetados, inclusive fixture/local;
+- `frontend/README.md`: registrar novo contrato, diferenciando relato histórico.
+
+Não criar segunda tabela, nova rota, camada genérica ou novo componente de detalhe.
+Identificadores próprios sem acentos e nomes de APIs mantidos.
+
+### 8. Estado, dados e cálculos
+
+Usar `cliente.cpf`/`telefone` presentes no resumo com formatadores existentes e
+fallback “Não informado no legado” para null. Preservar `valorTotalCentavos`
+(base atual), `quantidadePaga/quantidadeParcelas`, `saldoCentavos`, próximo
+vencimento e situação. Não mudar contrato de leitura nem recalcular domínio.
+Data continua disponível para detalhe, pesquisa exata e ordenação já existente.
+
+### 9. Fluxos técnicos e falhas
+
+Nome abre `/vendas/:id` pelo ID opaco usando array RouterLink; não concatenar nome
+ou CPF à URL. No detalhe já existe Editar para `/vendas/:id/editar`, com contexto
+`detalhe` e chave de foco. Cancelar volta ao detalhe; sucesso conserva o fluxo
+atual e invalida consultas. Acesso direto à edição continua suportado, não é gate
+de segurança. Falha, 404, conflito e confirmação incerta mantêm protocolos atuais;
+não adicionar retry nem modificar comandos para alterar uma tabela.
+
+### 10. Interface, estilos e acessibilidade
+
+Oito colunas na ordem de RF-064; `colspan=8` continua correto para vazio interno.
+Preservar legenda, th de linha, scope de coluna, nome acessível com ID, região
+rolável focável, fonte/padding e dois temas. Sem Visualizar, Editar ou menu na linha.
+Manter Editar no detalhe, não duplicar ou converter página em modal/aba nova.
+Contato e mensagens não podem ser escondidos para caber; scroll horizontal só
+na tabela, preservando densidade de dez linhas no desktop padrão existente.
+
+### 11. Bibliotecas e alternativas
+
+Escolha proposta DEC-050: alterar tabela compartilhada e reutilizar formatadores
+e edição existente. Duplicar templates por coleção causaria divergência; novo
+menu de ações manteria redundância; esconder contato em tooltip prejudicaria
+acessibilidade. Rejeitar essas alternativas. Sem custo/dependência/licença nova.
+
+### 12. Qualidade e plano de verificação
+
+Após apply, em `frontend/`, comandos existentes: `npm test -- --watch=false`,
+`npm run test:e2e`, `npm run test:e2e:local`,
+`npm run test:e2e:paginacao-fixture`, `npm run build`, `npm run format:check`.
+Validar build local pela configuração existente em `angular.json`.
+Resultados executados após apply:
+
+| Critério | Evidência futura |
+| --- | --- |
+| CA-104/105 | Componentes nas quatro rotas: cabeçalhos/células por significado, CPF/telefone 10/11 dígitos e zeros, null independente, só nome como navegação de linha — verificado em testes unitários/E2E |
+| CA-106 | E2E coleção → nome → detalhe → Editar → cancelar/confirmar; homônimos e ID reservado; foco e identificação atualizada sem mutação financeira — verificado nos E2E e testes de edição |
+| CA-107 | Entrada, acréscimos, quitadas, data pesquisável sem coluna, paginação 0/1/11/21, busca/filtro, estados assíncronos — verificado nos testes unitários/E2E |
+| CA-108 | Dois temas, 1366×768, 390×844 e teclado — verificado; zoom nativo 200% permanece pendente, sem substituir por emulação |
+
+### 13. Segurança, privacidade e desempenho
+
+Contatos passam a ficar visíveis na lista, conforme pedido, sem novas chamadas ou
+armazenamento. Usar somente sintéticos em testes/capturas. Manter fronteiras demo/
+local existentes; nenhuma autorização de dados reais. Sem meta temporal medida.
+
+### 14. Roadmap de implementação e entrega
+
+| Fase | Entregas | Dependências/bloqueios | Critério de conclusão | Estado |
+| --- | --- | --- | --- | --- |
+| LIST-01 | Tabela única, contatos/fallback, títulos e remoção de ações/bindings obsoletos; testes unitários correspondentes | Resolvida | CA-104/105/107 cobertos em componentes das quatro coleções | Concluída |
+| LIST-02 | Adaptar testes de entrada em edição para nome → detalhe; testar retorno/foco e confirmação | LIST-01 | CA-106 passa, URL direta e regras preservadas | Concluída |
+| LIST-03 | Adaptar E2E antigo, verificar temas/viewport/zoom, regressões/builds e documentar evidências reais | LIST-01/02; zoom nativo ainda depende de inspeção manual | CA-104–108; limitações explicitadas | Parcial: zoom nativo pendente |
+
+Testes de contato e de edição foram integrados com as verificações da tabela.
+Commits da feature incluem implementação e regressões coerentes. Archive e PR único
+continuam bloqueados pela inspeção de zoom nativo pendente. Merge exige autorização.
+Desktop e outros módulos são evolução fora deste roadmap, não dependências implícitas.
+
+### 15. Registro central da decisão
+
+**DEC-050 — Implementada na feature; inspeção nativa pendente.** Problema: tabela contém ações redundantes
+e omite contatos disponíveis. Escolha/alternativas/justificativa na seção 11;
+responsabilidades na seção 5, consequências nos arquivos da seção 7. Origem:
+FON-056/057/058 e RF-064–067. Contrapartida: maior largura potencial, mitigada
+conforme seção 10. Não substitui finanças, formulários ou decisões anteriores;
+modifica apenas contratos visuais/de navegação listados no delta. Validada pela
+seção 12, exceto pela inspeção de zoom nativo 200%. Revisar esta decisão se mudar
+o conteúdo de Parcelas/Valor Total.
+
+### 16. Riscos, hipóteses e pendências
+
+Seletores antigos e foco dependiam de Editar/Visualizar nas linhas; foram migrados.
+Busca por data passou a usar a data do detalhe, e o contrato visual antigo foi
+substituído por delta MODIFIED. Resta a inspeção nativa 200%, que Playwright não
+conseguiu controlar; está explicitamente pendente e bloqueia archive/PR.
+
+### 17. Rastreabilidade e revisão
+
+RF-064/065 → LIST-01 → CA-104/105; RF-066 → LIST-02 → CA-106;
+RF-067 → LIST-01/03 → CA-107; RNF existentes → LIST-03 → CA-108.
+Todos passam por DEC-050 e `specs/consulta-vendas/spec.md` da Change.
+Verificações reais: `npm test -- --watch=false` (584/584), E2E demo (160/160), E2E
+local (32/32) e fixture de paginação (24/24); builds demo/local, Prettier,
+`git diff --check` e `openspec validate ... --strict` passaram. Zoom nativo 200%
+não foi validado: os atalhos Playwright em headless/`--headed` mantiveram DPR ~1.
+Somente dados sintéticos foram usados; não houve teste desktop nem dados reais.
+
+### 18. Histórico
+
+01/12/2026: inclusão de DEC-050 para nova proposta independente baseada na main
+`470cb85`, sem alterar ou incorporar trabalho não integrado da branch desktop.
 
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 

@@ -70,6 +70,152 @@ mensal. Conferir mês vazio, mudança de mês, primeiro/último dia e fevereiro 
 dois temas, teclado/leitor de tela, viewports desktop/móvel e ausência de duplicação
 visual. Preservar dados, regras e critérios de inclusão existentes em RF-018/019/020,
 RN-026 e CA-042/043.
+## Alteração das listagens de vendas — Change `alteracao-listagem-vendas` — 01/12/2026
+
+### 1. Identificação e resumo executivo
+
+Implementação solicitada e autorizada na feature `feature/alteracao-listagem-vendas`;
+12/13 tarefas OpenSpec concluídas, com inspeção em zoom nativo 200% ainda pendente.
+Simplificar as quatro listagens, tornando CPF e telefone visíveis e concentrando a
+edição em Detalhes da venda. Não há aprovador nominal nem aceite de usabilidade
+registrado.
+
+### 2. Contexto, problema e fontes
+
+- **FON-056:** pedido do usuário nesta conversa: novas colunas em Vendas, Quitadas,
+  Inativas e Prejuízo; retirar Visualizar e acessar Editar pelos detalhes.
+- **FON-057:** inspeção somente leitura em 01/12/2026 de
+  `frontend/src/app/funcionalidades/vendas/componentes/tabela-vendas/`,
+  `detalhes-venda/`, `listas-vendas.spec.ts`, `identificacao.validacoes.ts` e
+  `openspec/specs/consulta-vendas/spec.md`. Há tabela compartilhada, contato no
+  resumo de leitura, link do nome para o detalhe e Editar já disponível no detalhe.
+  A especificação vigente ainda exige Visualizar e as colunas antigas: deverá ser
+  alterada por delta, não ignorada. Inspeção não comprova execução.
+
+### 3. Objetivos e resultados esperados
+
+Reutilizar OBJ-001 e as jornadas de consulta/edição existentes: reconhecer a venda
+correta sem abrir detalhes apenas para conferir contato e eliminar navegação
+duplicada. Resultado esperado verificável: as quatro coleções exibem o mesmo novo
+contrato de oito colunas. Não há meta de tempo ou ganho comercial medido.
+
+### 4. Público e necessidades
+
+Equipe que consulta vendas da ótica e avaliadores da demonstração. Preservar
+identificação de homônimos, leitura textual, teclado, foco e temas, sem presumir
+pesquisa ou homologação com usuários.
+
+### 5. Escopo e prioridades
+
+Essencial: novo conteúdo das quatro tabelas e acesso à edição pelo detalhe,
+pois formam uma única alteração de navegação/conteúdo. Fora: mudanças financeiras,
+formulários, API/banco, importação, relatórios, Visão Geral, novos filtros/ordenações,
+empacotamento desktop e manutenção da Change `desktop`. Não há evolução adicional
+comprometida. As composições existentes reutilizam a apresentação compartilhada.
+
+### 6. Jornada
+
+Reutilizar consulta e edição: abrir uma das quatro coleções → conferir nome,
+CPF/telefone e resumo financeiro → acionar o nome → Detalhes da venda → Editar →
+confirmar ou cancelar pelo fluxo existente. Homônimos são distinguidos pelo ID
+do link, nunca pelo nome/CPF como chave. Registro ausente ou erro mantêm seus
+estados atuais; não abrem edição de outro registro.
+
+### 7. Requisitos funcionais
+
+Todos Essenciais; origem FON-056/057. Mudanças de conteúdo/navegação confirmadas
+pelo pedido; detalhes de apresentação abaixo propostos para revisão. Pré-condição:
+coleção consultada com sucesso; entradas: dados atuais da venda selecionada.
+
+| ID | Comportamento e resultado observável | Exceções e aceite |
+| --- | --- | --- |
+| RF-064 | Nas quatro listagens, mostrar exatamente nesta ordem: Cliente, CPF, Telefone, Valor Total, Parcelas, Saldo, Próximo vencimento, Situação. Retirar Data da venda e Ações apenas da tabela. | Fonte vazia/sem correspondências mantém mensagens atuais. CA-104. |
+| RF-065 | Exibir CPF e telefone formatados conforme padrão já usado no detalhe; ausentes legados mostram “Não informado no legado”, nunca identificação fictícia. | Ausência de um campo não oculta o outro nem impede consulta. CA-105. |
+| RF-066 | Manter o nome como link identificável para o detalhe do mesmo ID; remover Visualizar e Editar das linhas, sem menu substituto. Editar permanece disponível no detalhe conforme elegibilidade atual. | Formulário, URL direta de edição, cancelamento e foco existentes são preservados. CA-106. |
+| RF-067 | Preservar valores, contagem, vencimento, situação, coleções, busca, filtros e paginação atuais. “Parcelas” mantém conteúdo numérico pagas/total; “Saldo” mantém saldo devedor. | Data da venda continua no detalhe, na busca e na ordenação existente, mesmo sem coluna. CA-107. |
+
+### 8. Regras e dados conceituais
+
+Venda e identificação do cliente já existem; não há novas entidades nem regras
+financeiras. Valor Total preserva o montante atualmente exibido (total-base), sem
+troca silenciosa pelo total efetivo com acréscimos. Quitadas mantêm saldo zero,
+N/N e “Não há parcelas pendentes”. Situação mantém significado financeiro mesmo
+em Inativas/Prejuízo; status administrativo não é redefinido.
+
+### 9. Requisitos não funcionais e restrições
+
+Reutilizar RNF existentes de pt-BR, BRL, datas civis, precisão, privacidade,
+acessibilidade e dois temas. Verificar 1366×768/100% com dez linhas padrão,
+390×844 e zoom nativo 200%; rolagem horizontal fica na tabela, sem ocultar contato
+ou diminuir artificialmente a fonte. Fixtures e evidências públicas são sintéticas.
+Não criar persistência, telemetria ou chamadas adicionais por linha.
+
+### 10. Experiência e estados
+
+O nome continua âncora operável por Tab/Enter com nome acessível contextualizado
+por cliente/ID. Não tornar a linha inteira clicável. Editar no detalhe conserva
+nome acessível e retorno com foco após cancelar. Carregamento, falha, vazio e busca
+sem resultados continuam distintos; navegação/consulta não modifica vendas.
+
+### 11. Critérios de aceite e rastreabilidade
+
+- **CA-104 (RF-064):** dadas vendas nas quatro coleções, quando abrir cada listagem,
+  então os oito cabeçalhos e células seguem a ordem de RF-064, sem colunas Data da
+  venda/Ações e sem Visualizar/Editar nas linhas.
+- **CA-105 (RF-065):** dados contatos conhecidos e legados com cada combinação de
+  ausências, quando listar, então formatar CPF e telefones de 10/11 dígitos sem
+  perder zeros à esquerda e mostrar “Não informado no legado” em cada ausente.
+- **CA-106 (RF-066):** dadas vendas de cada coleção, inclusive homônimos/IDs opacos,
+  quando abrir o nome por teclado e acionar Editar no detalhe, então editar somente
+  o ID selecionado; cancelar retorna ao detalhe sem mutação e com foco apropriado;
+  confirmação válida atualiza identificação nas listas preservando finanças.
+- **CA-107 (RF-067):** dadas vendas com entrada, acréscimos, parcelas pendentes e
+  quitadas, quando buscar, ordenar onde disponível e paginar, então manter totais,
+  N/N, saldo, vencimento, situação e elegibilidade; busca por data continua funcional
+  e o detalhe continua mostrando a data. Falha/vazio/sem resultados não se confundem.
+- **CA-108 (RF-064–067/RNF existentes):** dadas as quatro listas nos dois temas,
+  quando percorrer teclado/viewports/zoom citados, então contatos, foco e controles
+  permanecem acessíveis; no cenário desktop padrão das listas já compactas, dez
+  linhas/paginação continuam visíveis sem rolagem vertical da página.
+
+Matriz: OBJ-001/jornadas existentes → FON-056/057 → RF-064–067 → CA-104–108 →
+TDD/DEC-050 → Change `alteracao-listagem-vendas`.
+
+### 12. Métricas e plano de validação
+
+Meta técnica: quatro de quatro coleções atendem CA-104–108. Testes de componente,
+E2E demo/local e fixture verificaram contratos, navegação, paginação, temas e
+viewports com dados sintéticos; builds demo/local e validação OpenSpec também
+passaram. CA-108 permanece parcialmente pendente porque este ambiente não permitiu
+validar zoom nativo 200%. Não há revisão humana, participante ou aceite de produto
+registrado.
+
+### 13. Dependências e riscos
+
+Dependências: fonte atual já entrega contatos e o detalhe já oferece edição.
+Riscos: testes dependem das ações antigas/índices de células; contato pode alargar
+tabela; homônimos podem levar à venda incorreta se seletores usarem só nome.
+Mitigar com testes por cabeçalho/ID e rolagem acessível, sem dados reais.
+
+### 14. Hipóteses e decisões
+
+Hipóteses menores registradas para revisão: “sem estar escrito pagas/total” altera
+apenas o cabeçalho, não o indicador N/N; CPF/telefone usam a formatação existente;
+Valor Total mantém semântica atual. Não há decisão material bloqueante.
+Os IDs desta revisão não reutilizam RF-056–063/CA-095–103/FON-052–055 observados
+na branch separada `feature/desktop`, sem incorporar aquela Change.
+
+### 15. Entregas e próximos passos
+
+PRD → TDD → proposta/specs/design/tasks → revisão → apply. Apply já foi solicitado;
+resta inspeção manual de zoom nativo 200%. Sem archive/PR enquanto houver tarefa ou
+verificação pendente; archive e PR único somente após conclusão integral.
+
+### 16. Glossário e histórico
+
+Parcelas = pagas/total (ex.: 2/5); Saldo = saldo devedor atual; detalhe = página
+existente, não nova aba/modal. Revisão 01/12/2026 acrescenta FON-056/057,
+RF-064–067 e CA-104–108 sem renumerar nem apagar conteúdo histórico.
 
 ## Dados da planilha para validação privada — 30/11/2026
 
