@@ -2,7 +2,7 @@
 
 Planejamento somente. Todas as tarefas abaixo permanecem pendentes e exigem novo
 pedido de apply após revisão dos artefatos. Referências: PRD RF-064–067/CA-104–108,
-TDD DEC-049/LIST-01–03 e `specs/consulta-vendas/spec.md` desta Change.
+TDD DEC-050/LIST-01–03 e `specs/consulta-vendas/spec.md` desta Change.
 
 ## 1. LIST-01 — Conteúdo compartilhado das quatro listagens
 
