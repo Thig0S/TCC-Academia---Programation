@@ -283,6 +283,22 @@ ou lockfiles:
   `localhost:`; o bundle demonstra providers demo e não contém credencial/endpoint local.
 - Nenhum build nativo/desktop foi executado: a branch desktop requer reconciliação futura.
   Isso não valida a aplicação desktop nem constitui publicação/deploy do Pages.
+## Alteração das quatro listagens — `alteracao-listagem-vendas`
+
+As tabelas compartilhadas de Vendas, Quitadas, Inativas e Prejuízo apresentam
+Cliente, CPF, Telefone, Valor Total, Parcelas, Saldo, Próximo vencimento e Situação.
+CPF/telefone usam os formatadores já adotados no detalhe; campos ausentes do legado
+aparecem como “Não informado no legado”. A coluna Data da venda e a coluna Ações
+foram removidas das tabelas; a data continua disponível no detalhe, na pesquisa e
+na ordenação. O nome segue como link para o detalhe da venda pelo ID, e Editar está
+na página de detalhes. “Parcelas” conserva o indicador numérico pagas/total; “Valor
+Total” mantém o total-base apresentado antes desta mudança e “Saldo” mantém o saldo
+devedor.
+
+As seções históricas abaixo registram screenshots e contratos de versões anteriores
+e não descrevem o contrato atual da tabela. Verificações desta implementação serão
+registradas após sua execução; esta nota não declara testes E2E, inspeção visual ou
+zoom nativo concluídos.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 

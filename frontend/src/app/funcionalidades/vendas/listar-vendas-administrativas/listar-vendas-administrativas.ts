@@ -54,9 +54,6 @@ export class ListarVendasAdministrativas {
       ? 'Vendas preservadas, fora das coleções e dos indicadores operacionais.'
       : 'Cobranças separadas das vendas ativas e dos indicadores operacionais.',
   );
-  protected readonly origem = computed<'inativas' | 'prejuizo'>(() =>
-    this.status() === 'Inativo' ? 'inativas' : 'prejuizo',
-  );
   private readonly colecao = computed(() =>
     this.status() === 'Inativo' ? 'inativas' : 'prejuizos',
   );
