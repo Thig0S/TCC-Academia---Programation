@@ -23,8 +23,9 @@ nas quatro coleções e concentrar a edição na página de detalhes existente.
 
 Fora do escopo: regras financeiras, novos campos/formulários, API/banco,
 importação, relatórios/Visão Geral, empacotamento e pendências da Change desktop.
-A proposta iniciou o planejamento; implementação foi posteriormente autorizada pelo
-pedido explícito de apply e permanece incompleta somente pela inspeção nativa de zoom.
+A implementação foi autorizada pelo pedido explícito de apply e está concluída;
+inspeção manual de zoom nativo 200% foi informada pelo usuário e não reproduzida
+independentemente pelo agente.
 
 ## Capabilities
 
@@ -50,4 +51,5 @@ CA-104–108 → `docs/tdd/tdd.md`, DEC-050/LIST-01–03 → esta Change.
 Os requisitos vigentes de `consulta-vendas` que exigem Visualizar, Editar na linha
 e colunas antigas serão substituídos explicitamente por delta, não ignorados.
 Base: main `470cb85`; branch dedicada `feature/alteracao-listagem-vendas`.
-Sem implementação, testes da aplicação, archive ou PR por concluir o planejamento.
+Change implementada e verificações registradas em `tasks.md`; sincronização/archive
+e PR são etapas finais de entrega, sem autorização para merge.

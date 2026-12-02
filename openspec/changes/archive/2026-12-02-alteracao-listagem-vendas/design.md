@@ -5,7 +5,8 @@
 Motivação em `proposal.md`, Why; contrato observável em
 `specs/consulta-vendas/spec.md`; decisão central em `docs/tdd/tdd.md`, DEC-050.
 PRD RF-064–067 e CA-104–108 sustentam o desenho. Implementação autorizada e
-executada na feature; resta a inspeção nativa de zoom 200% registrada em tasks.md.
+executada na feature; inspeção nativa de zoom 200% foi informada pelo usuário e está
+registrada em tasks.md, sem reprodução independente pelo agente.
 
 Inspeção na main `470cb85`: `TabelaVendas` é compartilhada por abertas, quitadas
 e administrativas (Inativas/Prejuízo); `VendaResumoLeitura.cliente` já contém
@@ -101,11 +102,11 @@ Roadmap: LIST-01 tabela/contatos e testes → LIST-02 navegação/retorno e test
 LIST-03 regressão visual/E2E/builds e evidências. A revisão dos artefatos e o apply
 foram concluídos antes da execução.
 
-Verificações executadas em `frontend/`: unitários 584/584, E2E demo 160/160,
+Verificações finais executadas em `frontend/`: unitários 596/596 em 48 arquivos, E2E demo 168/168,
 E2E local 32/32, fixture de paginação 24/24, build demo/local, Prettier; validação
-OpenSpec estrita e `git diff --check` também passaram. Zoom nativo permanece pendente;
-atalhos Playwright não alteraram a escala em headless ou `--headed`, e não foram
-contados como substituto de inspeção em navegador real.
+OpenSpec estrita e `git diff --check` também passaram. O usuário informou resultado
+esperado em zoom nativo 200%; atalhos Playwright não alteraram a escala em headless ou
+`--headed`, não servindo como reprodução independente da inspeção manual.
 
 Não há migração de dados/API. Entregar o frontend e testes coerentes; atualizar
 `frontend/README.md` com novo contrato sem reescrever evidências históricas como
@@ -115,5 +116,6 @@ trabalho alheio. Cada funcionalidade terá commit próprio com testes/docs/tasks
 
 Após todo o escopo implementado e verificações aplicáveis concluídas: archive
 automático conferido e PR único para main usando o template do repositório.
-Com 12/13 tarefas concluídas, archive e PR aguardam inspeção nativa de zoom; merge
-continua dependendo de autorização explícita.
+Com 13/13 tarefas concluídas, a Change pode ser sincronizada, arquivada e preparada
+para PR. O zoom manual foi informado pelo usuário, sem reprodução independente;
+merge continua dependendo de autorização explícita.

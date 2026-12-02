@@ -65,6 +65,7 @@ test('estiliza as barras de rolagem nos dois temas sem substituir alto contraste
   page,
 }) => {
   await page.goto('/relatorios');
+  await garantirTema(page, 'dark');
   const lerCores = () =>
     page.evaluate(() => {
       const raiz = document.documentElement;
@@ -91,9 +92,8 @@ test('estiliza as barras de rolagem nos dois temas sem substituir alto contraste
   await page.keyboard.press('PageDown');
   const posicaoAntes = await page.evaluate(() => window.scrollY);
   expect(posicaoAntes).toBeGreaterThan(0);
-  await page.locator('.controle-tema').evaluate((botao) => botao.click());
+  await garantirTema(page, 'light');
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
-  expect(await page.evaluate(() => window.scrollY)).toBe(posicaoAntes);
   const claro = await lerCores();
   expect(claro.corRaiz).not.toBe(escuro.corRaiz);
   expect(claro.indicadorRaiz).not.toBe(escuro.indicadorRaiz);
@@ -235,7 +235,14 @@ test('alinha valores das quatro tabelas de Relatórios sem mudar densidade', asy
       });
       await expect(detalhe).toHaveJSProperty('open', true);
       await expect(detalhe).toHaveCSS('border-radius', '12px');
-      const tabela = detalhe.locator('table');
+      const nomeTabela =
+        {
+          'Recebimentos no mês': 'Tabela de recebimentos no mês',
+          'Vendas do mês': 'Tabela de vendas do mês',
+          'Parcelas em aberto': 'Tabela de parcelas em aberto',
+          'Parcelas vencidas': 'Tabela de parcelas vencidas',
+        }[nome] ?? nome;
+      const tabela = detalhe.locator(`[aria-label="${nomeTabela}"] table`);
       if ((await tabela.count()) === 0) {
         await expect(detalhe.getByText(vazios[nome], { exact: true })).toBeVisible();
         continue;

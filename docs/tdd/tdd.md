@@ -145,9 +145,10 @@ não foi interrompido. Testes usam dados sintéticos e não constituem aceite op
 ### 1. Identificação e situação
 
 Technical Design Document da Change `alteracao-listagem-vendas`, baseado no PRD
-RF-064–067/CA-104–108/FON-056/057. Apply autorizado e em execução: tabela,
-navegação e regressões foram implementadas; 12/13 tarefas estão concluídas.
-Inspeção nativa de zoom 200% é a pendência restante. ID preserva DEC-047/048
+RF-064–067/CA-104–108/FON-056/057. Apply autorizado e implementado: tabela,
+navegação e regressões foram concluídas; 13/13 tarefas estão registradas como
+concluídas. O usuário informou inspeção nativa de zoom 200% com resultado esperado;
+o agente não observou nem reproduziu o teste. ID preserva DEC-047/048
 observados na branch independente `feature/desktop`, que não é incorporada aqui.
 
 ### 2. Contexto, objetivos e limites
@@ -257,7 +258,7 @@ Resultados executados após apply:
 | CA-104/105 | Componentes nas quatro rotas: cabeçalhos/células por significado, CPF/telefone 10/11 dígitos e zeros, null independente, só nome como navegação de linha — verificado em testes unitários/E2E |
 | CA-106 | E2E coleção → nome → detalhe → Editar → cancelar/confirmar; homônimos e ID reservado; foco e identificação atualizada sem mutação financeira — verificado nos E2E e testes de edição |
 | CA-107 | Entrada, acréscimos, quitadas, data pesquisável sem coluna, paginação 0/1/11/21, busca/filtro, estados assíncronos — verificado nos testes unitários/E2E |
-| CA-108 | Dois temas, 1366×768, 390×844 e teclado — verificado; zoom nativo 200% permanece pendente, sem substituir por emulação |
+| CA-108 | Dois temas, 1366×768, 390×844 e teclado — verificado; inspeção manual de zoom nativo 200% informada pelo usuário com resultado esperado, sem reprodução independente |
 
 ### 13. Segurança, privacidade e desempenho
 
@@ -271,40 +272,43 @@ local existentes; nenhuma autorização de dados reais. Sem meta temporal medida
 | --- | --- | --- | --- | --- |
 | LIST-01 | Tabela única, contatos/fallback, títulos e remoção de ações/bindings obsoletos; testes unitários correspondentes | Resolvida | CA-104/105/107 cobertos em componentes das quatro coleções | Concluída |
 | LIST-02 | Adaptar testes de entrada em edição para nome → detalhe; testar retorno/foco e confirmação | LIST-01 | CA-106 passa, URL direta e regras preservadas | Concluída |
-| LIST-03 | Adaptar E2E antigo, verificar temas/viewport/zoom, regressões/builds e documentar evidências reais | LIST-01/02; zoom nativo ainda depende de inspeção manual | CA-104–108; limitações explicitadas | Parcial: zoom nativo pendente |
+| LIST-03 | Adaptar E2E antigo, verificar temas/viewport/zoom, regressões/builds e documentar evidências reais | LIST-01/02; inspeção nativa manual informada pelo usuário | CA-104–108; limitações explicitadas | Concluída; zoom informado pelo usuário |
 
 Testes de contato e de edição foram integrados com as verificações da tabela.
-Commits da feature incluem implementação e regressões coerentes. Archive e PR único
-continuam bloqueados pela inspeção de zoom nativo pendente. Merge exige autorização.
+Commits da feature incluem implementação e regressões coerentes. A inspeção de zoom
+foi informada pelo usuário; archive e PR único podem prosseguir após sincronização e
+validações finais. Merge exige autorização.
 Desktop e outros módulos são evolução fora deste roadmap, não dependências implícitas.
 
 ### 15. Registro central da decisão
 
-**DEC-050 — Implementada na feature; inspeção nativa pendente.** Problema: tabela contém ações redundantes
+**DEC-050 — Implementada na feature; inspeção nativa informada pelo usuário.** Problema: tabela contém ações redundantes
 e omite contatos disponíveis. Escolha/alternativas/justificativa na seção 11;
 responsabilidades na seção 5, consequências nos arquivos da seção 7. Origem:
 FON-056/057/058 e RF-064–067. Contrapartida: maior largura potencial, mitigada
 conforme seção 10. Não substitui finanças, formulários ou decisões anteriores;
 modifica apenas contratos visuais/de navegação listados no delta. Validada pela
-seção 12, exceto pela inspeção de zoom nativo 200%. Revisar esta decisão se mudar
+seção 12, incluindo inspeção manual de zoom nativo 200% informada pelo usuário e não reproduzida independentemente. Revisar esta decisão se mudar
 o conteúdo de Parcelas/Valor Total.
 
 ### 16. Riscos, hipóteses e pendências
 
 Seletores antigos e foco dependiam de Editar/Visualizar nas linhas; foram migrados.
 Busca por data passou a usar a data do detalhe, e o contrato visual antigo foi
-substituído por delta MODIFIED. Resta a inspeção nativa 200%, que Playwright não
-conseguiu controlar; está explicitamente pendente e bloqueia archive/PR.
+substituído por delta MODIFIED. Playwright não controla zoom nativo; o resultado
+manual foi fornecido pelo usuário e não constitui observação independente do agente.
 
 ### 17. Rastreabilidade e revisão
 
 RF-064/065 → LIST-01 → CA-104/105; RF-066 → LIST-02 → CA-106;
 RF-067 → LIST-01/03 → CA-107; RNF existentes → LIST-03 → CA-108.
 Todos passam por DEC-050 e `specs/consulta-vendas/spec.md` da Change.
-Verificações reais: `npm test -- --watch=false` (584/584), E2E demo (160/160), E2E
-local (32/32) e fixture de paginação (24/24); builds demo/local, Prettier,
-`git diff --check` e `openspec validate ... --strict` passaram. Zoom nativo 200%
-não foi validado: os atalhos Playwright em headless/`--headed` mantiveram DPR ~1.
+Verificações finais repetidas: `npm test -- --watch=false` (596/596 em 48 arquivos),
+E2E demo (168/168), E2E local (32/32) e fixture de paginação (24/24); builds demo/local, Prettier,
+`git diff --check` e `openspec validate ... --strict` passaram. O usuário informou
+que a inspeção manual em zoom nativo 200% nas mesmas configurações de CA-077 mostrou
+os componentes se comportando como esperado; agente não reproduziu o teste. Os atalhos
+Playwright em headless/`--headed` mantiveram DPR ~1.
 Somente dados sintéticos foram usados; não houve teste desktop nem dados reais.
 
 ### 18. Histórico

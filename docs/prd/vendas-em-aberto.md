@@ -75,7 +75,9 @@ RN-026 e CA-042/043.
 ### 1. Identificação e resumo executivo
 
 Implementação solicitada e autorizada na feature `feature/alteracao-listagem-vendas`;
-12/13 tarefas OpenSpec concluídas, com inspeção em zoom nativo 200% ainda pendente.
+13/13 tarefas OpenSpec concluídas. O usuário informou que a inspeção em zoom nativo
+200% nas configurações previamente documentadas apresentou o comportamento esperado;
+essa evidência não foi reproduzida independentemente pelo agente.
 Simplificar as quatro listagens, tornando CPF e telefone visíveis e concentrando a
 edição em Detalhes da venda. Não há aprovador nominal nem aceite de usabilidade
 registrado.
@@ -186,9 +188,10 @@ TDD/DEC-050 → Change `alteracao-listagem-vendas`.
 Meta técnica: quatro de quatro coleções atendem CA-104–108. Testes de componente,
 E2E demo/local e fixture verificaram contratos, navegação, paginação, temas e
 viewports com dados sintéticos; builds demo/local e validação OpenSpec também
-passaram. CA-108 permanece parcialmente pendente porque este ambiente não permitiu
-validar zoom nativo 200%. Não há revisão humana, participante ou aceite de produto
-registrado.
+passaram. O usuário informou a inspeção nativa em zoom 200% e relatou que os componentes
+se comportaram como esperado, usando as configurações já documentadas para CA-077.
+O agente não observou nem reproduziu independentemente o teste. Não há aceite de
+produto além desse relato.
 
 ### 13. Dependências e riscos
 
@@ -207,9 +210,10 @@ na branch separada `feature/desktop`, sem incorporar aquela Change.
 
 ### 15. Entregas e próximos passos
 
-PRD → TDD → proposta/specs/design/tasks → revisão → apply. Apply já foi solicitado;
-resta inspeção manual de zoom nativo 200%. Sem archive/PR enquanto houver tarefa ou
-verificação pendente; archive e PR único somente após conclusão integral.
+PRD → TDD → proposta/specs/design/tasks → revisão → apply. Apply autorizado e executado;
+inspeção manual de zoom nativo 200% informada pelo usuário. Concluir sincronização,
+validações e archive antes do PR único, registrando que o agente não reproduziu essa
+verificação manual.
 
 ### 16. Glossário e histórico
 

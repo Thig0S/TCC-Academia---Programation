@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test, type ImportacaoSinteticaE2E, type LocalStack } from './local-stack';
+import { garantirTema } from './tema';
 
 interface ResumoApi {
   readonly id: string;
@@ -59,7 +60,7 @@ test('consulta, edita e reconcilia carga sintética no browser após perda de re
   if (!vendaAntes) throw new Error('A venda da fixture sintética não foi encontrada.');
 
   await page.goto('/vendas');
-  await expect(page.locator('.barra-superior')).toContainText('Modo local persistido');
+  await expect(page.locator('header.barra-superior')).toHaveCount(0);
   await expect(page.getByTestId('aviso-demonstracao')).toHaveCount(0);
   await expect(page.getByRole('main')).toContainText('Referência da sessão: 30/04/2027');
   const busca = page.getByLabel('Buscar por nome, CPF, telefone ou data da venda', { exact: true });
@@ -197,8 +198,7 @@ test('consulta, edita e reconcilia carga sintética no browser após perda de re
   const acaoCorrecao = page.locator(`[data-acao-corrigir="${recebimentoIndividual.id}"]`);
   await expect(acaoCorrecao).toBeVisible();
 
-  const seletorTema = page.getByRole('button', { name: 'Tema escuro', exact: true });
-  await seletorTema.click();
+  await garantirTema(page, 'light');
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
   await verificarContraste(page, 'main h1, main h2, main p, main th, main td');
   await capturar(page, testInfo, 'importacao-sintetica-detalhe-claro');

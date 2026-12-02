@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { expect, test, type LocalStack } from './local-stack';
+import { garantirTema } from './tema';
 
 interface DetalheApi {
   readonly resumo: {
@@ -326,11 +327,7 @@ async function selecionarTema(
   page: import('@playwright/test').Page,
   tema: 'dark' | 'light',
 ): Promise<void> {
-  const raiz = page.locator('app-root');
-  if ((await raiz.getAttribute('data-tema')) !== tema) {
-    await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-  }
-  await expect(raiz).toHaveAttribute('data-tema', tema);
+  await garantirTema(page, tema);
 }
 
 async function selecionarMes(page: import('@playwright/test').Page, data: string): Promise<void> {
