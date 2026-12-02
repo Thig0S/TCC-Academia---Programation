@@ -316,6 +316,115 @@ Somente dados sintéticos foram usados; não houve teste desktop nem dados reais
 01/12/2026: inclusão de DEC-050 para nova proposta independente baseada na main
 `470cb85`, sem alterar ou incorporar trabalho não integrado da branch desktop.
 
+## DEC-051 — Centralização de páginas e acesso lateral ao cadastro (02/12/2026)
+
+### Origem e estado
+
+Desenho para PRD/FON-059, RF-068/069 e CA-109/110. O conteúdo atual ocupa a largura
+disponível da área principal; a barra lateral lista Visão Geral, Vendas, Relatórios e
+Configurações, enquanto o cadastro já existe em `/vendas/nova` e tem uma ação na página
+Vendas. A nova entrada de navegação não requer rota ou regra de negócio.
+
+### Decisões técnicas
+
+1. Centralizar o bloco externo (não os textos ou células) de Visão Geral, Vendas Em
+   aberto, Quitadas e Prejuízo com `width: 100%`, `max-width: 80rem` e margens
+   horizontais automáticas. O bloco ocupa toda a largura disponível quando ela é menor
+   que o limite. Não mexer na página Inativas, que não está no escopo confirmado, nem
+   no shell global; aplicar a classe nos templates das quatro páginas selecionadas.
+   Como o template administrativo é compartilhado com Inativas, a centralização nele
+   deve depender do status efetivo `Prejuízo`.
+2. Inserir `Cadastrar Venda` no array de navegação principal entre Visão Geral e Vendas,
+   usando `routerLink` para a rota existente `/vendas/nova` e SVG inline decorativo de
+   criação (por exemplo, folha/formulário com sinal de adição). Preservar a sequência
+   dos quatro módulos, ações de coleções e indicador de página atual; a tela de cadastro
+   mantém Vendas visualmente ativo quando aplicável. Manter a ação “Nova venda” na
+   listagem para não remover um acesso já usado. Como a rota do novo link é distinta da
+   rota exata de Vendas, usar seletor CSS relacional `:has()` para destacar Vendas como
+   contexto quando Cadastrar Venda está ativo; `aria-current="page"` continua somente
+   no destino exato do cadastro.
+3. Cobrir ordem, rótulo, destino, foco e estado ativo em testes Angular de shell/rotas.
+   Usar E2E geométrico com dados sintéticos nos dois temas em 1920×1080 (para verificar
+   o limite e o centro), 1366×768 e 390×844 (para responsividade/overflow). Medir o
+   contêiner de página em relação à área principal, não ao viewport inteiro que inclui
+   a barra lateral; conferir que o conteúdo interno continua alinhado para leitura.
+4. Não alterar APIs, coleções, contratos, cálculos, fontes de dados, estados vazios,
+   navegação de dados nem composições de build. Regressão deve preservar demo e modo
+   local; o build Pages continua servindo o mesmo base path/rotas.
+
+### Roadmap
+
+| Fase | Entrega | Verificação |
+| --- | --- | --- |
+| UI-01 | Atualizar PRD, esta decisão e Change SDD | Rastreabilidade e `openspec validate --strict` antes de código |
+| UI-02 | Centralizar os blocos selecionados e adicionar link Cadastrar Venda | Testes de template/navegação e E2E de geometria/rotas |
+| UI-03 | Regressão visual, builds e registro de evidências | Dois temas/viewports, demo/local/build Pages, format e `git diff --check` |
+
+### Limites
+
+O usuário autorizou avaliação nesta worktree `deploy/github-pages` e pediu que não
+sejam feitos commits sem autorização posterior. O artefato será mantido localmente,
+sem atualizar diretamente o conteúdo publicado nem executar deploy remoto. Esta
+decisão não amplia o escopo da Change `deploy-github-pages`.
+
+### Rastreabilidade
+
+FON-059 → RF-068/069 → CA-109/110 → DEC-051 → Change
+`centralizar-conteudo-e-cadastro-venda`. O formulário e o destino já existentes são
+reutilizados; testes devem demonstrar o comportamento alterado, sem alegar deploy ou
+aceite de publicação.
+
+### Resultado da implementação e verificação (02/12/2026)
+
+Implementada na `deploy/github-pages`, sem commits. As quatro páginas usam limite
+`max-w-7xl` (80rem); o template compartilhado aplica-o somente ao status Prejuízo.
+“Cadastrar Venda” abre o formulário existente, e o link Vendas recebe destaque visual
+contextual sem receber `aria-current` nessa rota.
+
+Verificações: testes Angular **597/597**; E2E da Change **6/6**, incluindo os três
+viewports (1920×1080, 1366×768, 390×844), temas claro/escuro, geometria e preservação
+de Inativas; Prettier direcionado, `git diff --check` e build de produção com o base
+path Pages aprovados. Não foi executado deploy remoto.
+
+## DEC-052 — Reversão da centralização, preservando navegação de cadastro (02/12/2026)
+
+### Origem e estado
+
+Solicitação FON-060: reverter somente a centralização recente de Visão Geral, Em aberto,
+Quitadas e Prejuízo, mantendo “Cadastrar Venda” na barra lateral. DEC-051 e o Change
+arquivado `centralizar-conteudo-e-cadastro-venda` permanecem como registro histórico; esta
+decisão os supersede apenas quanto à centralização visual.
+
+### Decisões técnicas
+
+1. Remover dos templates os wrappers, classes `max-w-7xl`/`mx-auto` e marcadores E2E
+   introduzidos para centralizar as quatro páginas. Não alterar seus conteúdos nem a
+   página Inativas, que já não recebia a centralização.
+2. Manter o item, ícone SVG, ordem, rota `/vendas/nova`, `aria-current`, foco e destaque
+   contextual de Vendas. A ação existente “Nova venda” permanece. Preservar testes de
+   navegação do item e remover somente cenários geométricos da centralização.
+3. Remover a regra de centralização da capability `temas-visuais`, mantendo intacto o
+   requisito independente de navegação/cadastro em `navegacao-aplicacao`.
+4. Nenhuma alteração de rotas, API, regras, dados, temas, build/deploy ou dependências.
+
+### Verificação e limites
+
+Executar testes Angular, E2E de navegação e regressão visual/responsiva nos dois temas e
+três viewports; confirmar ausência dos wrappers e preservação do item Cadastrar Venda.
+Atualizar PRD, TDD, Change SDD e README com os resultados reais. Permanecer em
+`deploy/github-pages`; não fazer commits nem deploy remoto.
+
+### Resultado da implementação (02/12/2026)
+
+Removidos os wrappers de centralização das quatro páginas e os casos E2E geométricos;
+preservado o E2E de teclado/rota em `cadastrar-venda.spec.ts` e o destaque visual
+contextual de Vendas. A busca nos templates selecionados não encontra mais o marcador
+ou classes do wrapper.
+
+Verificações: testes Angular **597/597**; E2E de cadastro **2/2** (1366×768 e 390×844);
+Prettier, `git diff --check` e build de produção com base path Pages aprovados. Não
+houve deploy ou commit.
+
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
 ### Estado e origem

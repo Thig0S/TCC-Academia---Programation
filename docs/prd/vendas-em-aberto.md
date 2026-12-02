@@ -1,5 +1,58 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Reverter centralização do conteúdo e manter acesso ao cadastro — 02/12/2026
+
+**Fonte FON-060:** pedido explícito do usuário nesta conversa.
+
+**RF-070 — Preservar alinhamento original do conteúdo:** Visão Geral e as listas Vendas
+Em aberto, Quitadas e Prejuízo SHALL voltar ao layout anterior à centralização descrita
+em RF-068. A largura e o alinhamento dos blocos SHALL seguir o fluxo original da área
+principal, sem limite máximo ou centralização introduzidos por RF-068. Esta revisão não
+altera conteúdo, dados, comportamento responsivo existente nem o acesso lateral ao
+cadastro estabelecido em RF-069.
+
+**CA-111:** em 1920×1080, 1366×768 e 390×844, as quatro páginas apresentam novamente o
+layout sem wrapper de centralização; não há overflow horizontal introduzido. “Cadastrar
+Venda” continua entre “Visão Geral” e “Vendas”, abre `/vendas/nova` e mantém foco/estado
+acessíveis.
+
+Rastreabilidade: FON-060 → RF-070/CA-111 → TDD/DEC-052 → Change
+`reverter-centralizacao-conteudo`. RF-070 supersede somente RF-068/CA-109; RF-069/CA-110
+permanece vigente.
+
+## Centralização do conteúdo e acesso direto ao cadastro — 02/12/2026
+
+**Fonte FON-059:** pedido explícito do usuário nesta conversa, confirmado no Harness.
+Em telas largas, o conteúdo de Visão Geral e das coleções Em aberto, Quitadas e
+Prejuízo deve ficar centralizado no espaço principal; o alinhamento do conteúdo interno
+continua favorecendo leitura. A navegação lateral deve oferecer acesso direto ao
+cadastro entre Visão Geral e Vendas.
+
+**RF-068 — Bloco principal centralizado:** Visão Geral e as páginas de Vendas Em aberto,
+Quitadas e Prejuízo SHALL apresentar seu bloco de conteúdo centralizado horizontalmente
+na área principal, com largura máxima responsiva e uso da largura disponível em telas
+menores. Textos, tabelas e controles mantêm alinhamento interno legível; dados, rotas e
+regras comerciais não mudam. A página Inativas não faz parte deste recorte.
+
+**RF-069 — Acesso lateral a Cadastrar Venda:** a navegação principal SHALL exibir o item
+“Cadastrar Venda” entre “Visão Geral” e “Vendas”, com ícone decorativo relacionado a
+criação/preenchimento e destino para a rota existente `/vendas/nova`. O destino deve
+funcionar por mouse e teclado, indicar a página atual e preservar o contexto visual de
+Vendas. A ação “Nova venda” que já existe na página Vendas permanece disponível.
+
+**CA-109:** em viewport largo, o bloco de cada página indicada em RF-068 fica alinhado
+ao centro da área principal, com margens laterais equilibradas e limite máximo de
+largura; em 1366×768 não perde espaço disponível e em 390×844 ocupa a largura útil sem
+overflow horizontal. Texto e tabela continuam alinhados para leitura nos dois temas.
+
+**CA-110:** a ordem lateral é Visão Geral, Cadastrar Venda, Vendas, Relatórios e
+Configurações. Acionar Cadastrar Venda abre `/vendas/nova` e o formulário existente;
+teclado, foco e indicação de página atual permanecem acessíveis, e a ação Nova venda
+em Vendas continua funcionando.
+
+Rastreabilidade: FON-059 → RF-068/069 → CA-109/110 → TDD/DEC-051 → Change
+`centralizar-conteudo-e-cadastro-venda`.
+
 ## Ajuste da interface e tema principal — 01/12/2026
 
 **Fonte FON-052:** solicitação explícita do usuário nesta conversa. Esta atualização

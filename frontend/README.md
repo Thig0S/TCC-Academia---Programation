@@ -1,5 +1,24 @@
 # Base técnica — Vendas em Aberto
 
+## Reversão da centralização do conteúdo — 02/12/2026
+
+Revertidos os wrappers e limites de largura que centralizavam Visão Geral, Em aberto,
+Quitadas e Prejuízo. O conteúdo voltou ao fluxo original da área principal. O item
+“Cadastrar Venda” permanece na lateral na posição entre Visão Geral e Vendas, abrindo
+`/vendas/nova`; o contexto visual de Vendas e a ação “Nova venda” da lista foram
+preservados. Os testes geométricos da centralização foram removidos; o E2E de navegação
+foi mantido em `e2e/cadastrar-venda.spec.ts`.
+
+Verificações em 02/12/2026:
+
+- `npx ng test --watch=false` — 48 arquivos, **597/597 testes aprovados**.
+- `PLAYWRIGHT_DEMO_UI_PORT=4201 npx playwright test e2e/cadastrar-venda.spec.ts
+  --project=chromium-1366x768 --project=chromium-390x844` — **2/2 aprovados**, rota,
+  ordem, teclado/foco, `aria-current`, contexto Vendas e ação da listagem.
+- Prettier direcionado, `git diff --check` e build production com base
+  `/TCC-Academia---Programation/` — aprovados. A porta 4200 já estava ocupada; o E2E
+  usou 4201 sem encerrar ou reutilizar o servidor existente. Sem deploy remoto.
+
 ## Publicação isolada no GitHub Pages — 02/12/2026
 
 A demonstração web é publicada exclusivamente pela branch `deploy/github-pages`;
@@ -34,6 +53,32 @@ e o seed volta ao recarregar. As interações permanecem habilitadas na demonstr
 - O runner emitiu aviso de depreciação de Node 20 para versões atuais de `actions/checkout@v4`, `actions/setup-node@v4` e ações internas de upload; o job executou com Node 24 e concluiu. A atualização dessas actions fica fora do escopo desta publicação.
 
 Esta entrega confirma o deploy da demonstração, não a validação da versão desktop.
+
+## Centralização de conteúdo e atalho de cadastro — 02/12/2026
+
+Os blocos de Visão Geral, Em aberto, Quitadas e Prejuízo agora têm largura máxima de
+80rem e margens automáticas no espaço principal; textos e tabelas preservam o
+alinhamento de leitura. No componente compartilhado, a classe é aplicada somente à rota
+Prejuízo; Inativas mantém a largura anterior. “Cadastrar Venda” aparece entre Visão
+Geral e Vendas, direciona ao formulário `/vendas/nova`, tem indicação própria de página
+atual, e Vendas permanece destacado visualmente como contexto. A ação “Nova venda” foi
+preservada.
+
+Verificações em 02/12/2026:
+
+- `npx ng test --watch=false` — 48 arquivos, **597/597 testes aprovados**.
+- `PLAYWRIGHT_DEMO_UI_PORT=4201 npx playwright test e2e/centralizar-conteudo.spec.ts
+  --project=chromium-1366x768 --project=chromium-390x844` — **6/6 aprovados**. Os dois
+  casos de geometria percorrem 1920×1080, 1366×768 e 390×844 nos temas claro/escuro,
+  medindo o centro em relação a `<main>`, max-width de 1280 px, alinhamento interno e
+  ausência de overflow; verificam também que Inativas não recebe limite. Navegação de
+  teclado, rota, `aria-current`, contexto visual e ação “Nova venda” aprovados.
+- A porta padrão 4200 já estava ocupada; a execução usou a porta isolada 4201, sem
+  encerrar ou reutilizar o servidor existente. Os dados E2E são sintéticos. Nenhum
+  deploy remoto foi executado nesta alteração.
+- Prettier `--check` nos templates, navegação, teste Angular e E2E — aprovado; `git diff
+  --check` — aprovado; `npx ng build --configuration production
+  --base-href=/TCC-Academia---Programation/` — aprovado (bundle inicial 361,26 kB).
 
 ## Apply `refinar-relatorios-page` — baseline visual — 01/12/2026
 

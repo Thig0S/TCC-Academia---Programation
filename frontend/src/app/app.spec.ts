@@ -45,7 +45,7 @@ describe('Estrutura navegável', () => {
     expect(pagina.querySelector('.perfil')?.textContent).toContain('Administrador');
     expect(pagina.textContent?.toLowerCase()).not.toMatch(/protótipo|demonstração|avaliação/);
     expect(pagina.querySelectorAll('form, input').length).toBe(0);
-    expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(4);
+    expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(5);
   });
 
   it('marca somente Quitadas como página atual e mantém Vendas visualmente ativo', async () => {
@@ -53,6 +53,32 @@ describe('Estrutura navegável', () => {
     expect(pagina.querySelectorAll('[aria-current="page"]').length).toBe(1);
     expect(pagina.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Quitadas');
     expect(pagina.querySelector('.modulo-ativo > a')?.textContent).toContain('Vendas');
+  });
+
+  it('oferece Cadastrar Venda entre Visão Geral e Vendas e mantém o contexto ativo', async () => {
+    const { fixture, pagina } = await renderizar('/visao-geral');
+    const itens = Array.from(pagina.querySelectorAll('app-barra-navegacao nav > div > a'));
+    expect(itens.map((item) => item.textContent?.trim())).toEqual([
+      'Visão Geral',
+      'Cadastrar Venda',
+      'Vendas',
+      'Relatórios',
+      'Configurações',
+    ]);
+
+    const cadastrar = itens[1] as HTMLAnchorElement;
+    expect(cadastrar.getAttribute('href')).toBe('/vendas/nova');
+    cadastrar.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(pagina.querySelector('h1')?.textContent).toBe('Nova venda');
+    expect(pagina.querySelectorAll('[aria-current="page"]').length).toBe(1);
+    expect(pagina.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+      'Cadastrar Venda',
+    );
+    expect(pagina.querySelector('app-barra-navegacao a[href="/vendas"]')).not.toBeNull();
+    expect(pagina.querySelector('main form button[type="submit"]')).not.toBeNull();
   });
 
   it.each([
