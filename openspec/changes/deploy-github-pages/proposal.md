@@ -11,6 +11,7 @@ A demonstração pública precisa permanecer separada da versão desktop em vali
 - Manter Pages via GitHub Actions e restringir o ambiente à nova branch.
 - Preservar dados sintéticos e estado em memória, sem backend ou dados reais.
 - Publicar a branch sem PR/merge na `main`, por determinação explícita do solicitante; preservar `feature/github-pages-deploy` e retomar desktop separadamente após a publicação.
+- Registrar `main` como linha de integração da versão final desktop para validação, evoluída por feature branches e PRs próprios, sem receber merge da branch demonstrativa. Essa definição não comprova integração nem validação desktop e não amplia o escopo de implementação desta Change.
 
 Fora do escopo: deploy de outras branches/PRs, merge na `main`, implementação desktop, backend, domínio próprio, secrets adicionais e alterações de produto não necessárias à publicação.
 

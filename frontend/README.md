@@ -1,5 +1,39 @@
 # Base técnica — Vendas em Aberto
 
+## Publicação isolada no GitHub Pages — 02/12/2026
+
+A demonstração web é publicada exclusivamente pela branch `deploy/github-pages`;
+essa branch não deve ser integrada à `main`. A `main` permanece como linha de
+integração da versão final desktop, com trabalho em feature branches próprias e PRs.
+O workflow `.github/workflows/deploy-pages.yml` executa por `push` nessa branch,
+com guarda de referência nos jobs, build Angular `production`, base
+`/TCC-Academia---Programation/` e fallback `404.html`. O artefato não inclui a
+pasta local `desktop/`, ignorada pelo `.gitignore`.
+
+O Pages usa a fonte `GitHub Actions`; em 02/12/2026 a política do ambiente
+`github-pages` foi alterada de `main` para somente `deploy/github-pages`. O workflow
+antigo existente na `main` não foi modificado: poderá iniciar por push nessa branch,
+mas a política do ambiente impede que publique. A política remota não substitui a
+guarda do workflow nesta branch.
+
+O build padrão usa `FonteVendasDemonstracao`: seed sintético, sem backend comercial,
+SQLite, credenciais próprias ou persistência no navegador; alterações são da sessão
+e o seed volta ao recarregar. As interações permanecem habilitadas na demonstração.
+
+### Evidências da publicação
+
+- Branch `deploy/github-pages`; commit publicado `590dbb8e348c1b9a7f62d16f48671023f8b1ad4a`.
+- Actions run [46817440002](https://github.com/Thig0S/TCC-Academia---Programation/actions/runs/46817440002): build e deploy concluídos com sucesso. GitHub Deployment `8217535041` aponta para a mesma branch/SHA.
+- URL HTTPS: <https://thig0s.github.io/TCC-Academia---Programation/>.
+- Acesso direto à rota `/vendas` renderizou a tela e os nove registros sintéticos; o servidor do Pages responde HTTP 404 para a rota direta, mas entrega `404.html` e o Angular resolve a rota. O documento inicial e os assets (incluindo logo) responderam, assets HTTP 200.
+- `npm.cmd test -- --watch=false`: 48 arquivos e 596 testes aprovados.
+- `npx.cmd playwright test e2e/demonstracao-inicial.spec.ts --grep "abre e recarrega em contexto limpo sem dados externos ou persistência"` com porta 4316: 2/2 viewports aprovados; sem requisições comerciais ou persistência após reload.
+- `npm.cmd run build -- --configuration production --base-href=/TCC-Academia---Programation/`: aprovado; `404.html` gerado pelo workflow corresponde ao `index.html`; logo servida pelo subcaminho.
+- `git check-ignore -v` confirmou arquivos fonte e artefatos sob `desktop/` ignorados, sem removê-los do disco.
+- O runner emitiu aviso de depreciação de Node 20 para versões atuais de `actions/checkout@v4`, `actions/setup-node@v4` e ações internas de upload; o job executou com Node 24 e concluiu. A atualização dessas actions fica fora do escopo desta publicação.
+
+Esta entrega confirma o deploy da demonstração, não a validação da versão desktop.
+
 ## Apply `refinar-relatorios-page` — baseline visual — 01/12/2026
 
 Antes de editar a tela nesta Change, Relatórios foi aberto em servidor local (`ng serve`

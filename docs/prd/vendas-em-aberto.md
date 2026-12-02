@@ -1650,6 +1650,15 @@ de integração, restrita à publicação demonstrativa. Preservar a branch anti
 `feature/github-pages-deploy`. A versão desktop será retomada separadamente após a
 publicação, sem incorporar automaticamente ajustes exclusivos do Pages.
 
+**Separação das linhas de entrega confirmada pelo solicitante:**
+`deploy/github-pages` é a linha permanente da demonstração web com dados sintéticos;
+`main` passa a ser a linha de integração da versão final desktop para validação.
+A evolução desktop ocorrerá em feature branches próprias, integradas à `main` por
+PR após o fluxo PRD → TDD → SDD e verificações aplicáveis; merge continua dependendo
+de autorização explícita. Não desenvolver diretamente na `main`. Esta decisão
+documenta o destino das linhas, não comprova que a versão desktop já foi integrada,
+concluída ou validada. Não haverá merge da branch de demonstração na `main`.
+
 **Escopo e aceite vigentes:** publicar automaticamente por push somente em
 `deploy/github-pages`; execução manual também limitada a essa referência. Servir o
 build demonstrativo existente com dados sintéticos e estado em memória, sem API

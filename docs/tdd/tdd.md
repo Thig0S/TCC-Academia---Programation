@@ -3019,6 +3019,12 @@ como contrato executável de migração.
 **Base vigente:** PRD “Publicação demonstrativa no GitHub Pages”, revisão de
 02/12/2026; Change `deploy-github-pages`. Branch permanente `deploy/github-pages`,
 sem PR/merge para `main`; preservar a branch anterior e o trabalho local desktop.
+`main` é a linha de integração da versão final desktop destinada à validação;
+desenvolver essa versão em feature branches próprias e integrá-las por PR, seguindo
+PRD → TDD → SDD, verificações e autorização explícita para merge. A branch do Pages
+é independente e não será mesclada na `main`. Definir esses papéis não significa
+que o desktop já esteja integrado, concluído ou validado, nem autoriza implementá-lo
+nesta revisão documental.
 
 **Decisões vigentes:** alterar o filtro `push` do workflow existente para
 `deploy/github-pages` e adicionar guarda por `github.ref` aos jobs de build/deploy,

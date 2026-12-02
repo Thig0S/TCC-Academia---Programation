@@ -34,6 +34,16 @@ A aplicação publicada SHALL usar a composição demonstrativa com seed sintét
 - **WHEN** a publicação demonstrativa é concluída
 - **THEN** suas alterações exclusivas permanecem na branch de deploy e não são integradas automaticamente à versão desktop ou à `main`
 
+### Requirement: Linhas de entrega separadas para demonstração e desktop
+
+O projeto SHALL manter `deploy/github-pages` como linha da demonstração web sintética e `main` como linha de integração da versão final desktop para validação. A evolução desktop SHALL ocorrer em feature branches próprias, com PRD, TDD, SDD, verificações e PR para `main`; o merge exige autorização explícita. A branch demonstrativa SHALL NOT ser mesclada na `main`.
+
+#### Scenario: Retomada da versão final desktop
+
+- **WHEN** o desenvolvimento desktop é retomado após a publicação da demonstração
+- **THEN** seu trabalho ocorre em feature branch própria para posterior PR à `main`, sem desenvolvimento direto nela nem merge da branch do Pages
+- **AND** a definição dessas linhas não é apresentada como evidência de integração ou validação desktop já realizadas
+
 ### Requirement: Artefato estático acessível sob URL de projeto
 
 A publicação SHALL servir a aplicação e seus recursos usando o subcaminho do repositório no GitHub Pages.
