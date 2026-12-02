@@ -320,6 +320,46 @@ describe('Listas de vendas', () => {
     }
   });
 
+  it('abre o detalhe correto pelo nome nas quatro coleções e mantém Editar no detalhe', async () => {
+    const servico = TestBed.inject(ServicoDemonstracao);
+    const vendaInativa = servico.abertas()[0];
+    const vendaPrejuizo = servico.abertas()[1];
+    expect(servico.alterarStatus({ vendaId: vendaInativa.id, status: 'Inativo' }).tipo).toBe(
+      'sucesso',
+    );
+    expect(servico.alterarStatus({ vendaId: vendaPrejuizo.id, status: 'Prejuízo' }).tipo).toBe(
+      'sucesso',
+    );
+    const destinos = [
+      { rota: '/vendas', venda: servico.abertas()[0] },
+      { rota: '/vendas/quitadas', venda: servico.quitadas()[0] },
+      { rota: '/vendas/inativas', venda: servico.inativas()[0] },
+      { rota: '/vendas/prejuizo', venda: servico.prejuizos()[0] },
+    ];
+
+    const harness = await RouterTestingHarness.create(destinos[0].rota);
+    for (const [indice, destino] of destinos.entries()) {
+      if (indice > 0) await harness.navigateByUrl(destino.rota);
+      await harness.fixture.whenStable();
+      expect(harness.routeNativeElement?.querySelector('tbody'), destino.rota).not.toBeNull();
+      const linkCliente =
+        harness.routeNativeElement!.querySelector<HTMLAnchorElement>('tbody th a')!;
+      expect(linkCliente.getAttribute('aria-label')).toContain(destino.venda.cliente.nome);
+      expect(linkCliente.getAttribute('aria-label')).toContain(destino.venda.id);
+      linkCliente.click();
+      await harness.fixture.whenStable();
+
+      const detalhe = harness.routeNativeElement!;
+      expect(detalhe.querySelector('h1')?.textContent).toContain('Detalhes da venda');
+      expect(detalhe.textContent).toContain(destino.venda.cliente.nome);
+      const editar = [...detalhe.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
+        link.textContent?.trim().includes('Editar'),
+      );
+      expect(editar?.getAttribute('href')).toContain(encodeURIComponent(destino.venda.id));
+      expect(detalhe.querySelector('tbody a')).toBeNull();
+    }
+  });
+
   it('expõe carregamento e só apresenta vazio depois da resposta bem-sucedida', async () => {
     const fonte = criarFonteFake({ abertas: 0, quitadas: 0, inativas: 0, prejuizos: 0 });
     const resposta = new Subject<ColecaoVendasLeitura>();

@@ -603,7 +603,7 @@ test('alinha valores monetários e recuos das consultas abertas e quitadas', asy
           'border-radius',
           nome === 'vendas' ? '12px' : '8px',
         );
-        for (const nomeColuna of ['Valor total', 'Saldo devedor']) {
+        for (const nomeColuna of ['Valor Total', 'Saldo']) {
           await expect(tabela.getByRole('columnheader', { name: nomeColuna })).toHaveCSS(
             'text-align',
             'right',
@@ -611,7 +611,7 @@ test('alinha valores monetários e recuos das consultas abertas e quitadas', asy
         }
         const primeiraLinha = tabela.locator('tbody tr').first();
         for (const indice of [2, 4]) {
-          const valor = primeiraLinha.locator('td').nth(indice - 1);
+          const valor = primeiraLinha.locator('td').nth(indice);
           await expect(valor).toHaveCSS('text-align', 'right');
           const estilos = await valor.evaluate((elemento) => {
             const estilo = getComputedStyle(elemento);

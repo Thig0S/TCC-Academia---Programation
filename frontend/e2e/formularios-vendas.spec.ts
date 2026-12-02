@@ -217,9 +217,11 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
     await page.goto('/vendas');
     await garantirTema(page, tema as 'dark' | 'light');
     await page
-      .getByRole('link', { name: /Editar dados do cliente da venda de/ })
+      .getByRole('table', { name: 'Vendas em aberto' })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
+    await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await expect(page.getByRole('heading', { name: 'Editar dados do cliente' })).toBeVisible();
     const edicao = await page.screenshot({
       path: testInfo.outputPath(`edicao-${tema}.png`),
@@ -231,7 +233,7 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
     await garantirTema(page, tema as 'dark' | 'light');
     await page
       .getByRole('table', { name: 'Vendas em aberto' })
-      .getByRole('link', { name: /Visualizar venda de/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
     const detalhe = await page.screenshot({
@@ -354,7 +356,7 @@ test('paga parcelas individualmente e reconcilia quitação', async ({ page }) =
     await page.locator('#busca-vendas-quitadas').fill('Cliente DEMO E2E recebimento');
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await page
-      .getByRole('link', { name: /Visualizar venda de Cliente DEMO E2E recebimento/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente DEMO E2E recebimento/ })
       .click();
     await expect(page).toHaveURL(id);
   }
@@ -530,7 +532,7 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
   }) => {
     await page.goto(origem);
     await page
-      .getByRole('link', { name: /Visualizar venda de/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
     const dados = page.locator('section[aria-labelledby="dados-financeiros"]');
@@ -556,9 +558,10 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
       })
       .click();
     await page
-      .getByRole('link', { name: /Editar dados do cliente da venda/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
+    await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByLabel('CPF', { exact: true }).fill('11111111111');
     await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page.getByLabel('CPF', { exact: true })).toBeFocused();
@@ -580,11 +583,12 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
       .getByLabel('Buscar por nome, CPF, telefone ou data da venda', { exact: true })
       .fill('E2E editado');
     await expect(page.locator('tbody tr')).toHaveCount(1);
+    await page.getByRole('link', { name: /Abrir detalhes da venda de.*E2E editado/ }).click();
     await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${origem}$`));
+    await expect(page).toHaveURL(detalhe);
     await expect(
-      page.getByRole('link', { name: /Editar dados do cliente da venda.*E2E editado/ }),
+      page.getByRole('link', { name: /Editar dados do cliente da venda/ }),
     ).toBeFocused();
   });
 }
@@ -1091,7 +1095,9 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
       .getByRole('navigation', { name: 'Navegação principal' })
       .getByRole('link', { name: 'Vendas', exact: true })
       .click();
-    await page.getByRole('link', { name: new RegExp(`Visualizar venda de ${nome}`) }).click();
+    await page
+      .getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) })
+      .click();
     await expect(page.getByRole('heading', { name: 'Detalhes da venda' })).toBeVisible();
     const acoesPagar = page.locator('[data-acao-pagar]');
     for (let pagamentosRestantes = 3; pagamentosRestantes > 0; pagamentosRestantes--) {
@@ -1165,7 +1171,7 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
     const vendaQuitada = page.locator('tbody tr').filter({ hasText: nome });
     await expect(vendaQuitada).toHaveCount(1);
     await vendaQuitada
-      .getByRole('link', { name: /Visualizar venda de Cliente DEMO FASE007 integrado/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente DEMO FASE007 integrado/ })
       .click();
     const dadosFinanceiros = page.locator('section[aria-labelledby="dados-financeiros"]');
     const antesEdicao = await dadosFinanceiros.innerText();
@@ -1352,7 +1358,7 @@ test('concilia correção mensal, status, posições atuais e descarte da sessã
     .getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('link', { name: 'Vendas', exact: true })
     .click();
-  await page.getByRole('link', { name: new RegExp(`Visualizar venda de ${nome}`) }).click();
+  await page.getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) }).click();
   const confirmarStatus = async (acao: string) => {
     await page.getByRole('button', { name: acao, exact: true }).click();
     const dialogo = page.getByRole('dialog', { name: 'Confirmar mudança de status' });

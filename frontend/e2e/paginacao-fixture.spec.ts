@@ -63,7 +63,9 @@ test('mede coleções de 0, 1, 10, 11 e 21 vendas nos dois temas', async ({ page
         Math.min(10, quantidade),
       );
       if (quantidade === 21) {
-        const valores = page.locator('app-tabela-vendas tbody tr td:nth-of-type(2)');
+        const valores = page.locator(
+          'app-tabela-vendas tbody tr td:nth-of-type(3), app-tabela-vendas tbody tr td:nth-of-type(5)',
+        );
         const textos = await valores.allTextContents();
         expect(new Set(textos.map((texto) => texto.trim())).size).toBeGreaterThan(1);
         for (const valor of await valores.all()) {
@@ -415,8 +417,7 @@ test('registra baseline visual do piloto em Vendas e Quitadas', async ({ page },
       }
       const tabela = page.locator('app-tabela-vendas table');
       await expect(tabela).toBeVisible();
-      const medidas = await page.evaluate(() => {
-        const tabela = document.querySelector('app-tabela-vendas table')!;
+      const medidas = await tabela.evaluate((tabela) => {
         const regiao = tabela.parentElement!;
         const linhas = [...tabela.querySelectorAll('tbody tr')];
         const rodape = document.querySelector('app-paginacao-vendas')!;
@@ -552,7 +553,7 @@ test('mostra dez parcelas e blocos de cliente/venda em ambos os temas e viewport
     await expect(page.getByRole('status').first()).toContainText('1 venda encontrada');
     await page
       .getByRole('table', { name: 'Vendas quitadas' })
-      .getByRole('link', { name: /Visualizar venda de Cliente Fixture Detalhe Dez/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente Fixture Detalhe Dez/ })
       .click();
     const parcelas = page.getByRole('region', { name: 'Parcelas da venda' });
     const tabela = page.getByRole('table', {
@@ -652,7 +653,7 @@ test('mantém parcelas excedentes em região rolável interna e operável por te
     await expect(page.getByRole('status').first()).toContainText('1 venda encontrada');
     await page
       .getByRole('table', { name: 'Vendas quitadas' })
-      .getByRole('link', { name: /Visualizar venda de Cliente Fixture Detalhe Onze/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente Fixture Detalhe Onze/ })
       .click();
     const regiao = page.getByRole('region', { name: 'Parcelas da venda' });
     await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(11);
