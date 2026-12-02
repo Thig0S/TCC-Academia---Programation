@@ -225,17 +225,23 @@ describe('Edição dos quatro campos do cliente pela UI', () => {
 
   it.each(['/vendas', '/vendas/quitadas'])('cancela para o acionador em %s', async (origem) => {
     const harness = await RouterTestingHarness.create(origem);
-    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+    const linkCliente = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+      'tbody th a[href*="/vendas/"]',
+    )!;
+    const destinoDetalhe = linkCliente.getAttribute('href');
+    linkCliente.click();
+    await harness.fixture.whenStable();
+    const linkEditar = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
       'a[data-foco-formulario^="editar-"]',
     )!;
-    const chave = link.dataset['focoFormulario'];
-    link.click();
+    const chave = linkEditar.dataset['focoFormulario'];
+    linkEditar.click();
     await harness.fixture.whenStable();
     [...harness.routeNativeElement!.querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Cancelar'))!
       .click();
     await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe(origem);
+    expect(TestBed.inject(Router).url).toBe(destinoDetalhe);
     expect(TestBed.inject(RetornoFormulario).consumir()).toBe(chave);
   });
 });

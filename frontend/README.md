@@ -304,6 +304,10 @@ test:e2e:paginacao-fixture` (24/24, incluindo coleções 0/1/10/11/21); e `npm r
 test:e2e:local` (32/32). Para evitar o servidor alheio que ocupa 4200, os E2E demo e
 local foram executados com `PLAYWRIGHT_DEMO_UI_PORT=4310` e
 `PLAYWRIGHT_LOCAL_UI_PORT=4311`; a fixture de paginação usa a porta isolada 4301.
+Regressão integrada: `npm test -- --watch=false` (47 arquivos, 584/584); build demo
+(`npm run build`) e build local (`npm exec ng -- build --configuration local`)
+concluídos; `npm run format:check`, `openspec validate alteracao-listagem-vendas
+--strict` e `git diff --check` aprovados.
 Os cenários automatizados incluem leitura por tema/viewport, teclado, foco, região
 de scroll e paginação; não substituem aceite visual manual. Inspeção de zoom nativo
 200% ainda não foi validada: o atalho `Control+Equal` em Chromium Playwright,
