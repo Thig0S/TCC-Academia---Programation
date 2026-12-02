@@ -325,6 +325,16 @@ describe('Avisos do piloto desktop', () => {
     expect(dialogo.open).toBe(false);
     expect(document.activeElement).toBe(controleTema);
     expect(TestBed.inject(ControleConfirmacoes).estado().tipo).toBe('enviando');
+
+    expect(app.tratarPedidoFechamento()).toBe(true);
+    await fixture.whenStable();
+    const continuar = [...dialogo.querySelectorAll('button')].find((botao) =>
+      botao.textContent?.includes('Continuar aguardando'),
+    );
+    continuar!.click();
+    expect(dialogo.open).toBe(false);
+    expect(document.activeElement).toBe(controleTema);
+    expect(TestBed.inject(ControleConfirmacoes).estado().tipo).toBe('enviando');
   });
 
   it('confirma saída sem repetir a única escrita ainda pendente', async () => {
@@ -341,12 +351,24 @@ describe('Avisos do piloto desktop', () => {
       revisaoEsperada: '1',
       rascunho: { valorCentavos: 10000 },
     };
+    const dialogo = fixture.nativeElement.querySelector(
+      '[data-testid="confirmacao-saida-desktop"]',
+    ) as HTMLDialogElement;
+    Object.defineProperty(dialogo, 'showModal', {
+      value: () => dialogo.setAttribute('open', ''),
+    });
     void TestBed.inject(ControleConfirmacoes).confirmar(contexto, () => {
       envios += 1;
       return NEVER;
     });
-    const app = fixture.componentInstance as unknown as { confirmarSaida(): Promise<void> };
-    await app.confirmarSaida();
+    const app = fixture.componentInstance as unknown as { tratarPedidoFechamento(): boolean };
+    expect(app.tratarPedidoFechamento()).toBe(true);
+    await fixture.whenStable();
+    const sair = [...dialogo.querySelectorAll('button')].find((botao) =>
+      botao.textContent?.includes('Sair sem reenviar'),
+    );
+    sair!.click();
+    await fixture.whenStable();
 
     expect(destruicoes).toBe(1);
     expect(envios).toBe(1);
