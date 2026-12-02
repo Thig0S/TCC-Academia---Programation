@@ -1,10 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 test('preserva os indicadores e refina espaçamento dos três resumos', async ({ page }, info) => {
   await page.goto('/visao-geral');
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const indicadores = page.locator('[aria-label="Indicadores financeiros globais"] article');
     await expect(indicadores).toHaveCount(4);

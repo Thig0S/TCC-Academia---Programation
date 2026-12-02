@@ -213,7 +213,7 @@ describe('Cadastro demonstrativo pela interface', () => {
     await harness.fixture.whenStable();
     expect(comando).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(Router).url).toBe('/vendas/sessao%2Fvenda%2F1');
-    expect(harness.routeNativeElement?.textContent).toContain('Venda demonstrativa cadastrada.');
+    expect(harness.routeNativeElement?.textContent).toContain('Venda cadastrada.');
     expect(fonte.vendas().filter((v) => v.cliente.nome === 'Cliente DEMO cadastro')).toHaveLength(
       1,
     );

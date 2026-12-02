@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 const rotas = [
   ['/visao-geral', 'Visão Geral'],
@@ -22,7 +23,7 @@ test('matriz integrada sem overflow horizontal nos destinos e no modal', async (
     for (const tema of ['dark', 'light']) {
       for (const [rota, titulo] of rotas) {
         await page.goto(rota);
-        if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+        await garantirTema(page, tema as 'dark' | 'light');
         await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
         const tituloVisivel =
           rota === '/vendas/quitadas'
@@ -40,7 +41,7 @@ test('matriz integrada sem overflow horizontal nos destinos e no modal', async (
       }
 
       await page.goto('/vendas/seed%2Fvenda%2F1');
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await page.locator('[data-acao-pagar]').first().click();
       const dialog = page.getByRole('dialog', { name: 'Pagar parcela' });

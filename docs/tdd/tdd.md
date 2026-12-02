@@ -41,10 +41,11 @@ PR separado. O merge permanece sujeito a revisão e autorização explícita.
 
 ### Origem e estado
 
-Proposta técnica baseada no PRD/FON-052, RF-057–059 e CA-096–098; Change OpenSpec
-pendente. O usuário confirmou remover todos os avisos de ambiente, cabeçalho global e
-exportação ilustrativa, além de mover a alternância para Configurações e iniciar claro.
-Não implementada nesta revisão documental.
+Baseado no PRD/FON-052, RF-057–059 e CA-096–098; Change OpenSpec
+`remover-rotulos-tema-claro` concluída na branch
+`feature/remover-avisos-demo-configurar-tema`. O usuário autorizou o apply, incluindo
+a remoção da exportação ilustrativa. Implementação e verificações concluídas; sincronização
+das specs principais e archive são os passos de fechamento.
 
 ### Decisões técnicas
 
@@ -77,6 +78,19 @@ Não implementada nesta revisão documental.
 PRD e TDD são planejamento, não prova nem autorização de implementação. O apply deve
 seguir somente após revisão dos artefatos SDD; não incluir mudanças de composição de
 dados, persistência, API ou domínio.
+
+### Evidências da implementação (02/12/2026)
+
+- Removido o cabeçalho global e os avisos/cópias ambientais dos templates; preservados
+  navegação, atalho, H1 e mensagens funcionais. Removida a assinatura demonstrativa dos
+  cabeçalhos de página e textos de ambiente em resultados demonstrativos.
+- O tema inicia claro; o botão acessível em Configurações alterna o estado global em
+  memória. Removida a exportação ilustrativa, mantendo os relatórios existentes.
+- Unitários: 577/577 passaram; build Angular passou; `format:check` e `openspec validate
+  remover-rotulos-tema-claro --strict` passaram. Busca de textos visíveis ambientais nos
+  templates não encontrou ocorrências. Os E2E afetados passaram 164/164, incluindo
+  navegação/tema e matriz responsiva em 1366×768 e 390×844; um conjunto inicial de oito
+  verificações E2E foi corrigido e repetido com resultado 8/8.
 
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
@@ -3995,7 +4009,7 @@ originais descrevem o plano histórico; os resultados ficam em `frontend/README.
 | DEC-003 | Estrutura | `frontend/`, funcionalidades e rotas lazy | Confirmada quanto à direção; árvore e rotas propostas | DEC-001 e DEC-002 |
 | DEC-004 | Estado | Serviço raiz com Signals e mutações atômicas | Confirmada | DEC-005 e DEC-011 |
 | DEC-005 | Dados | Centavos inteiros e datas civis, cálculos fora dos componentes | Confirmada; modelos detalhados propostos | DEC-011 |
-| DEC-006 | Visual | Dois temas; claro inicial conforme DEC-047; base de estilos próprios substituída pela DEC-013 | Implementada historicamente; tema inicial será atualizado na Change FON-052 | DEC-013/047; PRD/RF-059 |
+| DEC-006 | Visual | Dois temas; claro inicial conforme DEC-048; base de estilos próprios substituída pela DEC-013 | Implementada historicamente; tema inicial será atualizado na Change FON-052 | DEC-013/048; PRD/RF-059 |
 | DEC-007 | Interações | Dialog nativo e SVG local | Confirmada | Testes em browser |
 | DEC-008 | Testes | Vitest, TestBed/jsdom e Playwright E2E | Confirmada | DEC-009 e regras de produto |
 | DEC-009 | Ambiente | Node.js 24, npm/lockfile e TypeScript 6.0.x | Confirmada; patches pendentes | FON-006 e verificação da base |

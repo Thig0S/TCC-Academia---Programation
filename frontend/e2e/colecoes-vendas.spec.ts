@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 async function verificarSemOverflowHorizontal(page: import('@playwright/test').Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -63,9 +64,7 @@ test('empilha destinos administrativos em ordem nos dois temas', async ({ page }
   const navegacao = page.getByRole('navigation', { name: 'Navegação principal' });
 
   for (const tema of ['dark', 'light'] as const) {
-    if ((await raiz.getAttribute('data-tema')) !== tema) {
-      await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-    }
+    await garantirTema(page, tema);
     await expect(raiz).toHaveAttribute('data-tema', tema);
 
     const rotulos = ['Quitadas', 'Inativas', 'Prejuízo'] as const;

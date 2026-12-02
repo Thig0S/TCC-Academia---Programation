@@ -19,39 +19,40 @@ A barra lateral SHALL usar vermelho da identidade no tema claro e degradê verti
 
 ### Requirement: Tema escuro inicial e escolha de sessão
 
-A aplicação SHALL iniciar no tema escuro, independentemente da preferência de cores do sistema. A escolha entre claro e escuro SHALL permanecer apenas em memória durante a navegação; recarregar ou abrir uma nova sessão SHALL restaurar o tema escuro, sem consultar nem gravar preferência persistente.
+A aplicação SHALL iniciar no tema claro, independentemente da preferência de cores do sistema. A escolha entre claro e escuro SHALL permanecer apenas em memória durante a navegação; recarregar ou abrir uma nova sessão SHALL restaurar o tema claro, sem consultar nem gravar preferência persistente.
 
 #### Scenario: Abrir com preferência de sistema clara ou escura
 - **WHEN** a pessoa abrir a aplicação com preferência de sistema clara ou escura
-- **THEN** o tema ativo SHALL ser escuro em ambos os casos
+- **THEN** o tema ativo SHALL ser claro em ambos os casos
 - **AND** a aplicação SHALL não recuperar preferência de armazenamento do navegador
 
 #### Scenario: Manter a escolha entre rotas e descartá-la ao recarregar
-- **WHEN** a pessoa escolher claro, navegar entre módulos e Quitadas e depois recarregar
-- **THEN** o tema claro SHALL permanecer durante a navegação interna, inclusive em página não encontrada
-- **AND** após recarga o tema SHALL voltar ao escuro
+- **WHEN** a pessoa escolher escuro, navegar entre módulos e Quitadas e depois recarregar
+- **THEN** o tema escuro SHALL permanecer durante a navegação interna, inclusive em página não encontrada
+- **AND** após recarga o tema SHALL voltar ao claro
 - **AND** a escolha SHALL não criar cookies, localStorage, sessionStorage ou registros em banco do navegador
 
 ### Requirement: Controle de tema acessível
 
-A aplicação SHALL disponibilizar controle visível por teclado para alternar entre claro e escuro, com nome acessível, indicação textual e programática do tema ativo e foco perceptível nos dois temas. A alternância SHALL preservar o destino atual e o foco do controle, sem exigir recarga.
+A aplicação SHALL disponibilizar em Configurações controle visível por teclado para alternar entre claro e escuro, com nome acessível, indicação textual e programática do tema ativo e foco perceptível nos dois temas. A alternância SHALL preservar o destino atual e o foco do controle, sem exigir recarga.
 
 #### Scenario: Alternar pelos dois temas usando teclado
-- **WHEN** a pessoa focalizar o controle e alternar de escuro para claro e novamente para escuro
+- **WHEN** a pessoa focalizar o controle em Configurações e alternar de claro para escuro e novamente para claro
 - **THEN** a aparência e a indicação do tema ativo SHALL acompanhar cada mudança
-- **AND** o foco SHALL continuar no controle, com o mesmo destino e aviso demonstrativo
+- **AND** o foco SHALL continuar no controle, com o mesmo destino e sem aviso de ambiente
 
 ### Requirement: Consistência visual e legibilidade
 
-Cada tema SHALL abranger navegação, cabeçalho, Visão Geral, Vendas, detalhes, formulários, recebimento, Relatórios, Configurações, modais e controles existentes. Toda a aplicação SHALL usar uma linguagem visual coerente com as referências fornecidas, com superfícies, tipografia, espaçamento, bordas, cantos, identidade cromática e estados visuais consistentes. Textos, bordas, foco e indicação ativa SHALL continuar perceptíveis, sem depender apenas de cor. Elementos SHALL respeitar movimento reduzido e contraste mínimo de 4,5:1 para texto comum, 3:1 para texto grande e indicadores essenciais de foco/controle. A informação demonstrativa SHALL permanecer em Configurações e confirmações, sem aviso global persistente.
+Cada tema SHALL abranger navegação, Visão Geral, Vendas, detalhes, formulários, recebimento, Relatórios, Configurações, modais e controles existentes, sem exigir cabeçalho global. Toda a aplicação SHALL usar uma linguagem visual coerente com as referências fornecidas, com superfícies, tipografia, espaçamento, bordas, cantos, identidade cromática e estados visuais consistentes. Textos, bordas, foco e indicação ativa SHALL continuar perceptíveis, sem depender apenas de cor. Elementos SHALL respeitar movimento reduzido e contraste mínimo de 4,5:1 para texto comum, 3:1 para texto grande e indicadores essenciais de foco/controle. Textos e avisos ambientais SHALL não ser exibidos globalmente nem em Configurações; mensagens funcionais necessárias à confirmação SHALL permanecer.
 
 #### Scenario: Conferir todas as superfícies nos dois temas
-- **WHEN** a pessoa alternar temas e percorrer todos os destinos, incluindo páginas não encontradas e fluxos com modal
+- **WHEN** a pessoa alternar temas em Configurações e percorrer todos os destinos, incluindo páginas não encontradas e fluxos com modal
 - **THEN** a interface SHALL apresentar superfícies claras no tema claro e grafite/escuras no tema escuro, com identidade vermelha e linguagem visual consistente com as referências em todos os módulos
 - **AND** textos, rótulos e estados ativos SHALL permanecer compreensíveis além da cor, sem misturar superfícies de temas diferentes
 - **AND** foco e contraste SHALL satisfazer os mínimos definidos sem alegação de certificação integral de acessibilidade
 - **AND** telas sem referência específica SHALL seguir os mesmos tokens e padrões visuais sem introduzir funcionalidades não aprovadas
 - **AND** consultas e links afetados SHALL continuar seguindo o contrato de âncoras integradas de consulta-vendas, sem azul/sublinhado padrão permanente, com legibilidade em normal, hover, foco e ativo
+- **AND** a interface SHALL não apresentar informação demonstrativa em Configurações nem avisos ambientais nos fluxos de confirmação
 
 #### Scenario: Comparar composição com as referências sem perder informação
 
@@ -61,7 +62,7 @@ Cada tema SHALL abranger navegação, cabeçalho, Visão Geral, Vendas, detalhes
 - **AND** as referências principais de acabamento do conteúdo SHALL ser `mercadao_oculos_dashboard_light.html` e `mercadao_oculos_dashboard_dark.html`, em `frontend/public/imgs/exemplos/`, respectivamente para claro e escuro; seus scripts, dados e comportamentos SHALL não determinar funcionalidades do MVP
 - **AND** `exemploListagemDeVendas.png`, `exemploDadosDaVenda.png` e `exemploCadastrarVenda.png` SHALL permanecer complementares para composição de listagem, detalhe e cadastro; `exemploDesignDark.png` SHALL continuar complementar para linguagem escura e referência da lateral preservada
 - **AND** edição, recebimento, Visão Geral, Relatórios, Configurações e estados de erro/ausência SHALL derivar o mesmo padrão visual, sem exigir cópia literal de uma tela que não possui referência própria
-- **AND** a comparação SHALL considerar hierarquia, alinhamento, superfícies, cores, tipografia, espaçamento, bordas e cantos; diferenças para preservar acessibilidade, divulgação demonstrativa em Configurações/confirmações, identidade original e comportamentos aprovados SHALL ser explicitadas em vez de exigir igualdade pixel a pixel
+- **AND** a comparação SHALL considerar hierarquia, alinhamento, superfícies, cores, tipografia, espaçamento, bordas e cantos; diferenças para preservar acessibilidade, identidade original e comportamentos aprovados SHALL ser explicitadas em vez de exigir igualdade pixel a pixel
 
 #### Scenario: Usar preferência de movimento reduzido
 - **WHEN** a preferência de movimento reduzido estiver ativa e a pessoa navegar ou alternar o tema
@@ -86,7 +87,7 @@ O refinamento do conteúdo SHALL manter a aparência, logo, dimensões, perfil, 
 
 ### Requirement: Acabamento visual das seções sem alteração funcional
 
-As seções existentes SHALL usar painéis com bordas suaves, cantos arredondados, sombras discretas e hierarquia entre títulos, informação auxiliar e valores, conforme os HTMLs. Campos, ações, tabelas e situações SHALL compartilhar acabamento coerente nos dois temas, sem criar, remover ou modificar campos, conteúdo funcional, regras ou fluxos.
+As seções existentes SHALL usar painéis com bordas suaves, cantos arredondados, sombras discretas e hierarquia entre títulos, informação auxiliar e valores, conforme os HTMLs. Campos, ações, tabelas e situações SHALL compartilhar acabamento coerente nos dois temas, sem criar ou modificar campos, regras ou fluxos; a remoção de avisos ambientais e da exportação ilustrativa SHALL ser preservada.
 
 #### Scenario: Conferir Visão Geral
 
@@ -116,15 +117,15 @@ As seções existentes SHALL usar painéis com bordas suaves, cantos arredondado
 - **THEN** períodos, títulos, totais e consultas existentes em Relatórios SHALL receber painéis e hierarquia visual sem truncamento dos registros
 - **AND** as quatro tabelas de Relatórios SHALL usar fonte de dados 18 px, line-height 20 px e o padding compartilhado com Vendas/Quitadas e parcelas: dados 10 px horizontal/4 px vertical, cabeçalhos 10 px horizontal/8 px vertical
 - **AND** links, ordem, conteúdo, captions, totais, estados vazios e regiões de rolagem identificadas SHALL permanecer preservados; Relatórios SHALL poder rolar verticalmente como página, sem exigir que todas as seções caibam na primeira tela
-- **AND** os quatro indicadores globais SHALL não ser repetidos em Relatórios, e a exportação SHALL continuar explicitamente indisponível, sem CSV
-- **AND** Configurações SHALL apresentar as quatro explicações atuais com organização visual refinada, sem novos controles, preferências ou conteúdo copiado dos exemplos
+- **AND** os quatro indicadores globais SHALL não ser repetidos em Relatórios, e Relatórios SHALL não apresentar controle nem feedback de exportação ilustrativa
+- **AND** Configurações SHALL apresentar somente o controle acessível de tema, sem explicações de ambiente, modo ou limites da sessão
 
 #### Scenario: Conferir recebimento e estados auxiliares
 
 - **WHEN** abrir recebimento, Quitadas, prévia, erros, vazios ou páginas/registro ausentes
 - **THEN** a apresentação SHALL seguir as mesmas superfícies, campos, selos, botões e mensagens dos demais conteúdos
 - **AND** recebimento SHALL continuar modal acessível com seleção sequencial, conferência exata, confirmação explícita, cancelamento, Escape e retorno de foco existentes
-- **AND** avisos, mensagens anunciáveis, ações, campos e retornos SHALL não ser ocultados para aproximar a aparência das referências
+- **AND** avisos, mensagens anunciáveis, mensagens funcionais, ações, campos e retornos SHALL não ser ocultados para aproximar a aparência das referências
 
 ### Requirement: Barra de rolagem coerente com o tema
 
@@ -142,3 +143,26 @@ A aplicação SHALL estilizar as barras de rolagem verticais da página e de reg
 #### Scenario: Preservar modo de alto contraste
 - **WHEN** o sistema operacional ou navegador usar modo de cores forçadas
 - **THEN** a aplicação SHALL deixar o navegador apresentar as barras com as cores nativas do sistema
+### Requirement: Remover identificadores e avisos de ambiente da interface
+
+Textos visíveis SHALL não identificar a aplicação como protótipo, demonstração, demo, avaliação ou simulação, nem apresentar avisos sobre dados artificiais, descarte, recarga ou uso local. Mensagens funcionais de erro, validação e confirmação financeira incerta SHALL permanecer.
+
+#### Scenario: Percorrer a interface sem avisos ambientais
+- **WHEN** a pessoa percorrer as rotas principais, Configurações e páginas não encontradas
+- **THEN** SHALL não encontrar identificadores de protótipo, demonstração, demo, avaliação ou simulação nem avisos de dados artificiais, descarte, recarga ou uso local
+- **AND** mensagens funcionais de erro, validação e confirmação financeira incerta SHALL continuar disponíveis
+
+#### Scenario: Conferir superfícies e textos nos dois temas
+- **WHEN** a pessoa percorrer todos os destinos nos dois temas
+- **THEN** a interface SHALL manter superfícies, identidade e linguagem visual consistentes e legíveis
+- **AND** SHALL não apresentar rótulos de protótipo/demonstração/avaliação/simulação ou avisos ambientais
+- **AND** foco e contraste SHALL satisfazer os mínimos definidos sem alegação de certificação integral de acessibilidade
+
+#### Scenario: Usar preferência de movimento reduzido
+- **WHEN** a preferência de movimento reduzido estiver ativa e a pessoa navegar ou alternar o tema
+- **THEN** a compreensão e o acionamento SHALL não depender de animações
+
+#### Scenario: Navegar sem contorno em títulos não interativos
+- **WHEN** a pessoa trocar de página por uma aba ou link e o foco programático for movido ao título do conteúdo
+- **THEN** o título e a área principal SHALL permanecer sem contorno decorativo nos dois temas
+- **AND** links, botões, campos e demais controles SHALL manter indicador perceptível ao receber foco de teclado

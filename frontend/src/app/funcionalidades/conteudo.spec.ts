@@ -2,22 +2,18 @@ import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { appConfig } from '../app.config';
 
-describe('Conteúdo honesto da demonstração', () => {
+describe('Conteúdo funcional', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [...(appConfig.providers ?? [])] }));
 
-  it('explica os quatro limites de Configurações sem controles fictícios', async () => {
+  it('apresenta apenas a alternância de tema em Configurações', async () => {
     const harness = await RouterTestingHarness.create('/configuracoes');
     const pagina = harness.routeNativeElement!;
-    for (const texto of [
-      'Dados fictícios',
-      'Estado apenas em memória',
-      'Descarte ao recarregar',
-      'Sem uso operacional',
-      'não controla cobranças reais',
-    ]) {
-      expect(pagina.textContent).toContain(texto);
-    }
-    expect(pagina.querySelectorAll('form, input, select, textarea, button, a').length).toBe(0);
+    expect(pagina.querySelector('h1')?.textContent).toBe('Configurações');
+    expect(pagina.querySelector('button[aria-label="Alternar tema"]')).not.toBeNull();
+    expect(pagina.textContent?.toLowerCase()).not.toMatch(
+      /protótipo|demonstração|avaliação|simulação|dados fictícios|persistência|descarte|uso local/,
+    );
+    expect(pagina.querySelectorAll('form, input, select, textarea, a').length).toBe(0);
   });
 
   it('apresenta indicadores e resumos financeiros reais em Visão Geral', async () => {

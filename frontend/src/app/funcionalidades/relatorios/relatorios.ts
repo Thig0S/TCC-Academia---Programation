@@ -65,7 +65,6 @@ export class Relatorios {
   );
   protected readonly diaSelecionado = signal(this.mesAplicado());
   protected readonly erroSelecao = signal('');
-  protected readonly exportacaoInformada = signal(false);
   protected readonly dados = computed(() => {
     const estado = this.estadoConsulta();
     return this.ehProntoAtual(estado) ? estado.valor : null;
@@ -138,10 +137,6 @@ export class Relatorios {
 
   private ehErroAtual(estado: EstadoConsulta<RelatorioMensalLeitura>): boolean {
     return estado.tipo === 'erro' && this.ehChaveAtual(estado.chave);
-  }
-
-  protected informarIndisponibilidadeExportacao(): void {
-    this.exportacaoInformada.set(true);
   }
 
   protected aplicarMes(): void {

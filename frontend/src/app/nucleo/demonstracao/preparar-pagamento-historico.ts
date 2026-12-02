@@ -37,7 +37,7 @@ export function prepararPagamentoHistorico(
       return {
         tipo: 'inexistencia',
         codigo: 'venda-inexistente',
-        mensagem: 'Venda demonstrativa não encontrada.',
+        mensagem: 'Venda não encontrada.',
       };
 
     validarVenda(venda, referencia);

@@ -1,15 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 test('preserva significado e retornos dos estados auxiliares nos dois temas', async ({
   page,
 }, info) => {
   const estados = [
-    [
-      '/caminho-ausente',
-      'Página não encontrada',
-      'Este caminho não está disponível na demonstração.',
-    ],
+    ['/caminho-ausente', 'Página não encontrada', null],
     [
       '/vendas/registro-ausente',
       'Venda não encontrada',
@@ -24,13 +21,15 @@ test('preserva significado e retornos dos estados auxiliares nos dois temas', as
   for (const [rota, titulo, mensagem] of estados) {
     for (const tema of ['dark', 'light']) {
       await page.goto(rota);
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       const heading = page.getByRole('heading', { level: 1, name: titulo, exact: true });
       await expect(heading).toBeVisible();
-      const aviso = page.getByText(mensagem, { exact: true });
-      await expect(aviso).toBeVisible();
-      await expect(aviso).toHaveCSS('border-radius', '12px');
+      if (mensagem) {
+        const aviso = page.getByText(mensagem, { exact: true });
+        await expect(aviso).toBeVisible();
+        await expect(aviso).toHaveCSS('border-radius', '12px');
+      }
       const linkRetorno =
         rota === '/caminho-ausente'
           ? page.getByRole('link', { name: 'Voltar para Visão Geral' })
@@ -53,7 +52,7 @@ test('preserva significado e retornos dos estados auxiliares nos dois temas', as
         await expect(linkRetorno).toBeVisible();
         await expect(retornos.getByRole('link', { name: 'Ver Vendas quitadas' })).toBeVisible();
       }
-      await expect(page.locator('main')).toContainText(mensagem);
+      if (mensagem) await expect(page.locator('main')).toContainText(mensagem);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         page.viewportSize()!.width,
       );
@@ -80,7 +79,7 @@ test('preserva significado e retornos dos estados auxiliares nos dois temas', as
   ]) {
     for (const tema of ['dark', 'light']) {
       await page.goto(rota);
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await page
         .getByLabel(label, { exact: true })

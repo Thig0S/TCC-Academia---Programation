@@ -1,4 +1,5 @@
 import { expect, Page, test, TestInfo } from '@playwright/test';
+import { garantirTema } from './tema';
 
 const errosPorPagina = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -92,9 +93,8 @@ test('mede formulários, erros, prévia extensa e modal rolável nos dois temas'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(page.getByLabel('Nome', { exact: true })).toBeFocused();
     await medir(page, `${tema}-cadastro-erros`, info);
     const foco = await page.getByLabel('Nome', { exact: true }).evaluate((el) => ({
@@ -116,10 +116,10 @@ test('mede formulários, erros, prévia extensa e modal rolável nos dois temas'
     await page.keyboard.press('End');
     expect(await previa.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await medir(page, `${tema}-cadastro-previa`, info);
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByLabel('CPF', { exact: true }).fill('11111111111');
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await medir(page, `${tema}-edicao-erros`, info);
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await page.locator('[data-acao-pagar]').first().click();

@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test as base } from '@playwright/test';
+import { garantirTema } from './tema';
 
 const produto = 'Mercadão dos Óculos - Vendas em Aberto';
 const destinos = [
@@ -95,40 +96,17 @@ test('Visão Geral e Relatórios apresentam as consultas financeiras definidas',
   }
   await expect(page.locator('main table')).toHaveCount(4);
   await expect(page.locator('main details[open] table')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Exportar relatório' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exportar relatório' })).toHaveCount(0);
   await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
   await expect(page.locator('form, textarea, canvas')).toHaveCount(0);
   await expect(page.locator('main input[type="number"], main select')).toHaveCount(3);
 });
 
-test('Exportar relatório anuncia indisponibilidade sem download, rede ou mutação', async ({
-  page,
-}) => {
+test('Relatórios não apresenta exportação ilustrativa', async ({ page }) => {
   await page.goto('/relatorios');
-  const tabelasAntes = await page.locator('main table').allInnerTexts();
-  const requisicoes: string[] = [];
-  const downloads: string[] = [];
-  page.on('request', (requisicao) => {
-    if (['fetch', 'xhr'].includes(requisicao.resourceType())) requisicoes.push(requisicao.url());
-  });
-  page.on('download', (download) => downloads.push(download.suggestedFilename()));
-
-  const botao = page.getByRole('button', { name: 'Exportar relatório' });
-  await expect(botao).toHaveAttribute('aria-describedby', 'indisponibilidade-exportacao');
-  await expect(page.locator('#indisponibilidade-exportacao')).toHaveText(
-    'Exportação não disponível no protótipo.',
-  );
-  await botao.focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    page.getByRole('status').filter({
-      hasText: 'A exportação de relatórios não está disponível no protótipo.',
-    }),
-  ).toHaveText('A exportação de relatórios não está disponível no protótipo.');
-  await expect(botao).toBeFocused();
-  expect(await page.locator('main table').allInnerTexts()).toEqual(tabelasAntes);
-  expect(requisicoes).toEqual([]);
-  expect(downloads).toEqual([]);
+  await expect(page.getByRole('button', { name: /exportar relatório/i })).toHaveCount(0);
+  await expect(page.locator('main details')).toHaveCount(5);
+  await expect(page.locator('main table')).toHaveCount(5);
 });
 
 test('Relatórios mantém tabelas completas nos dois temas e viewports', async ({ page }) => {
@@ -140,7 +118,7 @@ test('Relatórios mantém tabelas completas nos dois temas e viewports', async (
     'Parcelas vencidas',
   ];
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const detalhes = page.locator('main details');
     await expect(detalhes).toHaveCount(5);
@@ -265,7 +243,7 @@ test('confere contraste de textos das páginas novas nos dois temas e viewports'
       });
 
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     for (const rota of ['Visão Geral', 'Relatórios', 'Configurações', 'Nova venda']) {
       if (rota === 'Relatórios') {
@@ -286,66 +264,15 @@ test('confere contraste de textos das páginas novas nos dois temas e viewports'
       }
       const valores = await medir();
       expect(valores.length, `${tema}/${rota}: textos examinados`).toBeGreaterThan(
-        rota === 'Nova venda' ? 7 : 10,
+        rota === 'Nova venda' ? 7 : rota === 'Configurações' ? 2 : 10,
       );
       for (const valor of valores)
         expect(valor.razao, `${tema}/${rota}: ${valor.texto}`).toBeGreaterThanOrEqual(4.5);
       console.log(
         `Contraste ${tema}/${rota}: mínimo ${Math.min(...valores.map((valor) => valor.razao)).toFixed(2)}:1 (${valores.length} textos)`,
       );
-      if (rota === 'Relatórios') {
-        const exportar = page.getByRole('button', { name: 'Exportar relatório' });
-        const linkRelatorios = page
-          .getByRole('navigation', { name: 'Navegação principal' })
-          .getByRole('link', { name: 'Relatórios', exact: true });
-        await linkRelatorios.focus();
-        let exportacaoFocada = false;
-        for (let passo = 0; passo < 12 && !exportacaoFocada; passo++) {
-          await page.keyboard.press('Tab');
-          exportacaoFocada = await exportar.evaluate(
-            (elemento) => document.activeElement === elemento,
-          );
-        }
-        expect(exportacaoFocada, `${tema}/Relatórios: botão alcançável por Tab`).toBe(true);
-        await expect(exportar).toBeFocused();
-        const controle = await exportar.evaluate((elemento) => {
-          const canais = (valor: string) => (valor.match(/[\d.]+/g) ?? []).map(Number);
-          const compor = (frente: number[], fundo: number[]) =>
-            frente
-              .slice(0, 3)
-              .map(
-                (canal, indice) =>
-                  canal * (frente[3] ?? 1) + fundo[indice] * (1 - (frente[3] ?? 1)),
-              );
-          const fundo = (elemento: Element | null): number[] => {
-            if (!elemento) return [255, 255, 255];
-            const cor = canais(getComputedStyle(elemento).backgroundColor);
-            return (cor[3] ?? 1) === 1 ? cor : compor(cor, fundo(elemento.parentElement));
-          };
-          const luminancia = (cor: number[]) =>
-            cor
-              .slice(0, 3)
-              .map((canal) => canal / 255)
-              .map((canal) => (canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4))
-              .reduce((soma, canal, indice) => soma + canal * [0.2126, 0.7152, 0.0722][indice], 0);
-          const razao = (frente: number[], plano: number[]) => {
-            const [maior, menor] = [luminancia(frente), luminancia(plano)].sort((a, b) => b - a);
-            return (maior + 0.05) / (menor + 0.05);
-          };
-          const estilo = getComputedStyle(elemento);
-          const superficie = fundo(elemento.parentElement);
-          return {
-            borda: razao(compor(canais(estilo.borderTopColor), superficie), superficie),
-            foco: razao(compor(canais(estilo.outlineColor), superficie), superficie),
-            outlineWidth: estilo.outlineWidth,
-            outlineStyle: estilo.outlineStyle,
-          };
-        });
-        expect(controle.borda, `${tema}/Relatórios: borda Exportar`).toBeGreaterThanOrEqual(3);
-        expect(controle.foco, `${tema}/Relatórios: foco Exportar`).toBeGreaterThanOrEqual(3);
-        expect(controle.outlineWidth).toBe('3px');
-        expect(controle.outlineStyle).toBe('solid');
-      }
+      if (rota === 'Relatórios')
+        await expect(page.getByRole('button', { name: 'Exportar relatório' })).toHaveCount(0);
       if (rota === 'Relatórios' && tema === 'dark') {
         await page
           .getByRole('navigation', { name: 'Navegação principal' })
@@ -365,17 +292,8 @@ test('confere contraste de textos das páginas novas nos dois temas e viewports'
     await expect(page.getByRole('heading', { level: 1, name: 'Relatórios' })).toBeVisible();
     await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
     await navegacao.getByRole('link', { name: 'Configurações', exact: true }).click();
-    for (const limite of [
-      'Dados fictícios',
-      'Estado apenas em memória',
-      'Descarte ao recarregar',
-      'Sem uso operacional',
-    ]) {
-      await expect(page.getByRole('main')).toContainText(limite);
-    }
-    await expect(page.getByRole('main')).toContainText(
-      'Este ambiente demonstrativo usa somente dados sintéticos',
-    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Aparência' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Alternar tema' })).toBeVisible();
     await navegacao.getByRole('link', { name: 'Visão Geral', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Visão Geral' })).toBeVisible();
   }
@@ -384,7 +302,7 @@ test('confere contraste de textos das páginas novas nos dois temas e viewports'
 test('abre cada resumo por teclado com ID opaco e orienta foco ao título do detalhe', async ({
   page,
 }) => {
-  await page.goto('/configuracoes');
+  await page.goto('/relatorios');
   await page
     .getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('link', { name: 'Visão Geral', exact: true })
@@ -420,7 +338,7 @@ test('navegar pelas abas não contorna títulos, mas preserva foco visível nos 
   const navegacao = page.getByRole('navigation', { name: 'Navegação principal' });
 
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
     for (const [rota, rotulo] of [
@@ -439,7 +357,7 @@ test('navegar pelas abas não contorna títulos, mas preserva foco visível nos 
     }
   }
 
-  const controle = page.getByRole('button', { name: 'Tema escuro' });
+  const controle = page.getByRole('button', { name: 'Alternar tema' });
   await controle.focus();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
@@ -453,7 +371,7 @@ test('Visão Geral preserva os indicadores e os três resumos nos dois temas sem
 }) => {
   await page.goto('/visao-geral');
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await expect(
       page.locator('[aria-label="Indicadores financeiros globais"] article'),
@@ -479,14 +397,14 @@ test('anexa capturas sintéticas da Visão Geral, Relatórios e Configurações'
   ]) {
     for (const tema of ['dark', 'light']) {
       await page.goto(rota);
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       if (rota === '/configuracoes') {
-        await expect(page.getByRole('heading', { name: 'Limites da demonstração' })).toHaveCSS(
+        await expect(page.getByRole('heading', { name: 'Aparência' })).toHaveCSS(
           'border-bottom-width',
           '1px',
         );
-        await expect(page.locator('main dt')).toHaveCount(4);
+        await expect(page.getByRole('button', { name: 'Alternar tema' })).toBeVisible();
       }
       const captura = await page.screenshot({ fullPage: true });
       await testInfo.attach(`${nome}-${tema}`, { body: captura, contentType: 'image/png' });
@@ -628,89 +546,42 @@ test('abre detalhes por URL opaca, recarrega e oferece retornos explícitos no c
   await expect(page.getByRole('heading', { level: 1, name: 'Vendas' })).toBeFocused();
 });
 
-test('Configurações explica os quatro limites pelos dois acessos e temas', async ({
-  page,
-}, info) => {
-  await page.goto('/');
-  for (const tema of ['dark', 'light']) {
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
-    for (const acesso of ['principal', 'atalho']) {
-      const link =
-        acesso === 'principal'
-          ? page
-              .getByRole('navigation', { name: 'Navegação principal' })
-              .getByRole('link', { name: 'Configurações', exact: true })
-          : page.getByRole('link', { name: 'Atalho para Configurações', exact: true });
-      await link.click();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Configurações');
-      for (const texto of [
-        'Dados fictícios',
-        'Estado apenas em memória',
-        'Descarte ao recarregar',
-        'Sem uso operacional',
-        'não controla cobranças reais',
-      ]) {
-        await expect(page.getByRole('main')).toContainText(texto);
-      }
-      await expect(
-        page.getByRole('main').locator('form, input, select, textarea, button, a'),
-      ).toHaveCount(0);
-      await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
-      const itens = page.getByRole('main').locator('dl > div');
-      await expect(itens).toHaveCount(4);
-      for (const item of await itens.all()) {
-        await expect(item).toHaveCSS('row-gap', '4px');
-        await expect(item.locator('dd')).not.toHaveCSS('margin-left', '40px');
-      }
-      if (acesso === 'principal') {
-        await page.screenshot({
-          path: info.outputPath(`configuracoes-refinadas-${tema}.png`),
-          fullPage: true,
-        });
-        await writeFile(
-          info.outputPath(`configuracoes-refinadas-${tema}.json`),
-          JSON.stringify(
-            {
-              rota: '/configuracoes',
-              tema,
-              viewport: page.viewportSize(),
-              cenário: 'quatro limites demonstrativos',
-            },
-            null,
-            2,
-          ),
-        );
-      }
-      await page
-        .getByRole('navigation', { name: 'Navegação principal' })
-        .getByRole('link', { name: 'Visão Geral', exact: true })
-        .click();
-    }
-  }
+test('Configurações oferece tema sem avisos ambientais', async ({ page }) => {
+  await page.goto('/configuracoes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Aparência' })).toBeVisible();
+  const texto = (await page.getByRole('main').innerText()).toLowerCase();
+  expect(texto).not.toMatch(
+    /protótipo|demonstração|avaliação|simulação|dados fictícios|persistência|descarte|uso local/,
+  );
+  const botao = page.getByRole('button', { name: 'Alternar tema', exact: true });
+  await expect(botao).toHaveAttribute('aria-pressed', 'false');
+  await expect(botao).toHaveText('Tema atual: Claro');
+  await botao.click();
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await expect(botao).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('alterna tema com Enter e Espaço sem mudar foco ou rota', async ({ page }) => {
-  await page.goto('/vendas');
-  const botao = page.getByRole('button', { name: 'Tema escuro', exact: true });
-  await expect(botao).toHaveAttribute('aria-pressed', 'true');
+test('alterna tema em Configurações com Enter e Espaço sem perder foco', async ({ page }) => {
+  await page.goto('/configuracoes');
+  const botao = page.getByRole('button', { name: 'Alternar tema', exact: true });
+  await expect(botao).toHaveAttribute('aria-pressed', 'false');
   await botao.focus();
   for (const [tecla, tema, texto] of [
-    ['Enter', 'light', 'Claro'],
-    ['Space', 'dark', 'Escuro'],
+    ['Enter', 'dark', 'Escuro'],
+    ['Space', 'light', 'Claro'],
   ]) {
     await page.keyboard.press(tecla);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
-    await expect(botao).toHaveText(`Tema ativo: ${texto}`);
+    await expect(botao).toHaveText(`Tema atual: ${texto}`);
     await expect(botao).toHaveAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
     await expect(botao).toBeFocused();
-    await expect(page).toHaveURL(/\/vendas$/);
-    await expect(page.getByTestId('aviso-demonstracao')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/configuracoes$/);
   }
 });
 
 for (const preferencia of ['light', 'dark'] as const) {
-  test(`inicia escuro com sistema ${preferencia} e restaura em nova sessão`, async ({
+  test(`inicia claro com sistema ${preferencia} e restaura em nova sessão`, async ({
     browser,
     baseURL,
   }) => {
@@ -722,17 +593,17 @@ for (const preferencia of ['light', 'dark'] as const) {
       if (mensagem.type() === 'error') erros.push(mensagem.text());
     });
     await novaPagina.goto(`${baseURL}/configuracoes`);
-    await expect(novaPagina.locator('app-root')).toHaveAttribute('data-tema', 'dark');
-    await novaPagina.getByRole('button', { name: 'Tema escuro', exact: true }).click();
     await expect(novaPagina.locator('app-root')).toHaveAttribute('data-tema', 'light');
-    await novaPagina.reload();
+    await novaPagina.getByRole('button', { name: 'Alternar tema', exact: true }).click();
     await expect(novaPagina.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+    await novaPagina.reload();
+    await expect(novaPagina.locator('app-root')).toHaveAttribute('data-tema', 'light');
     expect(erros).toEqual([]);
     await contexto.close();
     const outraSessao = await browser.newContext({ colorScheme: preferencia });
     const outraPagina = await outraSessao.newPage();
     await outraPagina.goto(`${baseURL}/`);
-    await expect(outraPagina.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+    await expect(outraPagina.locator('app-root')).toHaveAttribute('data-tema', 'light');
     await outraSessao.close();
   });
 }
@@ -741,13 +612,12 @@ test('confere contraste efetivo, foco e superfícies com movimento reduzido', as
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/vendas/quitadas');
+  await page.goto('/configuracoes');
   const medicoes = [];
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
-    await page.getByRole('button', { name: 'Tema escuro', exact: true }).focus();
+    await page.getByRole('button').first().focus();
     const valores = await page.evaluate(() => {
       const cor = (valor: string): number[] => (valor.match(/[\d.]+/g) ?? []).map(Number);
       const mesclar = (frente: number[], fundo: number[]): number[] => {
@@ -781,9 +651,7 @@ test('confere contraste efetivo, foco e superfícies com movimento reduzido', as
         return Number(((maior + 0.05) / (menor + 0.05)).toFixed(2));
       };
       const textos = Array.from(
-        document.querySelectorAll(
-          'h1, h2, p, nav a, .perfil a, main a, .barra-superior span, button',
-        ),
+        document.querySelectorAll('h1, h2, p, nav a, .perfil a, main a, button'),
       ).map((e) => ({
         elemento: `${e.tagName} ${(e.textContent ?? '').trim().slice(0, 35)}`,
         razao: razao(mesclar(cor(getComputedStyle(e).color), fundo(e)), fundo(e)),
@@ -881,8 +749,7 @@ test('confere semântica e contraste de tabelas, situações e controles de cons
       await page.evaluate(() => innerWidth - 1),
       await page.evaluate(() => innerHeight - 1),
     );
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const tabela = page.getByRole('table', { name: 'Vendas em aberto' });
     await expect(tabela.getByRole('caption')).toHaveText('Vendas em aberto');
@@ -1010,8 +877,7 @@ test('lateral segue a marca e mantém contraste no degradê, hover, ativo e foco
   const lateral = page.locator('.barra-lateral');
   const nav = page.getByRole('navigation', { name: 'Navegação principal' });
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await expect(lateral).toHaveCSS(
       'background-color',
@@ -1149,8 +1015,7 @@ test('links afetados integram-se aos temas sem sublinhado permanente e mantêm c
 
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
     const nav = page.getByRole('navigation', { name: 'Navegação principal' });
@@ -1394,8 +1259,8 @@ test('abre e recarrega em contexto limpo sem dados externos ou persistência', a
   });
 
   expect(await context.cookies()).toEqual([]);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+  await page.goto('/configuracoes');
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
   for (const [rota, titulo] of [...destinos, ['/desconhecida', 'Página não encontrada']]) {
     if (rota === '/desconhecida') {
       // Caminho não oferecido pelo menu: evento de histórico sem recarregar a aplicação.
@@ -1414,7 +1279,7 @@ test('abre e recarrega em contexto limpo sem dados externos ou persistência', a
         ? page.getByRole('heading', { level: 2 })
         : page.getByRole('heading', { level: 1 });
     await expect(tituloVisivel).toHaveText(titulo);
-    await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
+    await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
     await expect(page.getByTestId('aviso-demonstracao')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
 
@@ -1435,7 +1300,7 @@ test('abre e recarrega em contexto limpo sem dados externos ou persistência', a
     });
   }
   await page.reload();
-  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   expect(redeIndevida, 'Somente recursos locais e canal de desenvolvimento').toEqual([]);

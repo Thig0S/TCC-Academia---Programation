@@ -86,7 +86,7 @@ describe('Cadastro pela fonte assíncrona', () => {
     ['tema claro', 'light'],
   ] as const)('mantém CPF/telefone obrigatórios em cadastro novo no %s', async (_rotulo, tema) => {
     const servicoTema = TestBed.inject(ServicoTema);
-    if (tema === 'light') servicoTema.alternar();
+    if (tema === 'dark') servicoTema.alternar();
     const { harness, pagina, preencher, enviar } = await abrir();
     await preencher('nome-cliente', 'Cliente sintético novo');
 

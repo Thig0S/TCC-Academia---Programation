@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('demonstração mantém tema e consultas sem gravar dados ou preferências no browser', async ({
-  page,
-}) => {
+test('mantém consultas sem gravar dados nem preferência de tema no browser', async ({ page }) => {
   const requisicoes = new Set<string>();
   page.on('request', (request) => requisicoes.add(request.url()));
 
@@ -34,8 +32,9 @@ test('demonstração mantém tema e consultas sem gravar dados ou preferências 
     });
   }
 
-  await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
   expect(await lerArmazenamento()).toEqual({
     local: [],
     sessao: [],
@@ -47,7 +46,7 @@ test('demonstração mantém tema e consultas sem gravar dados ou preferências 
   await expect(page.context().cookies()).resolves.toEqual([]);
 
   await page.reload();
-  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
   expect(await lerArmazenamento()).toEqual({
     local: [],
     sessao: [],

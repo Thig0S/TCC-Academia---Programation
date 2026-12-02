@@ -202,7 +202,7 @@ describe('DetalhesVenda', () => {
     expect(servico.consultarVenda(venda.id)).toEqual({
       tipo: 'sucesso',
       valor: venda,
-      mensagem: 'Venda demonstrativa consultada.',
+      mensagem: 'Venda consultada.',
     });
   });
 
