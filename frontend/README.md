@@ -30,6 +30,7 @@ e o seed volta ao recarregar. As interações permanecem habilitadas na demonstr
 - `npx.cmd playwright test e2e/demonstracao-inicial.spec.ts --grep "abre e recarrega em contexto limpo sem dados externos ou persistência"` com porta 4316: 2/2 viewports aprovados; sem requisições comerciais ou persistência após reload.
 - `npm.cmd run build -- --configuration production --base-href=/TCC-Academia---Programation/`: aprovado; `404.html` gerado pelo workflow corresponde ao `index.html`; logo servida pelo subcaminho.
 - `git check-ignore -v` confirmou arquivos fonte e artefatos sob `desktop/` ignorados, sem removê-los do disco.
+- `openspec validate publicacao-github-pages --type spec --strict`: aprovado. A validação estrita de todas as specs (`openspec validate --specs --strict`) ainda falha em cinco capabilities preexistentes (`api-local-vendas`, `consulta-vendas`, `integracao-local-vendas`, `relatorios-financeiros`, `temas-visuais`) por avisos/erros de baseline não alterados por esta publicação.
 - O runner emitiu aviso de depreciação de Node 20 para versões atuais de `actions/checkout@v4`, `actions/setup-node@v4` e ações internas de upload; o job executou com Node 24 e concluiu. A atualização dessas actions fica fora do escopo desta publicação.
 
 Esta entrega confirma o deploy da demonstração, não a validação da versão desktop.
