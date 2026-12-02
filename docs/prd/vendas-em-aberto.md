@@ -1,5 +1,50 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Ajuste da interface e tema principal — 01/12/2026
+
+**Fonte FON-052:** solicitação explícita do usuário nesta conversa. Esta atualização
+substitui, somente na interface Angular, textos e decisões anteriores que identificavam
+as telas como demonstração/protótipo, o aviso de exportação indisponível e o tema escuro
+inicial. Não altera os modos internos de composição de dados, contratos, regras financeiras,
+API ou persistência.
+
+**RF-057 — Interface sem rótulos de ambiente:** remover dos textos visíveis da aplicação
+rótulos e avisos que descrevam o produto como protótipo, demonstração, demo, avaliação
+ou simulação. Remover também a faixa de avaliação e a seção de exportação ilustrativa de
+Relatórios. Preservar mensagens necessárias a erros de consulta, validação e segurança de
+operações, sem rotulá-las como demonstração. A exigência trata de copy de interface, não
+de nomes internos, documentação, testes ou composição de fontes.
+
+**RF-058 — Shell sem cabeçalho global:** remover o cabeçalho superior do shell, incluindo
+identificação do modo e controle de tema. Manter navegação, acesso a Configurações,
+atalho para conteúdo e títulos H1 das páginas; retirar a assinatura de demonstração dos
+cabeçalhos de página.
+
+**RF-059 — Tema em Configurações:** disponibilizar a alternância acessível entre claro e
+escuro em Configurações; iniciar a aplicação no tema claro e também retornar ao claro
+após recarga. A seleção atualizada permanece global entre rotas enquanto a aplicação
+está aberta, sem introduzir persistência em navegador, preferência do sistema ou nova
+dependência.
+
+**CA-096:** em todas as rotas, revisão visual e busca de conteúdo não encontram texto
+visível que classifique a aplicação como protótipo, demonstração, demo, avaliação ou
+simulação, nem avisos estáticos de dados artificiais/perda ao recarregar. Mensagens de
+erro e de confirmação incerta permanecem funcionais e não alegam sucesso indevido.
+
+**CA-097:** o shell não renderiza cabeçalho global nem controle de tema; navegação,
+atalho de conteúdo e H1 continuam acessíveis. Em Configurações, a alternância por teclado
+altera tema global entre rotas; carregamento novo inicia claro. Conferir os dois temas,
+foco, layout responsivo e ausência de overflow horizontal.
+
+**CA-098:** Relatórios não apresenta botão ou seção ilustrativa de exportação. Os cinco
+detalhes financeiros e os demais conteúdos da página permanecem preservados.
+
+**Confirmações:** o usuário confirmou tema claro inicial, troca do tema em Configurações,
+remoção do cabeçalho global e inclusão da remoção da seção de exportação nesta mudança.
+Também escolheu remover todos os avisos sobre ambiente de demonstração/avaliação,
+simulação, dados artificiais e descarte; avisos de erro, validação e proteção contra
+confirmação financeira incerta não são parte desse rótulo e permanecem.
+
 ## Dados da planilha para validação privada — 30/11/2026
 
 ### Situação, fontes e objetivo
@@ -62,13 +107,13 @@ alegará migração completa nem representatividade automática.
 - **CA-091:** mesma linha física pode sustentar venda/parcela/recebimento com vínculos
   verificáveis; sem duplicação financeira; v1 continua válido e reconhece lotes antigos;
   v2 preserva origem, IDs e metadados em migration/backup/restauração/reabertura.
-- **CA-092:** demonstração usa banco isolado explícito e aviso de avaliação com escopo
-  parcial; simular/reabrir conserva mudanças apenas nessa base; renovar seleção não
+- **CA-092:** uso local requer banco isolado explicitamente escolhido e seleção de
+  escopo parcial confirmada; simular/reabrir conserva mudanças apenas nessa base; renovar seleção não
   altera banco anterior, original ou operação. Leituras e comandos passam pela API;
   sucesso de escrita exige confirmação do backend, e API indisponível não ativa dados
   fixos nem simulação exclusivamente no browser. Demo pública permanece sintética.
 - **CA-093:** testes usam somente fixtures sintéticas e cobrem conversão → revisão →
-  v2 → aplicação → consulta web → simulação → reinício/recuperação e regressão v1/demo.
+  v2 → aplicação → consulta web → alterações → reinício/recuperação e regressão v1.
   Fluxo conclusivo usa API/SQLite reais de teste, sem mocks de sucesso financeiro;
   confere pelo backend os mesmos IDs, valores e revisão após reload/reinício. Auditar
   fontes, assets e bundle para impedir carteira real embutida na interface.
@@ -380,7 +425,7 @@ confirmados; detalhamento técnico proposto para revisão em DEC-042.
 
 | ID | Entradas e pré-condições | Comportamento e resultado | Alternativas e aceite |
 | --- | --- | --- | --- |
-| RF-037 | Modo selecionado pela composição de execução/build, não por parâmetro de URL | Manter demonstração como padrão independente e oferecer modo local persistido explícito; configurações e confirmações informam o modo correto. | Falha local nunca troca para seed; Pages não requer API/segredo. CA-069/070. |
+| RF-037 | Modo selecionado pela composição de execução/build, não por parâmetro de URL | Manter composição independente padrão e oferecer modo local persistido explícito; não expor rótulo visual do modo. | Falha local nunca troca para seed; Pages não requer API/segredo. CA-069/070/096. |
 | RF-038 | Modo local, API v1 da fase 005 integrada, segredo e portas locais configurados | Usar proxy de desenvolvimento e interface somente em loopback, na mesma origem; `VendasLocal__PortaInterface` pode selecionar a porta da interface entre 1024 e 65535, padrão 4200. Host/Origin devem corresponder exatamente à porta selecionada; isso não amplia hosts admitidos nem altera o destino/endereço da API. Segredo permanece no processo servidor, fora de bundle, browser, URL e logs; CORS da API permanece desligado. | Configuração inválida impede modo local; requisição de origem/Host não admitidos é recusada antes do encaminhamento. CA-071. |
 | RF-039 | Referência civil capturada uma vez na abertura e consultas com seletores explícitos | Consultar quatro coleções, detalhe, Visão Geral e relatório mensal via API; revisão textual, centavos, datas e IDs preservados. Busca/ordenação/paginação são locais sobre a coleção completa. | Vazio só após sucesso; detalhe 404 é ausência, erro físico não; resultados antigos não substituem seleção atual. CA-072/073. |
 | RF-040 | Rascunho válido, revisão observada e alvo explícito | Cadastrar, editar quatro campos do cliente, alterar status, baixar e corrigir individualmente via API; bloquear duplicidade durante envio, atualizar somente após resposta confirmada e preservar regras/no-ops. | Validação preserva valores e associa erros; conflito exige recarga e confirmação nova, sem aplicar alteração silenciosa. CA-074/075. |
@@ -403,8 +448,10 @@ copiado da demonstração. Não há sincronização ao vivo entre abas; conflito
 
 Reutilizar RNF-001/002/003/005/007/009 para pt-BR, precisão, teclado, foco, dois temas,
 contraste e viewports existentes. Exceção delimitada a RNF-004/010: **somente o modo
-local** transmite dados sintéticos à API e persiste no SQLite. O demonstrativo continua
+local** transmite dados sintéticos à API e persiste no SQLite. O modo independente continua
 sem transmissão comercial e sem storage; nenhum modo grava negócios/segredo no browser.
+Rótulos e avisos visíveis de ambiente são removidos conforme RF-057/CA-096 sem mudar
+essas propriedades técnicas.
 Proxy não oferece isolamento contra processo do mesmo usuário nem aptidão operacional.
 Sem meta de latência nova, telemetria, benchmark ou proteção de SO prometida.
 
@@ -1372,11 +1419,11 @@ válidas até uma proposta própria de evolução.
 
 **RF-019 — Seleção mensal e gráfico:** iniciar no mês da referência e permitir mês/ano válido no calendário civil 0001–9999, inclusive meses sem movimentos. Atualizar apenas cartões, tabelas e gráfico mensais; não reconstruir posição histórica de dívida nem alterar referência, dados ou outras telas. O mês civil completo tem limites inclusivos; o mês corrente não projeta recebimentos futuros. A seleção é local à página, sem persistência ou URL; ao recriar a página, voltar ao mês da referência. Valor vazio/inválido não substitui a última seleção válida e informa erro acessível. Exibir um gráfico de barras com recebido agregado por dia efetivo, todos os dias do mês (zero quando não houver movimento), unidade BRL, datas/valores equivalentes em tabela acessível e vazio explícito. Não incluir comparação mensal, tendências, outros gráficos ou resumos extras por cliente.
 
-**RF-020 — Detalhes e identidade visual:** manter as cinco tabelas completas em seções expansíveis independentes, inicialmente recolhidas, abaixo dos painéis. Título e total ficam visíveis; Vendas também informa quantidade. Mais de uma seção pode ficar aberta, e mudar o mês não recolhe seções nem desloca foco. Preservar linhas, ordem, CPF/telefone, primeiro vencimento, links por ID, estados vazios e indicação de linhas de Prejuízo fora do total. Reutilizar a identidade visual, tokens e tipografia atuais em claro/escuro; cartões sóbrios, grupos distintos e adaptação ao celular, sem redesenhar shell ou outras páginas. Manter exportação explicitamente indisponível.
+**RF-020 — Detalhes e identidade visual:** manter as cinco tabelas completas em seções expansíveis independentes, inicialmente recolhidas, abaixo dos painéis. Título e total ficam visíveis; Vendas também informa quantidade. Mais de uma seção pode ficar aberta, e mudar o mês não recolhe seções nem desloca foco. Preservar linhas, ordem, CPF/telefone, primeiro vencimento, links por ID, estados vazios e indicação de linhas de Prejuízo fora do total. Reutilizar a identidade visual, tokens e tipografia atuais em claro/escuro; cartões sóbrios, grupos distintos e adaptação ao celular. Conforme FON-052/RF-058/CA-098, o shell não mantém cabeçalho global e Relatórios não oferece ação ou aviso de exportação.
 
 **CA-042 — Reconciliação e seleção:** conferir cinco cartões com suas tabelas; soma diária igual ao recebido mensal em centavos, entrada/lote/individual sem duplicação, recebimentos de todos os status e vendas apenas Ativas. Trocar mês/ano (inclusive dezembro/janeiro, fevereiro bissexto, meses vazios e extremos do calendário) altera só movimentação mensal; posições e referência permanecem. Corrigir data entre meses move o recebimento para o dia/mês correto; alterações de status preservam dinheiro recebido. Seleção inválida mantém resultado anterior com erro anunciado. Recriar a página restaura o mês da referência, sem persistência.
 
-**CA-043 — Design e detalhes acessíveis:** conferir dois cartões mensais, três de posição atual e um gráfico diário, sem gráficos/resumos extras. As cinco expansões iniciam fechadas com títulos/totais visíveis, abrem independentemente por teclado e mostram todos os registros, inclusive mais de cinco, com foco e abertura preservados ao trocar o mês. Conferir tabela diária equivalente, zero/vazios, links por ID, CPF/telefone, ordem, restrições de Prejuízo, contraste mínimo de 4,5:1 para texto comum e 3:1 para texto grande/controles essenciais, temas em 1366×768 e 390×844, sem overflow horizontal global; tabelas têm rolagem localizada e tipografia vigente. Verificar zoom nativo 200% quando possível e registrar limitação se não executado. Exportação continua sem download ou transmissão.
+**CA-043 — Design e detalhes acessíveis:** conferir dois cartões mensais, três de posição atual e um gráfico diário, sem gráficos/resumos extras. As cinco expansões iniciam fechadas com títulos/totais visíveis, abrem independentemente por teclado e mostram todos os registros, inclusive mais de cinco, com foco e abertura preservados ao trocar o mês. Conferir tabela diária equivalente, zero/vazios, links por ID, CPF/telefone, ordem, restrições de Prejuízo, contraste mínimo de 4,5:1 para texto comum e 3:1 para texto grande/controles essenciais, temas em 1366×768 e 390×844, sem overflow horizontal global; tabelas têm rolagem localizada e tipografia vigente. Verificar zoom nativo 200% quando possível e registrar limitação se não executado. Conforme FON-052/CA-098, não apresentar botão ou aviso de exportação.
 
 **Verificação manual informada em 25/11/2026:** o solicitante testou o dashboard em zoom nativo de 200%, nas mesmas configurações já registradas para RNF-007/CA-028: Google Chrome 157.0.8103.79 (64 bits), escala do Windows 125% e viewport útil de 506×528,65 CSS px. Relatou que os elementos não distorcem e permanecem exibidos corretamente. É evidência manual declarada, não medição independente do agente nem aceite da ótica; a automação headless continua sem controle de zoom nativo. Detalhes em `frontend/README.md`.
 
@@ -2130,7 +2177,7 @@ Origem FON-015; essencial para RF-004, confirmada para planejamento.
 | RNF-006 | Usabilidade e desempenho | Busca e abertura de detalhes sem espera artificial; avaliação proposta de resposta em até 300 ms com 15 vendas na máquina de demonstração | Medição local após definir ambiente; observação de tarefas | Importante | FON-001; limite numérico é HIP-006, não medição existente |
 | RNF-007 | Layout e compatibilidade | Desktop 1366 × 768 a 100%: barra de critérios em uma linha, até 10 vendas e paginação visíveis sem rolagem da página; detalhe padrão com até 10 parcelas visíveis. Excedente de parcelas rola internamente. Em 390 × 844 e zoom nativo 200%, permitir reorganização/rolagem acessível sem perda de conteúdo | Medir geometria e capturas nos dois temas; testar teclado, textos extensos e zoom, conforme CA-028; PEN-013 ainda limita aceite geral de compatibilidade | Essencial no recorte de consulta | FON-010; zoom nativo 200% confirmado por relato manual em 22/11/2026; compatibilidade geral não homologada |
 | RNF-008 | Manutenibilidade e tecnologia | Angular + TypeScript; standalone, HTML separado, estado por signals, novos formulários com Signal Forms compatível; dados/cálculos fora da apresentação, tipos estritos | Revisão da estrutura/configuração e futuros testes de domínio | Essencial | FON-002; base e navegação existentes; domínio financeiro e formulários não implementados |
-| RNF-009 | Coerência visual | Temas claro e escuro, escuro inicial; alternância acessível com indicação do tema ativo, preservada entre rotas somente em memória; recarga restaura escuro; tokens e contraste consistentes | Revisão visual e por teclado das áreas existentes nos dois temas; componentes futuros herdam o mesmo contrato | Essencial | FON-001 e confirmação do solicitante em 13/11/2026; PEN-006 resolvida documentalmente |
+| RNF-009 | Coerência visual | Temas claro e escuro; claro inicial e após recarga; alternância acessível em Configurações, global entre rotas enquanto aberta; tokens e contraste consistentes | Revisão visual e por teclado das áreas existentes nos dois temas | Essencial | FON-001 e FON-052; atualiza a decisão histórica de PEN-006 |
 | RNF-010 | Limite arquitetural | Ausência de backend, banco, autenticação, APIs de dados externas e persistência; sem contratos futuros inventados | Revisão de escopo e futura inspeção de dependências/código | Essencial | FON-001 e FON-002; confirmado por fonte |
 
 Não há alegação de conformidade legal, certificação de acessibilidade, carga suportada ou segurança de produção. O controle de acesso não se aplica ao MVP sem dados reais; não deve ser simulado como proteção efetiva.

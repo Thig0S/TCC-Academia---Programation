@@ -37,6 +37,46 @@ Nenhum estilo de scrollbar ou comportamento de rolagem existente foi removido.
 
 Sem alteração de contratos ou de dados. A Change será concluída no PR #45 existente; não abrir
 PR separado. O merge permanece sujeito a revisão e autorização explícita.
+## DEC-048 — Remoção de rótulos de ambiente e tema claro inicial (01/12/2026)
+
+### Origem e estado
+
+Proposta técnica baseada no PRD/FON-052, RF-057–059 e CA-096–098; Change OpenSpec
+pendente. O usuário confirmou remover todos os avisos de ambiente, cabeçalho global e
+exportação ilustrativa, além de mover a alternância para Configurações e iniciar claro.
+Não implementada nesta revisão documental.
+
+### Decisões técnicas
+
+1. Alterar somente apresentação Angular: remover faixa/cópia de avaliação e modo,
+   rótulos dos cabeçalhos de página e avisos de indisponibilidade de exportação. Não
+   remover mensagens funcionais de erro, validação ou confirmação financeira incerta.
+   Não mudar tokens internos de modo, providers, API, armazenamento ou regra financeira.
+2. Remover o cabeçalho global do shell preservando navegação, atalho de conteúdo e H1.
+   A alternância será um controle nomeado e acessível em Configurações, ligado ao
+   `ServicoTema`, com estado global em memória. Inicializar signal em `light`; recarga
+   naturalmente recria o serviço em claro. Não adicionar localStorage/preferência OS.
+3. Remover integralmente a seção de exportação ilustrativa de Relatórios e seus estados
+   de interação; preservar os relatórios existentes.
+4. Atualizar testes de componentes/integração para ausência de copy, navegação sem header,
+   controle de tema em Configurações, tema inicial pós-bootstrap e ausência da exportação.
+   Verificar teclado, dois temas, viewports desktop/móvel, formatação e build.
+
+### Roadmap obrigatório
+
+| Fase | Entrega | Verificação/saída |
+| --- | --- | --- |
+| 1 — SDD | Change com specs de shell/tema e relatórios, critérios rastreáveis ao PRD | Revisão e validação estrita dos artefatos antes de implementar |
+| 2 — Shell e copy | Remover avisos/identificadores e cabeçalho global, preservar H1 e navegação | Testes app/shell e busca de textos visíveis |
+| 3 — Tema | Controle acessível em Configurações e tema claro inicial | Testes de teclado, rotas e inicialização/reload |
+| 4 — Relatórios | Remover exportação ilustrativa | Testes de ausência e preservação das seções existentes |
+| 5 — Verificação e entrega | Regressão, build, formatação e evidências; arquivar Change concluída | Registrar resultados reais; PR único após conclusão integral |
+
+### Limites
+
+PRD e TDD são planejamento, não prova nem autorização de implementação. O apply deve
+seguir somente após revisão dos artefatos SDD; não incluir mudanças de composição de
+dados, persistência, API ou domínio.
 
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
@@ -3955,7 +3995,7 @@ originais descrevem o plano histórico; os resultados ficam em `frontend/README.
 | DEC-003 | Estrutura | `frontend/`, funcionalidades e rotas lazy | Confirmada quanto à direção; árvore e rotas propostas | DEC-001 e DEC-002 |
 | DEC-004 | Estado | Serviço raiz com Signals e mutações atômicas | Confirmada | DEC-005 e DEC-011 |
 | DEC-005 | Dados | Centavos inteiros e datas civis, cálculos fora dos componentes | Confirmada; modelos detalhados propostos | DEC-011 |
-| DEC-006 | Visual | Dois temas e escuro inicial mantidos; base de estilos próprios substituída pela DEC-013 | Confirmada; implementada com evidências anteriores da FASE-003 | Novos componentes mantêm o contrato |
+| DEC-006 | Visual | Dois temas; claro inicial conforme DEC-047; base de estilos próprios substituída pela DEC-013 | Implementada historicamente; tema inicial será atualizado na Change FON-052 | DEC-013/047; PRD/RF-059 |
 | DEC-007 | Interações | Dialog nativo e SVG local | Confirmada | Testes em browser |
 | DEC-008 | Testes | Vitest, TestBed/jsdom e Playwright E2E | Confirmada | DEC-009 e regras de produto |
 | DEC-009 | Ambiente | Node.js 24, npm/lockfile e TypeScript 6.0.x | Confirmada; patches pendentes | FON-006 e verificação da base |
@@ -3984,7 +4024,7 @@ originais descrevem o plano histórico; os resultados ficam em `frontend/README.
   e a ação “Limpar critérios” duplica a limpeza do termo e a seleção explícita de situação.
 - **Escolha:** remover o aviso global persistente, a ação conjunta e o atalho contextual
   para Quitadas do cabeçalho. Preservar informações
-  de demonstração/descarte em Configurações e nas confirmações de operações. “Limpar
+  de ambiente em Configurações e nas confirmações de operações. “Limpar
   pesquisa” mantém a situação atual; para restaurar toda a lista aberta, limpar o termo e
   selecionar “Todas”. “Nova venda” passa a ocupar a posição da ação removida na faixa.
 - **Consequências:** recalibrar a composição responsiva da faixa e atualizar testes e
