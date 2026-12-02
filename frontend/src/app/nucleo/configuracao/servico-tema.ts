@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class ServicoTema {
-  private readonly temaAtual = signal<'dark' | 'light'>('dark');
+  private readonly temaAtual = signal<'dark' | 'light'>('light');
   readonly tema = this.temaAtual.asReadonly();
 
   alternar(): void {

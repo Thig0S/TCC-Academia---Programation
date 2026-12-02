@@ -87,14 +87,13 @@
         </button>
       </div>
     }
-    <app-aviso-avaliacao [localConfirmacao]="true" />
     <div class="mb-0 flex flex-wrap gap-3 border-t border-border pt-3">
       <button
         type="submit"
         class="rounded-lg border-[1px] border-control-border bg-action px-4 py-2 text-sm font-semibold text-white shadow-sm transition-none hover:bg-action-hover focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         [disabled]="campos().submitting() || enviando() || concluido() || !podeConfirmar()"
       >
-        {{ modo === 'local' ? 'Confirmar edição' : 'Confirmar edição demonstrativa' }}
+        Confirmar edição
       </button>
       <button
         type="button"

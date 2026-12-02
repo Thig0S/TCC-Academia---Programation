@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 test('exibe dez parcelas sem corte e permite percorrer o excedente nos dois temas', async ({
   page,
@@ -10,7 +11,7 @@ test('exibe dez parcelas sem corte e permite percorrer o excedente nos dois tema
   await page.locator('#tem-entrada').selectOption('nao');
   await page.locator('#valor-total').fill('110');
   await page.locator('#quantidade-parcelas').fill('11');
-  await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+  await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
   await expect(page.getByRole('heading', { name: 'Detalhes da venda' })).toBeVisible();
 
   const parcelaRows = page.locator('.tabela-parcelas-detalhe tbody tr');
@@ -20,9 +21,7 @@ test('exibe dez parcelas sem corte e permite percorrer o excedente nos dois tema
 
   const raiz = page.locator('app-root');
   for (const tema of ['dark', 'light'] as const) {
-    if ((await raiz.getAttribute('data-tema')) !== tema) {
-      await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-    }
+    await garantirTema(page, tema);
     await expect(raiz).toHaveAttribute('data-tema', tema);
     const dimensoes = await regiao.evaluate((element) => ({
       alturaVisivel: element.clientHeight,

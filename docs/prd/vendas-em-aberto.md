@@ -1,5 +1,227 @@
 # PRD — Mercadão dos Óculos - Vendas em Aberto
 
+## Ajuste da interface e tema principal — 01/12/2026
+
+**Fonte FON-052:** solicitação explícita do usuário nesta conversa. Para as composições
+web (demo e local), esta atualização substitui textos e decisões anteriores que identificavam
+as telas como demonstração/protótipo, o aviso de exportação indisponível e o tema escuro
+inicial. A composição desktop mantém os avisos exigidos por RF-DESK-059 e sua identidade
+de piloto; essas exceções não se aplicam à interface web. Não altera modos internos de
+composição de dados, contratos, regras financeiras, API ou persistência.
+
+**RF-057 — Interface web sem rótulos de ambiente:** remover dos textos visíveis das
+composições web
+rótulos e avisos que descrevam o produto como protótipo, demonstração, demo, avaliação
+ou simulação. Remover também a faixa de avaliação e a seção de exportação ilustrativa de
+Relatórios. Preservar mensagens necessárias a erros de consulta, validação e segurança de
+operações, sem rotulá-las como demonstração. A exigência trata de copy de interface, não
+de nomes internos, documentação, testes ou composição de fontes.
+
+**RF-058 — Shell web sem cabeçalho global:** remover o cabeçalho superior do shell web, incluindo
+identificação do modo e controle de tema. Manter navegação, acesso a Configurações,
+atalho para conteúdo e títulos H1 das páginas; retirar a assinatura de demonstração dos
+cabeçalhos de página.
+
+**RF-059 — Tema em Configurações:** disponibilizar a alternância acessível entre claro e
+escuro em Configurações; iniciar a aplicação no tema claro e também retornar ao claro
+após recarga. A seleção atualizada permanece global entre rotas enquanto a aplicação
+está aberta, sem introduzir persistência em navegador, preferência do sistema ou nova
+dependência.
+
+**CA-096:** em todas as rotas das composições web, revisão visual e busca de conteúdo não encontram texto
+visível que classifique a aplicação como protótipo, demonstração, demo, avaliação ou
+simulação, nem avisos estáticos de dados artificiais/perda ao recarregar. Mensagens de
+erro e de confirmação incerta permanecem funcionais e não alegam sucesso indevido.
+
+**CA-097:** o shell web não renderiza cabeçalho global nem controle de tema; navegação,
+atalho de conteúdo e H1 continuam acessíveis. Em Configurações, a alternância por teclado
+altera tema global entre rotas; carregamento novo inicia claro. Conferir os dois temas,
+foco, layout responsivo e ausência de overflow horizontal.
+
+**CA-098:** Relatórios não apresenta botão ou seção ilustrativa de exportação. Os cinco
+detalhes financeiros e os demais conteúdos da página permanecem preservados.
+
+**Confirmações:** o usuário confirmou tema claro inicial, troca do tema em Configurações,
+remoção do cabeçalho global e inclusão da remoção da seção de exportação nesta mudança.
+Também escolheu remover todos os avisos sobre ambiente de demonstração/avaliação,
+simulação, dados artificiais e descarte; avisos de erro, validação e proteção contra
+confirmação financeira incerta não são parte desse rótulo e permanecem.
+## Gráfico junto aos recebimentos mensais nos Relatórios — 02/12/2026
+
+**Fonte FON-053:** solicitação explícita do usuário. O gráfico diário já existente
+aparece separado da seção expansível “Recebimentos no mês”, deixando essa seção sem
+uma visualização da distribuição dos valores. Reposicionar o gráfico diário existente
+para dentro dessa seção, junto do total e da tabela detalhada, sem criar nova série,
+agregação financeira ou segundo gráfico.
+
+**RF-060 — Gráfico contextual de recebimentos mensais:** a seção expansível
+“Recebimentos no mês” SHALL apresentar, quando aberta, o gráfico de barras por dia
+baseado na série diária já calculada para o mês selecionado, em conjunto com o total
+mensal e a tabela de recebimentos. Considerar todos os status e a data efetiva; manter
+os dias sem movimento zerados, unidade BRL e a tabela diária equivalente acessível.
+Deve haver somente uma visualização gráfica dessa série na página; não duplicar o
+gráfico na área separada acima dos painéis, nem introduzir tendências, categorias ou
+novos cálculos. Mês sem recebimentos deve manter o estado vazio e escala legível sem
+divisão por zero; mês selecionado/atualização de dados deve continuar refletido no
+gráfico.
+
+**CA-099:** abrir “Recebimentos no mês” revela total, gráfico de barras diário e tabela
+detalhada na mesma seção; recolher mantém título e total visíveis. As barras e a tabela
+representam os mesmos totais por data, cuja soma em centavos reconcilia com o total
+mensal. Conferir mês vazio, mudança de mês, primeiro/último dia e fevereiro bissexto,
+dois temas, teclado/leitor de tela, viewports desktop/móvel e ausência de duplicação
+visual. Preservar dados, regras e critérios de inclusão existentes em RF-018/019/020,
+RN-026 e CA-042/043.
+## Alteração das listagens de vendas — Change `alteracao-listagem-vendas` — 01/12/2026
+
+### 1. Identificação e resumo executivo
+
+Implementação solicitada e autorizada na feature `feature/alteracao-listagem-vendas`;
+13/13 tarefas OpenSpec concluídas. O usuário informou que a inspeção em zoom nativo
+200% nas configurações previamente documentadas apresentou o comportamento esperado;
+essa evidência não foi reproduzida independentemente pelo agente.
+Simplificar as quatro listagens, tornando CPF e telefone visíveis e concentrando a
+edição em Detalhes da venda. Não há aprovador nominal nem aceite de usabilidade
+registrado.
+
+### 2. Contexto, problema e fontes
+
+- **FON-056:** pedido do usuário nesta conversa: novas colunas em Vendas, Quitadas,
+  Inativas e Prejuízo; retirar Visualizar e acessar Editar pelos detalhes.
+- **FON-057:** inspeção somente leitura em 01/12/2026 de
+  `frontend/src/app/funcionalidades/vendas/componentes/tabela-vendas/`,
+  `detalhes-venda/`, `listas-vendas.spec.ts`, `identificacao.validacoes.ts` e
+  `openspec/specs/consulta-vendas/spec.md`. Há tabela compartilhada, contato no
+  resumo de leitura, link do nome para o detalhe e Editar já disponível no detalhe.
+  A especificação vigente ainda exige Visualizar e as colunas antigas: deverá ser
+  alterada por delta, não ignorada. Inspeção não comprova execução.
+
+### 3. Objetivos e resultados esperados
+
+Reutilizar OBJ-001 e as jornadas de consulta/edição existentes: reconhecer a venda
+correta sem abrir detalhes apenas para conferir contato e eliminar navegação
+duplicada. Resultado esperado verificável: as quatro coleções exibem o mesmo novo
+contrato de oito colunas. Não há meta de tempo ou ganho comercial medido.
+
+### 4. Público e necessidades
+
+Equipe que consulta vendas da ótica e avaliadores da demonstração. Preservar
+identificação de homônimos, leitura textual, teclado, foco e temas, sem presumir
+pesquisa ou homologação com usuários.
+
+### 5. Escopo e prioridades
+
+Essencial: novo conteúdo das quatro tabelas e acesso à edição pelo detalhe,
+pois formam uma única alteração de navegação/conteúdo. Fora: mudanças financeiras,
+formulários, API/banco, importação, relatórios, Visão Geral, novos filtros/ordenações,
+empacotamento desktop e manutenção da Change `desktop`. Não há evolução adicional
+comprometida. As composições existentes reutilizam a apresentação compartilhada.
+
+### 6. Jornada
+
+Reutilizar consulta e edição: abrir uma das quatro coleções → conferir nome,
+CPF/telefone e resumo financeiro → acionar o nome → Detalhes da venda → Editar →
+confirmar ou cancelar pelo fluxo existente. Homônimos são distinguidos pelo ID
+do link, nunca pelo nome/CPF como chave. Registro ausente ou erro mantêm seus
+estados atuais; não abrem edição de outro registro.
+
+### 7. Requisitos funcionais
+
+Todos Essenciais; origem FON-056/057. Mudanças de conteúdo/navegação confirmadas
+pelo pedido; detalhes de apresentação abaixo propostos para revisão. Pré-condição:
+coleção consultada com sucesso; entradas: dados atuais da venda selecionada.
+
+| ID | Comportamento e resultado observável | Exceções e aceite |
+| --- | --- | --- |
+| RF-064 | Nas quatro listagens, mostrar exatamente nesta ordem: Cliente, CPF, Telefone, Valor Total, Parcelas, Saldo, Próximo vencimento, Situação. Retirar Data da venda e Ações apenas da tabela. | Fonte vazia/sem correspondências mantém mensagens atuais. CA-104. |
+| RF-065 | Exibir CPF e telefone formatados conforme padrão já usado no detalhe; ausentes legados mostram “Não informado no legado”, nunca identificação fictícia. | Ausência de um campo não oculta o outro nem impede consulta. CA-105. |
+| RF-066 | Manter o nome como link identificável para o detalhe do mesmo ID; remover Visualizar e Editar das linhas, sem menu substituto. Editar permanece disponível no detalhe conforme elegibilidade atual. | Formulário, URL direta de edição, cancelamento e foco existentes são preservados. CA-106. |
+| RF-067 | Preservar valores, contagem, vencimento, situação, coleções, busca, filtros e paginação atuais. “Parcelas” mantém conteúdo numérico pagas/total; “Saldo” mantém saldo devedor. | Data da venda continua no detalhe, na busca e na ordenação existente, mesmo sem coluna. CA-107. |
+
+### 8. Regras e dados conceituais
+
+Venda e identificação do cliente já existem; não há novas entidades nem regras
+financeiras. Valor Total preserva o montante atualmente exibido (total-base), sem
+troca silenciosa pelo total efetivo com acréscimos. Quitadas mantêm saldo zero,
+N/N e “Não há parcelas pendentes”. Situação mantém significado financeiro mesmo
+em Inativas/Prejuízo; status administrativo não é redefinido.
+
+### 9. Requisitos não funcionais e restrições
+
+Reutilizar RNF existentes de pt-BR, BRL, datas civis, precisão, privacidade,
+acessibilidade e dois temas. Verificar 1366×768/100% com dez linhas padrão,
+390×844 e zoom nativo 200%; rolagem horizontal fica na tabela, sem ocultar contato
+ou diminuir artificialmente a fonte. Fixtures e evidências públicas são sintéticas.
+Não criar persistência, telemetria ou chamadas adicionais por linha.
+
+### 10. Experiência e estados
+
+O nome continua âncora operável por Tab/Enter com nome acessível contextualizado
+por cliente/ID. Não tornar a linha inteira clicável. Editar no detalhe conserva
+nome acessível e retorno com foco após cancelar. Carregamento, falha, vazio e busca
+sem resultados continuam distintos; navegação/consulta não modifica vendas.
+
+### 11. Critérios de aceite e rastreabilidade
+
+- **CA-104 (RF-064):** dadas vendas nas quatro coleções, quando abrir cada listagem,
+  então os oito cabeçalhos e células seguem a ordem de RF-064, sem colunas Data da
+  venda/Ações e sem Visualizar/Editar nas linhas.
+- **CA-105 (RF-065):** dados contatos conhecidos e legados com cada combinação de
+  ausências, quando listar, então formatar CPF e telefones de 10/11 dígitos sem
+  perder zeros à esquerda e mostrar “Não informado no legado” em cada ausente.
+- **CA-106 (RF-066):** dadas vendas de cada coleção, inclusive homônimos/IDs opacos,
+  quando abrir o nome por teclado e acionar Editar no detalhe, então editar somente
+  o ID selecionado; cancelar retorna ao detalhe sem mutação e com foco apropriado;
+  confirmação válida atualiza identificação nas listas preservando finanças.
+- **CA-107 (RF-067):** dadas vendas com entrada, acréscimos, parcelas pendentes e
+  quitadas, quando buscar, ordenar onde disponível e paginar, então manter totais,
+  N/N, saldo, vencimento, situação e elegibilidade; busca por data continua funcional
+  e o detalhe continua mostrando a data. Falha/vazio/sem resultados não se confundem.
+- **CA-108 (RF-064–067/RNF existentes):** dadas as quatro listas nos dois temas,
+  quando percorrer teclado/viewports/zoom citados, então contatos, foco e controles
+  permanecem acessíveis; no cenário desktop padrão das listas já compactas, dez
+  linhas/paginação continuam visíveis sem rolagem vertical da página.
+
+Matriz: OBJ-001/jornadas existentes → FON-056/057 → RF-064–067 → CA-104–108 →
+TDD/DEC-050 → Change `alteracao-listagem-vendas`.
+
+### 12. Métricas e plano de validação
+
+Meta técnica: quatro de quatro coleções atendem CA-104–108. Testes de componente,
+E2E demo/local e fixture verificaram contratos, navegação, paginação, temas e
+viewports com dados sintéticos; builds demo/local e validação OpenSpec também
+passaram. O usuário informou a inspeção nativa em zoom 200% e relatou que os componentes
+se comportaram como esperado, usando as configurações já documentadas para CA-077.
+O agente não observou nem reproduziu independentemente o teste. Não há aceite de
+produto além desse relato.
+
+### 13. Dependências e riscos
+
+Dependências: fonte atual já entrega contatos e o detalhe já oferece edição.
+Riscos: testes dependem das ações antigas/índices de células; contato pode alargar
+tabela; homônimos podem levar à venda incorreta se seletores usarem só nome.
+Mitigar com testes por cabeçalho/ID e rolagem acessível, sem dados reais.
+
+### 14. Hipóteses e decisões
+
+Hipóteses menores registradas para revisão: “sem estar escrito pagas/total” altera
+apenas o cabeçalho, não o indicador N/N; CPF/telefone usam a formatação existente;
+Valor Total mantém semântica atual. Não há decisão material bloqueante.
+Na integração desta branch, os requisitos do piloto foram identificados como RF-DESK-056–063 para distingui-los dos requisitos da interface web (RF-056 em diante). A Change desktop permanece em andamento; esta integração não representa sua validação final.
+
+### 15. Entregas e próximos passos
+
+PRD → TDD → proposta/specs/design/tasks → revisão → apply. Apply autorizado e executado;
+inspeção manual de zoom nativo 200% informada pelo usuário. Concluir sincronização,
+validações e archive antes do PR único, registrando que o agente não reproduziu essa
+verificação manual.
+
+### 16. Glossário e histórico
+
+Parcelas = pagas/total (ex.: 2/5); Saldo = saldo devedor atual; detalhe = página
+existente, não nova aba/modal. Revisão 01/12/2026 acrescenta FON-056/057,
+RF-064–067 e CA-104–108 sem renumerar nem apagar conteúdo histórico.
+
 ## Piloto desktop Windows — Change `desktop` — 30/11/2026
 
 ### Identificação, contexto e fontes
@@ -53,14 +275,14 @@ comerciais, regras de negócio, cancelamento e validações seguem os contratos 
 
 | ID | Pré-condições/entradas e comportamento observável | Exceções e aceite |
 | --- | --- | --- |
-| RF-056 | Em Windows x64 da matriz do piloto, instalar por usuário e abrir pelo atalho sem SDK, Node, Rust, Angular CLI ou runtime .NET previamente instalado. Incluir WebView2 offline; após obter o instalador, instalação/uso não exigem rede. | Falha de pré-requisito é explícita; não prometer instalação sem elevação se a política do Windows a exigir. CA-095. |
-| RF-057 | Abrir frontend empacotado e backend .NET autocontido gerenciado pelo Tauri. Exibir inicialização e só habilitar operações após prontidão vinculada ao processo iniciado. | Porta ocupada, processo incorreto, timeout ou falha de banco bloqueiam operações sem conexão silenciosa a outra API. CA-096. |
-| RF-058 | Encaminhar somente operações permitidas da aplicação à API pela ponte nativa, conservando revisão textual, datas, IDs, dinheiro e falhas. Segredo efêmero fica no lado nativo/backend. | Sem URL/comando/caminho arbitrários, segredo no bundle/storage/logs ou CORS permissivo. Não alterar regras nem repetir comandos. CA-097/098. |
-| RF-059 | Usar banco próprio do piloto, distinto do padrão da API e da avaliação com planilha; começar vazio, sem seed automático. Avisar permanentemente “Piloto desktop — somente dados fictícios; alterações persistem neste computador”. | Não oferecer seleção/importação de base real. Reload/reinício não apagam nem repetem negócios. CA-099. |
-| RF-060 | Manter uma instância por usuário e controlar todos os processos próprios; segunda abertura foca a janela. Fechar encerra backend e libera recursos. | Durante confirmação pendente, pedir confirmação de saída e explicar incerteza; não prometer rollback. Queda inesperada bloqueia operações, sem restart/retry automático. CA-100. |
-| RF-061 | Preservar banco em reinstalação, atualização manual e desinstalação. Antes de abrir banco existente com host capaz de migrar, criar backup consistente verificado; oferecer procedimento offline de recuperação com ferramenta empacotada. | Falha de backup impede startup mutável; arquivo incompatível não é reparado/resetado. Restauração exige confirmação e salvaguarda conforme RF-048. CA-101. |
-| RF-062 | Distribuir instalador privado identificado por versão/checksum e roteiro sintético; informar ausência de assinatura e possível aviso do Windows, sem orientar desativar proteções. | Não publicar dados pessoais, não alegar homologação/assinatura/compatibilidade não verificadas. Web demo e stack local existentes continuam independentes. CA-102. |
-| RF-063 | Usar o asset `logoTCC.png` fornecido como ícone do aplicativo desktop Windows e imagem de favicon na barra do navegador. Derivações para formatos/tamanhos requeridos preservam a imagem e transparência, sem alterar o conteúdo exibido dentro das telas. | Os ícones precisam aparecer no build empacotado e favicon nos builds web/local/desktop; não substituir a marcação visual da aplicação nem contaminar composições web com API Tauri. CA-103. |
+| RF-DESK-056 | Em Windows x64 da matriz do piloto, instalar por usuário e abrir pelo atalho sem SDK, Node, Rust, Angular CLI ou runtime .NET previamente instalado. Incluir WebView2 offline; após obter o instalador, instalação/uso não exigem rede. | Falha de pré-requisito é explícita; não prometer instalação sem elevação se a política do Windows a exigir. CA-095. |
+| RF-DESK-057 | Abrir frontend empacotado e backend .NET autocontido gerenciado pelo Tauri. Exibir inicialização e só habilitar operações após prontidão vinculada ao processo iniciado. | Porta ocupada, processo incorreto, timeout ou falha de banco bloqueiam operações sem conexão silenciosa a outra API. CA-096. |
+| RF-DESK-058 | Encaminhar somente operações permitidas da aplicação à API pela ponte nativa, conservando revisão textual, datas, IDs, dinheiro e falhas. Segredo efêmero fica no lado nativo/backend. | Sem URL/comando/caminho arbitrários, segredo no bundle/storage/logs ou CORS permissivo. Não alterar regras nem repetir comandos. CA-097/098. |
+| RF-DESK-059 | Usar banco próprio do piloto, distinto do padrão da API e da avaliação com planilha; começar vazio, sem seed automático. Avisar permanentemente “Piloto desktop — somente dados fictícios; alterações persistem neste computador”. | Não oferecer seleção/importação de base real. Reload/reinício não apagam nem repetem negócios. CA-099. |
+| RF-DESK-060 | Manter uma instância por usuário e controlar todos os processos próprios; segunda abertura foca a janela. Fechar encerra backend e libera recursos. | Durante confirmação pendente, pedir confirmação de saída e explicar incerteza; não prometer rollback. Queda inesperada bloqueia operações, sem restart/retry automático. CA-100. |
+| RF-DESK-061 | Preservar banco em reinstalação, atualização manual e desinstalação. Antes de abrir banco existente com host capaz de migrar, criar backup consistente verificado; oferecer procedimento offline de recuperação com ferramenta empacotada. | Falha de backup impede startup mutável; arquivo incompatível não é reparado/resetado. Restauração exige confirmação e salvaguarda conforme RF-048. CA-101. |
+| RF-DESK-062 | Distribuir instalador privado identificado por versão/checksum e roteiro sintético; informar ausência de assinatura e possível aviso do Windows, sem orientar desativar proteções. | Não publicar dados pessoais, não alegar homologação/assinatura/compatibilidade não verificadas. Web demo e stack local existentes continuam independentes. CA-102. |
+| RF-DESK-063 | Usar o asset `logoTCC.png` fornecido como ícone do aplicativo desktop Windows e imagem de favicon na barra do navegador. Derivações para formatos/tamanhos requeridos preservam a imagem e transparência, sem alterar o conteúdo exibido dentro das telas. | Os ícones precisam aparecer no build empacotado e favicon nos builds web/local/desktop; não substituir a marcação visual da aplicação nem contaminar composições web com API Tauri. CA-103. |
 
 ### Dados, interface e restrições
 
@@ -87,36 +309,36 @@ conferência explícita; recarga não promete recuperar rascunho/bloqueio só em
 
 ### Critérios de aceite e rastreabilidade
 
-- **CA-095 (RF-056/RNF-013):** dado Windows x64 limpo e desconectado, quando instalar
+- **CA-095 (RF-DESK-056/RNF-013):** dado Windows x64 limpo e desconectado, quando instalar
   o pacote completo por usuário e abrir o atalho, então interface e backend funcionam
   sem ferramentas/runtime .NET externos; registrar WebView2 e eventuais prompts reais.
-- **CA-096 (RF-057):** dado backend lento, inválido, falho ou porta ocupada por processo
+- **CA-096 (RF-DESK-057):** dado backend lento, inválido, falho ou porta ocupada por processo
   que responde Healthy, quando abrir, então não liberar negócios sem prontidão do
   filho correto e sessão autenticada; exibir falha segura e preservar dados/processos alheios.
-- **CA-097 (RF-058/RNF-014):** dadas requisições válidas e tentativas com URL externa,
+- **CA-097 (RF-DESK-058/RNF-014):** dadas requisições válidas e tentativas com URL externa,
   caminho/método/header arbitrário ou webview não autorizada, quando usar a ponte,
   então somente as operações locais permitidas alcançam a API e segredo não chega ao JS.
-- **CA-098 (RF-058):** dados revisão acima de 2^53, IDs reservados, centavos/datas de
+- **CA-098 (RF-DESK-058):** dados revisão acima de 2^53, IDs reservados, centavos/datas de
   borda, conflito e perda de resposta após commit real de teste, quando consultar ou
   confirmar, então preservar contrato e resultado incerto sem segundo pagamento.
-- **CA-099 (RF-059):** dado piloto novo, quando cadastrar/pagar com sintéticos,
+- **CA-099 (RF-DESK-059):** dado piloto novo, quando cadastrar/pagar com sintéticos,
   recarregar e reiniciar, então conservar mesmos IDs/valores/revisão na base isolada,
   sem modificar banco padrão, inserir seed ou perder o aviso persistente.
-- **CA-100 (RF-060/RNF-015):** dado aplicativo aberto, quando abrir novamente, fechar
+- **CA-100 (RF-DESK-060/RNF-015):** dado aplicativo aberto, quando abrir novamente, fechar
   normalmente, sair com envio pendente ou terminar abruptamente o pai, então manter
   uma instância e não deixar backend próprio órfão; pagamento pendente não é reenviado
   nem anunciado como desfeito e a próxima abertura orienta conferir dados persistidos.
-- **CA-101 (RF-061/RNF-015):** dado banco sintético existente, quando iniciar novamente,
+- **CA-101 (RF-DESK-061/RNF-015):** dado banco sintético existente, quando iniciar novamente,
   reinstalar/atualizar/desinstalar, então preservar dados e criar backup verificado
   antes de startup migrador; backup inválido impede mutação. Restauração offline
   confirmada recupera IDs/revisão com salvaguarda; schema futuro é recusado sem reset.
-- **CA-102 (RF-062):** dado candidato de release, quando verificar pacote, documentação
+- **CA-102 (RF-DESK-062):** dado candidato de release, quando verificar pacote, documentação
   e regressões, então registrar versão/checksum e ausência de assinatura, manter web
   demo sem API e stack local com seu gate, sem dados reais ou alegação de aceite operacional.
-- **CA-103 (RF-063):** dado o asset fornecido `logoTCC.png`, quando construir as composições web/local/desktop e o aplicativo Tauri Windows, então a barra do navegador usa o favicon derivado da imagem e o aplicativo usa o ícone derivado correspondente; os assets ficam locais, preservam transparência/conteúdo e não alteram telas ou a separação das composições.
+- **CA-103 (RF-DESK-063):** dado o asset fornecido `logoTCC.png`, quando construir as composições web/local/desktop e o aplicativo Tauri Windows, então a barra do navegador usa o favicon derivado da imagem e o aplicativo usa o ícone derivado correspondente; os assets ficam locais, preservam transparência/conteúdo e não alteram telas ou a separação das composições.
 
-Matriz: FON-052/053/055 → OBJ-006/JOR-009/010 → RF-056–063/RNF-013–015 → CA-095–103 →
-TDD/DEC-047/048 → `desktop`. JOR-001–005 e RF-037–043 são reutilizados sem relaxar seus
+Matriz: FON-052/053/055 → OBJ-006/JOR-009/010 → RF-DESK-056–063/RNF-013–015 → CA-095–103 →
+TDD/DEC-051/052 → `desktop`. JOR-001–005 e RF-037–043 são reutilizados sem relaxar seus
 contratos; o proxy de desenvolvimento continua restrito à stack web local.
 
 ### Validação, riscos, hipóteses e entregas
@@ -144,7 +366,7 @@ verificações aplicáveis concluídas. Esta revisão não publica instalador ne
 Glossário: piloto = validação técnica isolada; autocontido = runtime .NET distribuído
 com o backend; ponte nativa = fronteira IPC restrita sem credencial no JavaScript.
 Histórico: 30/11/2026, inclusão desta seção preservando IDs e conteúdo anteriores.
-Revisão 01/12/2026: FON-055, RF-063 e CA-103 acrescentam somente a identidade de ícone/favicon solicitada; demais regras e critérios permanecem inalterados.
+Revisão 01/12/2026: FON-055, RF-DESK-063 e CA-103 acrescentam somente a identidade de ícone/favicon solicitada; demais regras e critérios permanecem inalterados.
 
 ### Estado das verificações — 01/12/2026
 
@@ -244,13 +466,13 @@ alegará migração completa nem representatividade automática.
 - **CA-091:** mesma linha física pode sustentar venda/parcela/recebimento com vínculos
   verificáveis; sem duplicação financeira; v1 continua válido e reconhece lotes antigos;
   v2 preserva origem, IDs e metadados em migration/backup/restauração/reabertura.
-- **CA-092:** demonstração usa banco isolado explícito e aviso de avaliação com escopo
-  parcial; simular/reabrir conserva mudanças apenas nessa base; renovar seleção não
+- **CA-092:** uso local requer banco isolado explicitamente escolhido e seleção de
+  escopo parcial confirmada; simular/reabrir conserva mudanças apenas nessa base; renovar seleção não
   altera banco anterior, original ou operação. Leituras e comandos passam pela API;
   sucesso de escrita exige confirmação do backend, e API indisponível não ativa dados
   fixos nem simulação exclusivamente no browser. Demo pública permanece sintética.
 - **CA-093:** testes usam somente fixtures sintéticas e cobrem conversão → revisão →
-  v2 → aplicação → consulta web → simulação → reinício/recuperação e regressão v1/demo.
+  v2 → aplicação → consulta web → alterações → reinício/recuperação e regressão v1.
   Fluxo conclusivo usa API/SQLite reais de teste, sem mocks de sucesso financeiro;
   confere pelo backend os mesmos IDs, valores e revisão após reload/reinício. Auditar
   fontes, assets e bundle para impedir carteira real embutida na interface.
@@ -562,7 +784,7 @@ confirmados; detalhamento técnico proposto para revisão em DEC-042.
 
 | ID | Entradas e pré-condições | Comportamento e resultado | Alternativas e aceite |
 | --- | --- | --- | --- |
-| RF-037 | Modo selecionado pela composição de execução/build, não por parâmetro de URL | Manter demonstração como padrão independente e oferecer modo local persistido explícito; configurações e confirmações informam o modo correto. | Falha local nunca troca para seed; Pages não requer API/segredo. CA-069/070. |
+| RF-037 | Modo selecionado pela composição de execução/build, não por parâmetro de URL | Manter composição independente padrão e oferecer modo local persistido explícito; não expor rótulo visual do modo. | Falha local nunca troca para seed; Pages não requer API/segredo. CA-069/070/096. |
 | RF-038 | Modo local, API v1 da fase 005 integrada, segredo e portas locais configurados | Usar proxy de desenvolvimento e interface somente em loopback, na mesma origem; `VendasLocal__PortaInterface` pode selecionar a porta da interface entre 1024 e 65535, padrão 4200. Host/Origin devem corresponder exatamente à porta selecionada; isso não amplia hosts admitidos nem altera o destino/endereço da API. Segredo permanece no processo servidor, fora de bundle, browser, URL e logs; CORS da API permanece desligado. | Configuração inválida impede modo local; requisição de origem/Host não admitidos é recusada antes do encaminhamento. CA-071. |
 | RF-039 | Referência civil capturada uma vez na abertura e consultas com seletores explícitos | Consultar quatro coleções, detalhe, Visão Geral e relatório mensal via API; revisão textual, centavos, datas e IDs preservados. Busca/ordenação/paginação são locais sobre a coleção completa. | Vazio só após sucesso; detalhe 404 é ausência, erro físico não; resultados antigos não substituem seleção atual. CA-072/073. |
 | RF-040 | Rascunho válido, revisão observada e alvo explícito | Cadastrar, editar quatro campos do cliente, alterar status, baixar e corrigir individualmente via API; bloquear duplicidade durante envio, atualizar somente após resposta confirmada e preservar regras/no-ops. | Validação preserva valores e associa erros; conflito exige recarga e confirmação nova, sem aplicar alteração silenciosa. CA-074/075. |
@@ -585,8 +807,10 @@ copiado da demonstração. Não há sincronização ao vivo entre abas; conflito
 
 Reutilizar RNF-001/002/003/005/007/009 para pt-BR, precisão, teclado, foco, dois temas,
 contraste e viewports existentes. Exceção delimitada a RNF-004/010: **somente o modo
-local** transmite dados sintéticos à API e persiste no SQLite. O demonstrativo continua
+local** transmite dados sintéticos à API e persiste no SQLite. O modo independente continua
 sem transmissão comercial e sem storage; nenhum modo grava negócios/segredo no browser.
+Rótulos e avisos visíveis de ambiente são removidos conforme RF-057/CA-096 sem mudar
+essas propriedades técnicas.
 Proxy não oferece isolamento contra processo do mesmo usuário nem aptidão operacional.
 Sem meta de latência nova, telemetria, benchmark ou proteção de SO prometida.
 
@@ -1554,17 +1778,51 @@ válidas até uma proposta própria de evolução.
 
 **RF-019 — Seleção mensal e gráfico:** iniciar no mês da referência e permitir mês/ano válido no calendário civil 0001–9999, inclusive meses sem movimentos. Atualizar apenas cartões, tabelas e gráfico mensais; não reconstruir posição histórica de dívida nem alterar referência, dados ou outras telas. O mês civil completo tem limites inclusivos; o mês corrente não projeta recebimentos futuros. A seleção é local à página, sem persistência ou URL; ao recriar a página, voltar ao mês da referência. Valor vazio/inválido não substitui a última seleção válida e informa erro acessível. Exibir um gráfico de barras com recebido agregado por dia efetivo, todos os dias do mês (zero quando não houver movimento), unidade BRL, datas/valores equivalentes em tabela acessível e vazio explícito. Não incluir comparação mensal, tendências, outros gráficos ou resumos extras por cliente.
 
-**RF-020 — Detalhes e identidade visual:** manter as cinco tabelas completas em seções expansíveis independentes, inicialmente recolhidas, abaixo dos painéis. Título e total ficam visíveis; Vendas também informa quantidade. Mais de uma seção pode ficar aberta, e mudar o mês não recolhe seções nem desloca foco. Preservar linhas, ordem, CPF/telefone, primeiro vencimento, links por ID, estados vazios e indicação de linhas de Prejuízo fora do total. Reutilizar a identidade visual, tokens e tipografia atuais em claro/escuro; cartões sóbrios, grupos distintos e adaptação ao celular, sem redesenhar shell ou outras páginas. Manter exportação explicitamente indisponível.
+**RF-020 — Detalhes e identidade visual:** manter as cinco tabelas completas em seções expansíveis independentes, inicialmente recolhidas, abaixo dos painéis. Título e total ficam visíveis; Vendas também informa quantidade. Mais de uma seção pode ficar aberta, e mudar o mês não recolhe seções nem desloca foco. Preservar linhas, ordem, CPF/telefone, primeiro vencimento, links por ID, estados vazios e indicação de linhas de Prejuízo fora do total. Reutilizar a identidade visual, tokens e tipografia atuais em claro/escuro; cartões sóbrios, grupos distintos e adaptação ao celular. Conforme FON-052/RF-058/CA-098, o shell não mantém cabeçalho global e Relatórios não oferece ação ou aviso de exportação.
 
 **CA-042 — Reconciliação e seleção:** conferir cinco cartões com suas tabelas; soma diária igual ao recebido mensal em centavos, entrada/lote/individual sem duplicação, recebimentos de todos os status e vendas apenas Ativas. Trocar mês/ano (inclusive dezembro/janeiro, fevereiro bissexto, meses vazios e extremos do calendário) altera só movimentação mensal; posições e referência permanecem. Corrigir data entre meses move o recebimento para o dia/mês correto; alterações de status preservam dinheiro recebido. Seleção inválida mantém resultado anterior com erro anunciado. Recriar a página restaura o mês da referência, sem persistência.
 
-**CA-043 — Design e detalhes acessíveis:** conferir dois cartões mensais, três de posição atual e um gráfico diário, sem gráficos/resumos extras. As cinco expansões iniciam fechadas com títulos/totais visíveis, abrem independentemente por teclado e mostram todos os registros, inclusive mais de cinco, com foco e abertura preservados ao trocar o mês. Conferir tabela diária equivalente, zero/vazios, links por ID, CPF/telefone, ordem, restrições de Prejuízo, contraste mínimo de 4,5:1 para texto comum e 3:1 para texto grande/controles essenciais, temas em 1366×768 e 390×844, sem overflow horizontal global; tabelas têm rolagem localizada e tipografia vigente. Verificar zoom nativo 200% quando possível e registrar limitação se não executado. Exportação continua sem download ou transmissão.
+**CA-043 — Design e detalhes acessíveis:** conferir dois cartões mensais, três de posição atual e um gráfico diário, sem gráficos/resumos extras. As cinco expansões iniciam fechadas com títulos/totais visíveis, abrem independentemente por teclado e mostram todos os registros, inclusive mais de cinco, com foco e abertura preservados ao trocar o mês. Conferir tabela diária equivalente, zero/vazios, links por ID, CPF/telefone, ordem, restrições de Prejuízo, contraste mínimo de 4,5:1 para texto comum e 3:1 para texto grande/controles essenciais, temas em 1366×768 e 390×844, sem overflow horizontal global; tabelas têm rolagem localizada e tipografia vigente. Verificar zoom nativo 200% quando possível e registrar limitação se não executado. Conforme FON-052/CA-098, não apresentar botão ou aviso de exportação.
 
 **Verificação manual informada em 25/11/2026:** o solicitante testou o dashboard em zoom nativo de 200%, nas mesmas configurações já registradas para RNF-007/CA-028: Google Chrome 157.0.8103.79 (64 bits), escala do Windows 125% e viewport útil de 506×528,65 CSS px. Relatou que os elementos não distorcem e permanecem exibidos corretamente. É evidência manual declarada, não medição independente do agente nem aceite da ótica; a automação headless continua sem controle de zoom nativo. Detalhes em `frontend/README.md`.
 
 **Extensão da regressão aprovada em 25/11/2026:** para concluir a regressão E2E da aplicação associada à Change `dashboard-relatorios`, incluir a correção do foco em envio inválido na edição de dados do cliente, conforme requisito existente de formulário inválido e CA-007/RNF-002. A mensagem associada deve permanecer visível, os valores devem ser preservados e o foco deve facilitar a correção, sem alterar o escopo dos quatro campos editáveis ou quaisquer dados financeiros. A matriz E2E pode ser dividida para evitar timeout, mas deve conservar todos os viewports, temas e asserções; não reduzir a cobertura nem mascarar a falha ampliando timeout sem diagnóstico. Esta extensão não altera os requisitos financeiros ou visuais de Relatórios.
 
 **Rastreabilidade:** FON-018 → OBJ-001/004/005 → RF-018/019/020 → CA-042/043 → TDD/DEC-032 → `openspec/changes/dashboard-relatorios/`; base financeira RF-016/RN-025/026/CA-038. Correção de colisões após conciliar branches: RF-017/CA-039/DEC-029 identificavam o dashboard no rascunho de 24/11, mas a `main` os usa para consultas por coleção/navegação. Essas referências antigas do dashboard são substituídas exclusivamente por RF-018–020/CA-042–043/DEC-032; preservar os IDs vigentes das outras changes e FON-018. Nenhum PR apenas pelo planejamento; PR único após implementação explicitamente autorizada e verificações completas.
+
+## Refinamento de Relatórios — planejamento de 01/12/2026
+
+**Fonte e situação:** extensão do briefing FON-018 nesta conversa, pedido `refinar-relatorios-page` e respostas no Harness: pizza por valor de contrato e manutenção dos detalhes recolhidos; aplicação em todas as composições. Planejamento somente, sem autorização de implementação. Reutiliza OBJ-001/004/005, RF-018–020 e CA-042/043, sem renumerar requisitos anteriores.
+
+**Problema observado e público:** a página compartilhada de Relatórios apresenta um gráfico diário seguido de tabela de todos os dias e uma seção de recebimentos sem data; a extensão vertical dificulta a leitura dos indicadores por atendimento/gestão. A implementação existente em `frontend/src/app/funcionalidades/relatorios/` e a inspeção da demonstração publicada são evidências da estrutura, não de pesquisa com usuários. Objetivo: comparar a composição monetária dos quatro universos em cards compactos, sem alterar regras financeiras ou perder consulta detalhada dos contratos.
+
+**Extensão de RF-018/019/020 — essencial:** preservar seleção mensal, dois indicadores mensais, três de posição atual e exportação explicitamente indisponível. Remover da página a tabela extensa de recebimentos diários e toda a seção de recebimentos históricos sem data (inclusive total próprio), não a coleção mensal de recebimentos. Conservar o gráfico diário em card, com área gráfica de no máximo 280 CSS px de altura a 100% de zoom, sem tabela de 28–31 linhas. A série continua incluindo todos os dias e conciliando o total mensal; oferecer consulta compacta do dia/valor exato por teclado, sem depender de hover ou cor.
+
+Acrescentar quatro gráficos de pizza em cards: Vendas do mês (total efetivo por venda Ativa do período), Parcelas em aberto (saldo por venda Ativa), Parcelas vencidas (valor vencido agregado por venda Ativa) e Prejuízo (pendências elegíveis agregadas por venda). Fatias são contratos identificados por ID, não nomes agrupados; nomes repetidos não fundem vendas. Cada pizza tem seu próprio denominador monetário, igual ao total da seção, rótulos/legenda com contrato, BRL e percentual; paletas distintas por seção e fatias distinguíveis, sem depender somente da cor. Nenhum percentual representa quantidade de clientes ou comparação entre universos sobrepostos.
+
+Manter as cinco tabelas de detalhes existentes em expansões independentes, inicialmente recolhidas: Recebimentos no mês e as quatro seções das pizzas. Preservar todos os registros, vínculos por ID, contatos, ordenação, foco/abertura ao trocar mês e a distinção das linhas de Prejuízo não somadas. Gráficos não substituem essas tabelas. Total zero mostra ausência explícita, nunca pizza/fatia fictícia. Remover a apresentação do histórico sem data não apaga recebimentos, não atribui datas e não altera pago/saldo/elegibilidade de Prejuízo; os dados seguem acessíveis no detalhe da venda.
+
+**Restrições e exclusões:** frontend compartilhado (demo/Pages e local; desktop ao reconciliar a branch futura), mesmos dois temas, tipografia e identidade. Sem backend, API, banco, novas regras comerciais, nova persistência, telemetria, publicação de dados reais, alterações de workflow ou merge do desktop. Não há necessidade de backend identificada no contrato atual; qualquer necessidade posterior exige revisão do planejamento antes de implementar. Somente o build demonstrativo continua publicável no Pages.
+
+**Complemento de CA-042:** dado relatório com valores desiguais, nomes repetidos, várias parcelas por contrato e Prejuízo com/sem recebimento, quando renderizar as pizzas, então somas em centavos devem igualar os quatro totais e tabelas; parcelas são agregadas uma vez por ID, linhas não elegíveis ficam fora da pizza de Prejuízo. Ao mudar mês, apenas vendas/recebimentos mensais mudam; posições conservam referência. Correção de pagamento/status atualiza projeções sem mutação pela consulta. Sem data permanece fora dos movimentos datados e mantém pago/saldo.
+
+**Complemento de CA-043:** dada a tela em 1366×768 ou 390×844 e claro/escuro, quando consultar os cards, então há quatro pizzas e um gráfico diário compacto, sem tabela diária extensa nem seção histórica sem data; todos os valores e dias são consultáveis sem hover, inclusive por teclado. Tabelas detalhadas continuam completas ao expandir. Texto comum mantém contraste 4,5:1; texto grande/controles essenciais, 3:1; não há overflow horizontal global e tabelas têm rolagem local. Verificar zoom nativo 200% e registrar eventual limitação sem alegar medição; cores, foco e estados vazios/erro/carregamento não são a única fonte de significado.
+
+**Conflitos e precedência:** esta extensão substitui, para esta Change, a obrigação de tabela diária e a proibição de gráficos adicionais da redação anterior de RF-019/CA-043 e do delta `dashboard-relatorios`; substitui somente a apresentação obrigatória da seção histórica sem data em `relatorios-financeiros`, não seu tratamento contábil/contratual. Não sincronizar nem arquivar Changes anteriores por efeito deste planejamento.
+
+**Validação e riscos:** capturas sintéticas antes/depois, testes de projeções/componentes/E2E e builds são evidências previstas, ainda não executadas. Muitas fatias e nomes repetidos exigem legenda rolável local e identificação por contrato sem truncamento silencioso. Meta verificável: ausência das duas seções removidas, área diária limitada e conciliação exata dos quatro gráficos; sem meta de negócio ou telemetria inventada. Não há decisão de produto bloqueante após o Harness; paletas/medidas finas são escolhas propostas no TDD a validar visualmente. Próximos marcos: TDD → artefatos SDD → revisão → apply explícito → verificações → archive/PR único; merge depende de autorização posterior.
+
+## Rolagem vertical temática — escopo de 01/12/2026
+
+**Problema e objetivo:** a barra vertical de rolagem padrão tem pouca distinção visual em relação ao conteúdo da aplicação. O objetivo é aplicar cores coerentes e distintas para os temas claro e escuro, sem mudar o comportamento de rolagem nem reduzir o acesso ao conteúdo.
+
+**RF-056 — Barra de rolagem temática:** estilizar a barra vertical da página e as regiões internas roláveis conforme o tema ativo, com trilho discreto, indicador claramente visível e estado hover perceptível. Preservar rolagem nativa, operação por teclado e toque, dimensões nativas e conteúdo alcançável. Em modo de alto contraste do sistema, respeitar a apresentação nativa.
+
+**CA-095 — Rolagem vertical nos dois temas:** em claro e escuro, conferir cores distintas do indicador e do trilho na página e nas regiões internas roláveis, incluindo hover quando disponível. A mudança de tema deve atualizar a aparência sem recarregar ou alterar a posição/funcionamento da rolagem; alto contraste deve manter as cores do sistema. Não pode haver conteúdo inacessível nem overflow horizontal global introduzido.
+
+**Rastreabilidade:** solicitação de 01/12/2026 → RF-056/CA-095 → TDD/DEC-047 → Change OpenSpec `estilizar-barras-rolagem-temas`. Alteração exclusivamente visual no frontend compartilhado, sem novos controles, dependências ou regras de negócio.
+
+**Estado e verificações:** implementação em `frontend/src/styles.css` e regressão E2E em `frontend/e2e/refinamento-visual.spec.ts`. `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` passou em Chromium 1366×768 e 390×844, incluindo alternância de tema, herança, rolagem por PageDown com posição preservada e emulação de alto contraste. `npm.cmd run format:check`, `npm.cmd run build`, `openspec validate estilizar-barras-rolagem-temas --strict` e `openspec validate --archived --strict` passaram (24 changes arquivadas). `openspec validate temas-visuais --type spec` passou com aviso preexistente de requisito extenso; o mesmo comando com `--strict` aponta `requirements[3]` da spec existente (>500 caracteres), sem relação com o requisito adicionado. O teste emula `forced-colors`; não representa conferência física em sistema operacional de alto contraste.
 
 ## Publicação demonstrativa no GitHub Pages — planejamento de 23/11/2026
 
@@ -2278,7 +2536,7 @@ Origem FON-015; essencial para RF-004, confirmada para planejamento.
 | RNF-006 | Usabilidade e desempenho | Busca e abertura de detalhes sem espera artificial; avaliação proposta de resposta em até 300 ms com 15 vendas na máquina de demonstração | Medição local após definir ambiente; observação de tarefas | Importante | FON-001; limite numérico é HIP-006, não medição existente |
 | RNF-007 | Layout e compatibilidade | Desktop 1366 × 768 a 100%: barra de critérios em uma linha, até 10 vendas e paginação visíveis sem rolagem da página; detalhe padrão com até 10 parcelas visíveis. Excedente de parcelas rola internamente. Em 390 × 844 e zoom nativo 200%, permitir reorganização/rolagem acessível sem perda de conteúdo | Medir geometria e capturas nos dois temas; testar teclado, textos extensos e zoom, conforme CA-028; PEN-013 ainda limita aceite geral de compatibilidade | Essencial no recorte de consulta | FON-010; zoom nativo 200% confirmado por relato manual em 22/11/2026; compatibilidade geral não homologada |
 | RNF-008 | Manutenibilidade e tecnologia | Angular + TypeScript; standalone, HTML separado, estado por signals, novos formulários com Signal Forms compatível; dados/cálculos fora da apresentação, tipos estritos | Revisão da estrutura/configuração e futuros testes de domínio | Essencial | FON-002; base e navegação existentes; domínio financeiro e formulários não implementados |
-| RNF-009 | Coerência visual | Temas claro e escuro, escuro inicial; alternância acessível com indicação do tema ativo, preservada entre rotas somente em memória; recarga restaura escuro; tokens e contraste consistentes | Revisão visual e por teclado das áreas existentes nos dois temas; componentes futuros herdam o mesmo contrato | Essencial | FON-001 e confirmação do solicitante em 13/11/2026; PEN-006 resolvida documentalmente |
+| RNF-009 | Coerência visual | Temas claro e escuro; claro inicial e após recarga; alternância acessível em Configurações, global entre rotas enquanto aberta; tokens e contraste consistentes | Revisão visual e por teclado das áreas existentes nos dois temas | Essencial | FON-001 e FON-052; atualiza a decisão histórica de PEN-006 |
 | RNF-010 | Limite arquitetural | Ausência de backend, banco, autenticação, APIs de dados externas e persistência; sem contratos futuros inventados | Revisão de escopo e futura inspeção de dependências/código | Essencial | FON-001 e FON-002; confirmado por fonte |
 
 Não há alegação de conformidade legal, certificação de acessibilidade, carga suportada ou segurança de produção. O controle de acesso não se aplica ao MVP sem dados reais; não deve ser simulado como proteção efetiva.
@@ -2697,6 +2955,7 @@ Na revisão inicial, este PRD foi uma entrega independente, sem alterações em 
 
 | Versão | Data | Alteração | Motivo |
 | --- | --- | --- | --- |
+| 1.28 | 01/12/2026 | Definir e implementar RF-056/CA-095 para barras de rolagem temáticas, preservando comportamento nativo e alto contraste; E2E, build e formatação passaram | Solicitação explícita do usuário; TDD/DEC-047 e Change OpenSpec `estilizar-barras-rolagem-temas` |
 | 1.27 | 24/11/2026 | Harmonizar visualmente os controles de busca de Quitadas, Inativas e Prejuízo com Vendas abertas, sem filtros por situação | Solicitação explícita do usuário; FON-033/RF-017/CA-041 |
 | 1.24 | 24/11/2026 | Confirmar consulta administrativa por coleções e rotas separadas: Ativas em Vendas, Inativas e Prejuízo em destinos próprios, sem seletor desses status na lista normal | Resposta explícita do solicitante no Harness durante a tarefa 4.2; esclarecimento registrado antes da integração final |
 | 1.25 | 24/11/2026 | Dispor Quitadas, Inativas e Prejuízo em links laterais separados, um abaixo do outro, quando Vendas estiver ativo | Solicitação explícita posterior do usuário; FON-031/CA-039; sem alterar rotas, coleções ou status |

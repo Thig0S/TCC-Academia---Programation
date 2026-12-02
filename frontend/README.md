@@ -1,5 +1,325 @@
 # Base técnica — Vendas em Aberto
 
+## Apply `refinar-relatorios-page` — baseline visual — 01/12/2026
+
+Antes de editar a tela nesta Change, Relatórios foi aberto em servidor local (`ng serve`
+na porta 4304) com o seed sintético padrão e capturado no Chromium headless/Playwright,
+em 1366×768 e 390×844, temas escuro e claro. As quatro capturas de página inteira e
+metadados estão em `frontend/evidencias/refinar-relatorios-page/baseline/` como
+`relatorios-{dark,light}-{1366x768,390x844}.{png,json}`. Ambiente: Node 24.21.0,
+npm 11.19.0; dependências restauradas com `npm ci` usando o lockfile existente,
+sem alteração de `package.json` ou lockfile.
+
+O documento mede 1366×2960 px no viewport desktop e 390×3977 px no móvel; não há
+overflow horizontal global nos metadados. A interface contém as cinco expansões e
+cinco tabelas de detalhes, além da tabela diária independente com 31 linhas (dia,
+data e BRL), a seção/tabela de recebimentos históricos sem data e os cinco indicadores
+atuais. O SVG diário conserva `viewBox="0 0 760 300"`; sua altura CSS medida é
+410,52 px no desktop e 252,63 px no celular. As tabelas usam fonte de 18 px e
+line-height de 20 px. Capturas e valores são sintéticos; a medição descreve o baseline,
+não comprova aceite visual/operacional nem inclui zoom nativo.
+
+### Projeções monetárias das pizzas — RRP-01.2
+
+`relatorios.graficos.ts` deriva quatro séries imutáveis de apresentação do DTO pronto:
+total efetivo de vendas do mês por venda; saldo em aberto por venda; valores-base das
+parcelas vencidas somados por venda; e somente parcelas `incluirNoTotal` de Prejuízo,
+somadas por venda. IDs opacos são a identidade; nomes repetidos permanecem em fatias
+distintas. Parcelas repetidas do mesmo contrato agregam por ID, com ordenação por valor
+decrescente e ID no empate. Totais recebidos não são recalculados: cada série expõe
+total da fonte, soma das fatias e `reconciliado`, para a interface não exibir geometria
+enganosa em caso de divergência. Centavos são somados com `somarCentavos`; valores zero
+não criam fatias. O DTO de entrada não é mutado.
+
+Verificação da projeção em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.graficos.spec.ts"` — **4/4
+testes aprovados**; Prettier direcionado aos dois arquivos — aprovado. Testes sintéticos
+cobrem homônimos/IDs, ordenação, múltiplas ocorrências por contrato, parcelas não
+elegíveis de Prejuízo, reconciliação, divergência explícita, zero e não mutação. A
+geometria e os percentuais foram adicionados em RRP-01.3: série sem total positivo ou
+inconciliável não produz geometria; fatia única termina em 360°, as demais usam
+proporções finitas e a última fecha o círculo exatamente. Percentuais são arredondados
+a uma casa decimal apenas para exibição; centavos permanecem inalterados.
+
+Verificação da geometria em 01/12/2026: a mesma suíte direcionada passou **7/7**;
+Prettier direcionado e `git diff --check` — aprovados. Os testes incluem zero, uma
+fatia, várias fatias desiguais, fechamento angular, finitude, arredondamento e recusa
+de geometria para divergência. A renderização SVG é coberta separadamente em RRP-02.1.
+
+### Componente local de pizza — RRP-02.1
+
+`grafico-pizza` recebe série, título, ID de acessibilidade e paleta; não consulta a
+fonte de dados. SVG nativo usa círculos/arcos com título/descrição próprios; a legenda
+HTML mantém todas as fatias, valor BRL exato, percentual, cliente, ID opaco e link da
+venda. IDs de acessibilidade são fornecidos pelo consumidor para não colidir entre
+gráficos. Legenda tem região local rolável e focável, e a numeração continua visível em
+marcador com tokens de superfície/texto mesmo sem perceber a cor; paletas e matizes são
+CSS local, sem dependência ou estilo inline. Zero e divergência têm estados textuais,
+sem SVG inválido. Cores finais e contraste do conjunto ficam sujeitos à verificação
+integrada quando os quatro cards forem usados nos dois temas.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/grafico-pizza.spec.ts"` — **4/4 testes
+aprovados**; Prettier direcionado e `git diff --check` — aprovados. Cobertura inclui
+descrição SVG, homônimos/IDs, URLs com segmento opaco codificado pelo Router, BRL,
+percentuais, vazio, divergência, círculo de um contrato, nove fatias e foco da legenda.
+
+### Integração das quatro pizzas — RRP-02.2
+
+`Relatorios.seriesGraficos` deriva as quatro séries somente do DTO pronto da consulta
+mensal corrente. Vendas do mês usa o total efetivo por venda; as três posições usam
+saldo, parcelas vencidas agregadas e parcelas elegíveis de Prejuízo. O SVG/legenda é
+montado somente quando as fatias reconciliam com o total recebido da própria seção;
+resposta incompatível conserva os indicadores/tabelas existentes e anuncia que o
+gráfico está indisponível. Cada card mantém título, total e texto contextual. Os quatro
+cards compartilham a consulta já existente; nenhuma consulta por contrato é emitida.
+Percentuais informam arredondamento e nunca recalculam os centavos.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"
+--include="src/app/funcionalidades/relatorios/grafico-pizza.spec.ts"` — **19/19 testes
+aprovados**; Prettier direcionado e `git diff --check` — aprovados. Fixtures sintéticas
+cobrem estados de consulta já exercitados pela página, quatro totais, homônimos com IDs
+distintos, elegibilidade/exclusão de Prejuízo, resposta divergente sem pizza e ausência
+de consultas de coleção/venda por fatia. A abertura independente das cinco expansões e
+a avaliação visual/responsiva integrada permanecem para RRP-02.3/RRP-04.
+
+### Expansões completas e navegação junto aos cards — RRP-02.3
+
+Os quatro cards continuam acompanhados pelos detalhes completos de Vendas do mês,
+Parcelas em aberto, Parcelas vencidas e Prejuízo; Recebimentos no mês permanece como
+quinta expansão. Todas iniciam fechadas. O E2E percorre as cinco com Enter/Espaço,
+confirma que abrir uma não recolhe as anteriores, preserva foco no `summary` e mantém
+as cinco abertas após aplicar outro mês (foco retorna ao botão Aplicar). Outro E2E
+continua abrindo tabelas, verificando conteúdo/estilos, linha de Prejuízo com e sem
+recebimentos, ordenação/contatos e rolagem local nos dois temas. Os quatro títulos de
+gráfico foram conferidos em navegador com dados sintéticos.
+
+Verificações em 01/12/2026, Chromium pela configuração isolada na porta 4303:
+
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/demonstracao-inicial.spec.ts --grep "Relatórios mantém tabelas completas"` — **2/2**
+  viewports aprovados; cada caso percorre temas escuro/claro.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/relatorios-cobranca.spec.ts` — **6/6** (detalhes e Prejuízo em dois temas e
+  viewports), com cinco expansões agora cobertas por teclado.
+- Prettier direcionado e `git diff --check` — aprovados. Fixtures são sintéticas; não
+  constituem aceite operacional nem auditoria independente de leitor de tela.
+
+### Gráfico diário compacto e consulta por dia — RRP-03.1
+
+A tabela diária extensa foi substituída por um seletor nativo com todas as datas civis
+do mês. A data e o valor exato em BRL são anunciados em uma região `polite`; dias sem
+recebimentos também podem ser consultados. Aplicar mês/ano válido redefine a seleção
+para o primeiro dia sem deslocar o foco do botão Aplicar; seleção inválida conserva o
+mês, dia e valor atuais. A série diária do DTO e as barras do gráfico permanecem
+intactas. O SVG usa `viewBox="0 0 760 220"` e altura CSS de 220 px; a figura pode rolar
+localmente em largura móvel, sem overflow horizontal global.
+
+Verificações em 01/12/2026:
+
+- `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+  aprovados; cobre consulta diária exata/zero, todos os dias, seleção inválida, reset,
+  fevereiro de 2023/2024 (28/29 dias), dezembro/janeiro e limites de ano.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/relatorios-cobranca.spec.ts --grep "consulta cada dia"` — **2/2**, Chromium em
+  1366×768 e 390×844; altura do SVG ≤280 px, navegação por teclado, consulta de valor,
+  reset para fevereiro bissexto e preservação após seleção inválida.
+- Prettier direcionado e `git diff --check` — aprovados. E2E é sintético; zoom nativo
+  de 200% permanece para a verificação integrada.
+
+### Histórico sem data fora da apresentação — RRP-03.2
+
+Removidos do template de Relatórios somente o cabeçalho, total agregado e tabela de
+recebimentos históricos sem data. `RelatorioMensalLeitura`, `recebimentosSemData`, seu
+total derivado, fontes, detalhes por venda e regras de pago/saldo/elegibilidade não
+foram alterados. Testes de componente agora confirmam a ausência visual com coleção
+preenchida, vazia e maior (37 itens); conferem que a resposta ainda mantém os três
+registros/total de R$ 230,00 e que total/serie diária do mês permanecem em R$ 170,00
+ao alternar a referência. Detalhes de parcelas, status Prejuízo, contatos e cobranças
+continuam sendo exercitados nas mesmas fixtures.
+
+Verificação em 01/12/2026: `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20 testes
+aprovados** após a remoção; Prettier direcionado e `git diff --check` — aprovados.
+Nenhum dado histórico foi apagado ou atribuído a mês.
+
+### Regressão E2E após o diário compacto e a remoção visual — RRP-03.3
+
+Expectativas antigas da tabela diária foram trocadas por consultas de cada data no
+seletor e reconciliação contra o total do detalhe mensal. O E2E local agora confirma a
+ausência da seção histórica em respostas preenchidas e vazias, mantém os totais mensais
+e a soma diária em dois meses e preserva todas as três linhas de recebimentos datados.
+O teste de demonstração confirma as cinco expansões, quatro tabelas disponíveis no
+seed (sem contar tabelas condicionais vazias), quatro cards, ausência visual do
+histórico e 31 barras consultando apenas o SVG diário. O E2E de cobrança verifica os
+quatro cards, conta separadamente os SVGs de pizzas existentes e o SVG diário, e
+continua cobrindo teclado, tabelas/links, contatos, Prejuízo e estado mensal. O fluxo
+comercial percorre correção de data entre meses, soma diária consultável, pagamento e
+mudanças de status sem remover asserções financeiras.
+
+Verificações em 01/12/2026:
+
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+  1366×768 e 390×844; correção, reconciliação diária, pagamento/status e posições.
+- `$env:PLAYWRIGHT_LOCAL_UI_PORT='4305'; npx.cmd playwright test
+--config=playwright.local.config.ts e2e/relatorios-historico.local.spec.ts` — **4/4**
+  em dois viewports. A porta padrão 4200 pertencia a outro projeto e não foi encerrada;
+  o ambiente isolado usou 4305.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/relatorios-cobranca.spec.ts e2e/demonstracao-inicial.spec.ts --grep
+"Relatórios|consulta cada dia|detalhes independentes"` — **14/14** em desktop/móvel,
+  incluindo claro/escuro, tabelas, cinco expansões e escopo dos cinco gráficos.
+- Prettier direcionado e `git diff --check` — aprovados. Todos os dados E2E são
+  sintéticos; sem aceite operacional ou mudanças de backend.
+
+### Cenário integrado sintético — RRP-04.1
+
+A verificação combinada exercita o DTO mensal com três recebimentos datados (Entrada,
+Lote e Individual), soma diária de R$ 6,00, quatro pizzas conciliadas e posições
+independentes. Duas vendas de clientes homônimos permanecem em fatias/vínculos
+distintos por ID. A mesma resposta contém três recebimentos históricos sem data e
+R$ 230,00 em total histórico; nenhum deles aparece na página nem é atribuído ao mês.
+Uma cópia profunda do DTO antes da consulta permanece igual depois de ler todas as
+datas pelo seletor e abrir o detalhe mensal.
+
+O E2E funcional complementar usa o seed sintético (com lote), cadastra venda com
+entrada, registra pagamentos individuais, corrige valor/data entre meses, confere
+total diário e totais do relatório, e percorre Inativo → Prejuízo → reativação sem
+alteração indevida das posições. O teste confirma Lote no detalhe mensal e mantém a
+conciliação das tabelas e indicadores.
+
+Verificações em 01/12/2026:
+
+- `npm.cmd test -- --watch=false
+--include="src/app/funcionalidades/relatorios/relatorios.spec.ts"` — **20/20**
+  aprovados, incluindo o fixture integrado, homônimos e cópia imutável do DTO.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/formularios-vendas.spec.ts --grep "reconcilia cadastro, entrada"` — **2/2** em
+  1366×768 e 390×844; inclui confirmação de recebimento em Lote no seed.
+- `npx.cmd playwright test --config=playwright.refinar-baseline.config.ts
+e2e/formularios-vendas.spec.ts --grep "concilia correção mensal"` — **2/2** em
+  1366×768 e 390×844; cobre correção, status, posições e conciliação diária.
+- Prettier direcionado e `git diff --check` — aprovados. Cenários são sintéticos e
+  demonstrativos, não aceite operacional.
+
+### Auditoria visual final — RRP-04.2
+
+Capturas de página inteira e metadados Chromium em `evidencias/refinar-relatorios-page/final/`
+(`relatorios-{dark,light}-{1366x768,390x844}.{png,json}`) foram regenerados após os
+ajustes. Baseline/final: desktop passou de 2.960 para 2.258 CSS px de altura e móvel de
+3.977 para 4.069 px, ambos sem overflow horizontal global. A tabela diária de 31 linhas
+foi substituída pelo gráfico de 220 CSS px (`viewBox="0 0 760 220"`) e seletor consultável;
+no móvel o SVG de 640 CSS px rola dentro do seu próprio contêiner. Cinco expansões e as
+tabelas mensais continuam disponíveis (fonte de 18 px); recebimentos sem data não têm
+mais seção de apresentação.
+
+A inspeção visual revelou inicialmente fatias claras com contraste de 2,05:1 e quebra
+vertical prematura em legendas de cards estreitos. Paletas claras foram escurecidas e
+o arranjo da pizza/legenda passou a responder à largura do card por container query,
+empilhando em cards estreitos e alinhando lado a lado quando há espaço. Nas quatro
+combinações tema/viewport, metadados medem contraste mínimo de texto de 5,64:1 (claro)
+e 7,02:1 (escuro), contraste mínimo de fatia de 4,71:1 (claro) e 3,15:1 (escuro),
+sem qualquer resultado de texto abaixo de 4,5:1. Overflow global horizontal: nenhum;
+gráfico diário: 220 px em todos os casos. Legendas ficam locais roláveis e focáveis;
+links de contrato conservam foco visível e ID, incluindo o cenário de nove fatias. Os
+testes de teclado/consulta diária, controles de mês e tabelas roláveis foram aprovados
+nas verificações direcionadas RRP-03.1/03.3.
+
+O ambiente de captura é Chromium headless, sem interface do navegador. Também foi
+tentado enviar o atalho de zoom à sessão Chromium automatizada em janela, mas a sessão
+não alterou o `devicePixelRatio`/viewport e não expôs controles de interface que
+permitissem confirmar o nível nativo de 200%; não se usou emulação de viewport como
+substituta. A verificação manual posterior pelo usuário em Chrome/Edge, com zoom nativo
+de 200%, foi aprovada nos temas claro e escuro: controles, gráficos/legendas e tabelas
+permaneceram legíveis e operáveis, sem overflow horizontal global. Essa confirmação
+resolve o critério obrigatório; comportamento responsivo em 390×844 também está medido
+separadamente.
+
+Verificação visual em 01/12/2026: quatro combinações de tema/viewport capturadas e
+metadados conferidos; Prettier direcionado e `git diff --check` aprovados. Dados são
+sintéticos; capturas não constituem aceite operacional nem teste com leitor de tela.
+
+### Regressão integral — RRP-04.3
+
+Resultados finais em 01/12/2026, na branch `feature/refinamento-relatorios`:
+
+- `npm.cmd test -- --watch=false` — **599/599** unitários, 49 arquivos.
+- `PLAYWRIGHT_DEMO_UI_PORT=4307 npm.cmd run test:e2e` — **162/162** Chromium, 2
+  viewports. O comando exclui os testes `*.local.spec.ts` e a fixture especializada,
+  executadas separadamente abaixo; nenhum teste foi retirado da cobertura.
+- `PLAYWRIGHT_LOCAL_UI_PORT=4305 npm.cmd run test:e2e:local` — **32/32**, 1 worker,
+  2 viewports. A primeira execução detectou `project.assets.json` ausente no projeto
+  IntegrationTests; `dotnet restore` restaurou somente assets NuGet locais/ignorados,
+  sem mudanças rastreadas de backend, solução, projeto ou lockfiles; repetição completa
+  passou.
+- `npm.cmd run test:e2e:paginacao-fixture` — **24/24** em 2 viewports. A primeira
+  rodada revelou duas expectativas antigas de cinco tabelas; ajustadas para quatro
+  tabelas atualmente visíveis, a suíte completa passou.
+- `npm.cmd run format:check` e `git diff --check` — aprovados. A primeira suíte unitária
+  também encontrou contagens antigas no teste de conteúdo; a expectativa foi ajustada
+  para quatro tabelas e dois seletores, e a execução integral repetida passou 599/599.
+
+A primeira execução simultânea de Playwright teve contagens antigas e falhas de coleta
+de trace/timeout; após atualizar as expectativas de apresentação, aguardar as demais
+execuções e repetir a suíte geral sem concorrência, todos os 162 testes passaram. As
+falhas iniciais não foram ignoradas nem contabilizadas como sucesso. Fixture e dados de
+negócio são sintéticos; não houve execução de testes nativos/desktop.
+
+### Builds de demonstração e local — RRP-04.4
+
+Em 01/12/2026, os dois builds Angular foram gerados sem alterar workflow, dependências
+ou lockfiles:
+
+- `npm.cmd run build -- --base-href=/TCC-Academia---Programation/` — sucesso; artefatos
+  em `dist/vendas-em-aberto/browser/`, com `index.html` usando o base href exato do Pages,
+  JS/CSS versionados por hash, favicon e imagens locais presentes.
+- `npm.cmd run build -- --configuration local` — sucesso; saída local na mesma pasta
+  `dist/vendas-em-aberto/` (substituiu a saída anterior, já inspecionada).
+- A busca no artefato demo, antes da substituição pela build local, não encontrou
+  `Backend__SegredoLocal`, `PLAYWRIGHT_LOCAL_API_SECRET`, `proxy-local.cjs` ou URL
+  `localhost:`; o bundle demonstra providers demo e não contém credencial/endpoint local.
+- Nenhum build nativo/desktop foi executado: a branch desktop requer reconciliação futura.
+  Isso não valida a aplicação desktop nem constitui publicação/deploy do Pages.
+
+## Alteração das quatro listagens — `alteracao-listagem-vendas`
+
+As tabelas compartilhadas de Vendas, Quitadas, Inativas e Prejuízo apresentam
+Cliente, CPF, Telefone, Valor Total, Parcelas, Saldo, Próximo vencimento e Situação.
+CPF/telefone usam os formatadores já adotados no detalhe; campos ausentes do legado
+aparecem como “Não informado no legado”. A coluna Data da venda e a coluna Ações
+foram removidas das tabelas; a data continua disponível no detalhe, na pesquisa e
+na ordenação. O nome segue como link para o detalhe da venda pelo ID, e Editar está
+na página de detalhes. “Parcelas” conserva o indicador numérico pagas/total; “Valor
+Total” mantém o total-base apresentado antes desta mudança e “Saldo” mantém o saldo
+devedor. O percurso de edição é nome → detalhes → Editar; cancelar fecha o formulário
+e devolve foco ao link Editar no detalhe, enquanto confirmar atualiza os dados de
+contato e retorna aos detalhes sem alterar os valores financeiros. URL direta de
+edição e validações, revisão/conflito e confirmação incerta mantêm os fluxos existentes.
+
+Verificações sintéticas desta etapa: `listas-vendas.spec.ts` (17/17); `npm run
+test:e2e` (168/168 nos viewports 1366×768 e 390×844, ambos os temas); `npm run
+test:e2e:paginacao-fixture` (24/24, incluindo coleções 0/1/10/11/21); e `npm run
+test:e2e:local` (32/32). Para evitar o servidor alheio que ocupa 4200, os E2E demo e
+local foram executados com `PLAYWRIGHT_DEMO_UI_PORT=4310` e
+`PLAYWRIGHT_LOCAL_UI_PORT=4311`; a fixture de paginação usa a porta isolada 4301.
+Regressão integrada final: `npm test -- --watch=false` (48 arquivos, 596/596); E2E
+demo repetido 168/168, local 32/32 e fixture 24/24; build demo
+(`npm run build`) e build local (`npm exec ng -- build --configuration local`)
+concluídos; `npm run format:check`, `openspec validate alteracao-listagem-vendas
+--strict` e `git diff --check` aprovados.
+Os cenários automatizados incluem leitura por tema/viewport, teclado, foco, região
+de scroll e paginação; não substituem aceite visual manual. Em 02/12/2026, o usuário
+informou que realizou inspeção em zoom nativo de 200% nas mesmas configurações já
+documentadas para CA-077 (Chrome 157.0.8103.79, escala do Windows 125%, viewport útil
+de 506×528,65 CSS px) e que os componentes se comportaram como esperado. O agente não
+observou nem reproduziu independentemente essa inspeção. A automação Chromium
+Playwright segue sem controle de zoom nativo (`Control+Equal` manteve DPR ~1) e não
+foi usada como substituto. As seções históricas abaixo registram contratos e capturas
+anteriores, não o contrato atual.
+
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
 Antes de alterar a página, Relatórios foi capturado com o seed sintético padrão no

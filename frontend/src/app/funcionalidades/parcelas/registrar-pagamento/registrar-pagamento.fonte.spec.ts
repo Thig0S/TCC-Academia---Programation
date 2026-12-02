@@ -337,9 +337,8 @@ describe('Baixa individual pela fonte local', () => {
     expect(pagina.textContent).toContain('Aguardando parcela anterior');
 
     const dialog = await prepararPagamento(pagina, harness, ids[1]);
-    expect(dialog.textContent).toContain('Baixa local persistida');
     expect(dialog.textContent).toContain(
-      'Esta interface não certifica autorização ou homologação para operação com dados reais',
+      'Confira a venda, a parcela e os dados do recebimento antes de confirmar',
     );
     expect(dialog.textContent).not.toContain('dados sintéticos');
     expect(dialog.textContent).toContain('Parcela');

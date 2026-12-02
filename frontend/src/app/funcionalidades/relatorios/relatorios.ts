@@ -18,20 +18,22 @@ import type {
 } from '../../nucleo/dados/modelos-leitura';
 import { formatarDataCivil, interpretarDataCivil } from '../vendas/data-civil';
 import { formatarDinheiro } from '../vendas/dinheiro';
+import { GraficoPizza } from './grafico-pizza';
+import { projetarSeriesPizzaRelatorio } from './relatorios.graficos';
 
 @Component({
   selector: 'app-relatorios',
-  imports: [Cabecalho, RouterLink],
+  imports: [Cabecalho, GraficoPizza, RouterLink],
   templateUrl: './relatorios.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Relatorios {
   private static readonly larguraGrafico = 760;
-  private static readonly alturaGrafico = 300;
+  private static readonly alturaGrafico = 220;
   private static readonly margemEsquerdaGrafico = 76;
   private static readonly margemDireitaGrafico = 16;
-  private static readonly margemSuperiorGrafico = 28;
-  private static readonly margemInferiorGrafico = 44;
+  private static readonly margemSuperiorGrafico = 18;
+  private static readonly margemInferiorGrafico = 38;
   private static readonly alturaPlotagemGrafico =
     Relatorios.alturaGrafico - Relatorios.margemSuperiorGrafico - Relatorios.margemInferiorGrafico;
   private readonly fonte = inject(FONTE_VENDAS);
@@ -61,8 +63,8 @@ export class Relatorios {
   protected readonly mesAplicado = signal(
     `${String(this.partesReferencia.ano).padStart(4, '0')}-${String(this.partesReferencia.mes).padStart(2, '0')}-01`,
   );
+  protected readonly diaSelecionado = signal(this.mesAplicado());
   protected readonly erroSelecao = signal('');
-  protected readonly exportacaoInformada = signal(false);
   protected readonly dados = computed(() => {
     const estado = this.estadoConsulta();
     return this.ehProntoAtual(estado) ? estado.valor : null;
@@ -72,6 +74,14 @@ export class Relatorios {
     return this.ehErroAtual(estado);
   });
   protected readonly carregando = computed(() => !this.dados() && !this.erroConsulta());
+  protected readonly seriesGraficos = computed(() => {
+    const relatorio = this.dados();
+    return relatorio ? projetarSeriesPizzaRelatorio(relatorio) : null;
+  });
+  protected readonly recebimentoDiarioSelecionado = computed(
+    () =>
+      this.dados()?.recebimentosDiarios.find((item) => item.data === this.diaSelecionado()) ?? null,
+  );
 
   private readonly acompanharConsulta = effect((onCleanup) => {
     this.controleConsultas.geracao();
@@ -129,10 +139,6 @@ export class Relatorios {
     return estado.tipo === 'erro' && this.ehChaveAtual(estado.chave);
   }
 
-  protected informarIndisponibilidadeExportacao(): void {
-    this.exportacaoInformada.set(true);
-  }
-
   protected aplicarMes(): void {
     const mes = Number(this.mesRascunho());
     const ano = Number(this.anoRascunho());
@@ -150,7 +156,9 @@ export class Relatorios {
       return;
     }
 
-    this.mesAplicado.set(`${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-01`);
+    const mesValido = `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-01`;
+    this.mesAplicado.set(mesValido);
+    this.diaSelecionado.set(mesValido);
     this.erroSelecao.set('');
   }
 

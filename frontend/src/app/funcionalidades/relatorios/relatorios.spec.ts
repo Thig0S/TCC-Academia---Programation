@@ -324,6 +324,19 @@ function texto(elemento: Element): string {
   return (elemento.textContent ?? '').replaceAll('\u00a0', ' ');
 }
 
+function selecionarDia(pagina: Element, data: string): void {
+  const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+  seletor.value = data;
+  seletor.dispatchEvent(new Event('change'));
+}
+
+function valorDiaSelecionadoCentavos(pagina: Element): number {
+  const valor = texto(pagina.querySelector('#valor-dia-relatorio')!);
+  const numero = valor.match(/R\$\s*([\d.]+,\d{2})/)?.[1];
+  if (!numero) throw new Error(`Valor diário ausente em: ${valor}`);
+  return Math.round(Number(numero.replaceAll('.', '').replace(',', '.')) * 100);
+}
+
 function linksDaTabela(pagina: Element, nome: string): HTMLAnchorElement[] {
   return [...pagina.querySelectorAll<HTMLAnchorElement>(`[aria-label="${nome}"] tbody a`)];
 }
@@ -363,11 +376,14 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(conteudo).toContain('Fora do total: recebimento anterior');
     expect(conteudo).toContain('Não informado');
     expect(
-      pagina.querySelectorAll('[aria-label="Totais da movimentação do mês"] article'),
+      pagina.querySelectorAll('[aria-label="Totais da movimentação do mês"] > div > article'),
     ).toHaveLength(2);
-    expect(pagina.querySelectorAll('[aria-label="Totais da posição atual"] article')).toHaveLength(
-      3,
-    );
+    expect(
+      pagina.querySelectorAll('[aria-label="Totais da posição atual"] > div > article'),
+    ).toHaveLength(3);
+    expect(pagina.querySelectorAll('app-grafico-pizza')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza svg')).toHaveLength(0);
+    expect(pagina.querySelectorAll('app-grafico-pizza [role="status"]')).toHaveLength(4);
 
     const detalhes = [...pagina.querySelectorAll<HTMLDetailsElement>('details')];
     expect(detalhes).toHaveLength(5);
@@ -403,40 +419,138 @@ describe('Relatórios integrados à fonte mensal', () => {
     );
   });
 
-  it('separa histórico sem data de dois meses e preserva contatos desconhecidos nas cobranças', async () => {
-    fonte = criarFonte((mes) => of(relatorioComHistoricoSemData(mes)));
+  it('integra séries por ID, três origens de recebimento e histórico sem atribuição mensal', async () => {
+    const anaA = vendaResumo('contrato/opaco-a', 'Ana', {
+      valorTotalEfetivoCentavos: 6000,
+    });
+    const anaB = vendaResumo('contrato/opaco-b', 'Ana', {
+      valorTotalEfetivoCentavos: 4000,
+    });
+    const prejuizoElegivel = vendaResumo('contrato/prejuizo-elegivel', 'Cliente Prejuízo', {
+      statusAdministrativo: 'Prejuízo',
+    });
+    const prejuizoExcluido = vendaResumo('contrato/prejuizo-excluido', 'Cliente com recebimento', {
+      statusAdministrativo: 'Prejuízo',
+    });
+    const base = relatorioMensal();
+    const historicoSemData = relatorioComHistoricoSemData();
+    const conciliado: RelatorioMensalLeitura = {
+      ...base,
+      recebimentosDiarios: base.recebimentosDiarios.map((item) => ({
+        ...item,
+        totalCentavos:
+          item.data === dataDoMes(base.inicioMes, 1)
+            ? 100
+            : item.data === dataDoMes(base.inicioMes, 10)
+              ? 200
+              : item.data === base.fimMes
+                ? 300
+                : 0,
+      })),
+      recebimentosSemData: historicoSemData.recebimentosSemData,
+      totalRecebidoSemDataCentavos: historicoSemData.totalRecebidoSemDataCentavos,
+      totalRecebidoCentavos: 600,
+      vendasDoMes: [anaA, anaB],
+      totalVendasMesCentavos: 10000,
+      saldos: [
+        { venda: anaA, saldoCentavos: 3000, primeiroVencimentoPendente: null },
+        { venda: anaB, saldoCentavos: 2000, primeiroVencimentoPendente: null },
+      ],
+      totalEmAbertoCentavos: 5000,
+      parcelasAtrasadas: [
+        { venda: anaA, parcela: parcelaLeitura('atrasada/a', '2027-02-01', 'Atrasado', 1000) },
+        { venda: anaB, parcela: parcelaLeitura('atrasada/b', '2027-02-02', 'Atrasado', 500) },
+      ],
+      totalAtrasadoCentavos: 1500,
+      parcelasPrejuizo: [
+        {
+          venda: prejuizoElegivel,
+          parcela: parcelaLeitura('prejuizo/elegivel', '2027-02-03', 'Atrasado', 700),
+          incluirNoTotal: true,
+        },
+        {
+          venda: prejuizoExcluido,
+          parcela: parcelaLeitura('prejuizo/excluido', '2027-02-04', 'Atrasado', 900),
+          incluirNoTotal: false,
+        },
+      ],
+      totalPrejuizoCentavos: 700,
+    };
+    const respostaOriginal = structuredClone(conciliado);
+    fonte = criarFonte(() => of(conciliado));
+
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const secao = pagina.querySelector<HTMLElement>('[aria-labelledby="recebimentos-sem-data"]')!;
-    const tabelaHistorica = secao.querySelector<HTMLTableElement>(
-      '[aria-label="Tabela de recebimentos sem data"] table',
-    )!;
-    const textoHistorico = texto(secao);
 
-    expect(textoHistorico).toContain('R$ 230,00');
-    expect(textoHistorico).toContain('Não pertencem ao mês selecionado');
-    expect(tabelaHistorica.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(texto(tabelaHistorica)).toContain('Entrada');
-    expect(texto(tabelaHistorica)).toContain('Histórico importado');
-    expect(texto(tabelaHistorica)).toContain('Desconhecida no histórico');
-    expect(texto(tabelaHistorica)).toContain('R$ 110,00');
-    expect(texto(tabelaHistorica)).toContain('R$ 70,00');
-    expect(texto(tabelaHistorica)).toContain('R$ 50,00');
+    expect(pagina.querySelectorAll('app-grafico-pizza')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza svg[role="img"]')).toHaveLength(4);
+    expect(pagina.querySelectorAll('app-grafico-pizza [role="status"]')).toHaveLength(0);
     expect(
-      [...tabelaHistorica.querySelectorAll<HTMLAnchorElement>('tbody a')].map((link) =>
-        link.getAttribute('href'),
+      [...pagina.querySelectorAll<HTMLElement>('app-grafico-pizza article > header')].map((item) =>
+        texto(item),
       ),
-    ).toEqual([
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-ativo']),
-      ),
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-inativo']),
-      ),
-      TestBed.inject(Router).serializeUrl(
-        TestBed.inject(Router).createUrlTree(['/vendas', 'venda/legado-prejuizo']),
-      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('R$ 100,00'),
+        expect.stringContaining('R$ 50,00'),
+        expect.stringContaining('R$ 15,00'),
+        expect.stringContaining('R$ 7,00'),
+      ]),
+    );
+    expect(
+      pagina.querySelectorAll('app-grafico-pizza')[0].querySelectorAll('a[href*="opaco"]'),
+    ).toHaveLength(2);
+    expect(
+      [...pagina.querySelectorAll('app-grafico-pizza a')].map((link) => link.getAttribute('href')),
+    ).toContain('/vendas/contrato%2Fprejuizo-elegivel');
+    expect(
+      [...pagina.querySelectorAll('app-grafico-pizza a')].map((link) => link.getAttribute('href')),
+    ).not.toContain('/vendas/contrato%2Fprejuizo-excluido');
+
+    const recebimentos = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    recebimentos.open = true;
+    harness.detectChanges();
+    const tabelaRecebimentos = recebimentos.querySelector<HTMLTableSectionElement>(
+      '[aria-label="Tabela de recebimentos no mês"] tbody',
+    )!;
+    expect(
+      [...tabelaRecebimentos.querySelectorAll('tr')].map((linha) => texto(linha)),
+    ).toHaveLength(3);
+    expect(texto(tabelaRecebimentos)).toContain('Entrada');
+    expect(texto(tabelaRecebimentos)).toContain('Lote');
+    expect(texto(tabelaRecebimentos)).toContain('Individual');
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(conciliado.recebimentosSemData).toHaveLength(3);
+    expect(conciliado.totalRecebidoSemDataCentavos).toBe(23000);
+
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    const somaDiaria = [...seletorDia.options].reduce((soma, opcao) => {
+      selecionarDia(pagina, opcao.value);
+      harness.detectChanges();
+      return soma + valorDiaSelecionadoCentavos(pagina);
+    }, 0);
+    expect(somaDiaria).toBe(600);
+    expect(conciliado).toEqual(respostaOriginal);
+    expect(fonte.consultarRelatorioMensal).toHaveBeenCalledTimes(1);
+    expect(fonte.consultarVenda).not.toHaveBeenCalled();
+    expect(fonte.consultarColecao).not.toHaveBeenCalled();
+  });
+
+  it('oculta o histórico sem data sem alterar dados, totais mensais ou cobranças', async () => {
+    const resposta = relatorioComHistoricoSemData();
+    fonte = criarFonte(() => of(resposta));
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(resposta.recebimentosSemData).toHaveLength(3);
+    expect(resposta.totalRecebidoSemDataCentavos).toBe(23000);
+    expect(resposta.recebimentosSemData.map(({ valorCentavos }) => valorCentavos)).toEqual([
+      11000, 7000, 5000,
     ]);
 
     for (const [rotulo, esperado] of [
@@ -455,16 +569,14 @@ describe('Relatórios integrados à fonte mensal', () => {
       '[aria-label="Tabela de recebimentos no mês"] tbody tr td:nth-child(4)',
     );
     expect(texto(formaMensalDesconhecida!)).toContain('Desconhecida no histórico');
-    const somasDiarias = () =>
-      [
-        ...pagina.querySelectorAll<HTMLTableRowElement>(
-          '[aria-label="Tabela diária equivalente de recebimentos"] tbody tr',
-        ),
-      ].reduce((soma, linha) => {
-        const valor = texto(linha.cells[2]).match(/R\$\s*([\d.]+,\d{2})/)?.[1];
-        if (!valor) throw new Error('Valor diário sintético ausente.');
-        return soma + Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
+    const somasDiarias = () => {
+      const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+      return [...seletor.options].reduce((soma, opcao) => {
+        selecionarDia(pagina, opcao.value);
+        harness.detectChanges();
+        return soma + valorDiaSelecionadoCentavos(pagina);
       }, 0);
+    };
     expect(somasDiarias()).toBe(17000);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 170,00',
@@ -477,19 +589,17 @@ describe('Relatórios integrados à fonte mensal', () => {
     await harness.fixture.whenStable();
 
     expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-02-01');
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 230,00',
-    );
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(3);
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(resposta.recebimentosSemData).toHaveLength(3);
+    expect(resposta.totalRecebidoSemDataCentavos).toBe(23000);
     expect(somasDiarias()).toBe(17000);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 170,00',
     );
   });
 
-  it('mantém histórico sem data em mês sem movimento e exibe vazio com total zero', async () => {
+  it('oculta histórico sem data vazio ou preenchido sem remover a resposta', async () => {
     fonte = criarFonte((mes) =>
       of(
         relatorioComHistoricoSemData(mes, {
@@ -511,21 +621,17 @@ describe('Relatórios integrados à fonte mensal', () => {
 
     await selecionar('1');
     expect(texto(pagina)).toContain('Nenhum recebimento neste mês.');
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 230,00',
-    );
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(3);
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-01-01');
 
     await selecionar('2');
-    const secao = pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!;
-    expect(texto(secao)).toContain('R$ 0,00');
-    expect(texto(secao)).toContain('Nenhum recebimento histórico sem data.');
-    expect(secao.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-02-01');
   });
 
-  it('renderiza todos os recebimentos sem data sem limitar a coleção', async () => {
+  it('mantém a coleção histórica completa na resposta sem renderizá-la', async () => {
     const base = relatorioComHistoricoSemData();
     const modelo = base.recebimentosSemData[0]!;
     const quantidade = 37;
@@ -545,24 +651,57 @@ describe('Relatórios integrados à fonte mensal', () => {
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
 
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela de recebimentos sem data"] tbody tr'),
-    ).toHaveLength(quantidade);
-    expect(texto(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')!)).toContain(
-      'R$ 37,00',
-    );
+    expect(pagina.querySelector('[aria-labelledby="recebimentos-sem-data"]')).toBeNull();
+    expect(pagina.querySelector('[aria-label="Tabela de recebimentos sem data"]')).toBeNull();
+    expect(recebimentosSemData).toHaveLength(quantidade);
+    expect(base.recebimentosSemData).toHaveLength(3);
+    expect(base.totalRecebidoSemDataCentavos).toBe(23000);
   });
 
-  it('preserva todos os dias e a tabela equivalente sem recalcular totais da resposta', async () => {
+  it('preserva todos os dias com valores exatos consultáveis sem recalcular totais da resposta', async () => {
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const diaria = pagina.querySelector(
+    const diaria = pagina.querySelector<HTMLElement>(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
+    )!;
+    const seletor = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+
+    expect(seletor.options).toHaveLength(31);
+    expect([...seletor.options].map((opcao) => opcao.value)).toEqual(
+      Array.from({ length: 31 }, (_, indice) => dataDoMes('2027-03-01', indice + 1)),
+    );
+    expect(seletor.value).toBe('2027-03-01');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(125);
+    selecionarDia(pagina, '2027-03-02');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(0);
+    selecionarDia(pagina, '2027-03-10');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+    selecionarDia(pagina, '2027-03-31');
+    harness.detectChanges();
+    expect(texto(pagina.querySelector('#valor-dia-relatorio')!)).toContain('31/03/2027');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(0);
+    const graficos = pagina.querySelectorAll(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
+    );
+    const secaoMensal = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    const tabelaDiaria = secaoMensal.querySelector(
       '[aria-label="Tabela diária equivalente de recebimentos"]',
     )!;
-    const linhas = [...diaria.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+    const linhas = [...tabelaDiaria.querySelectorAll<HTMLTableRowElement>('tbody tr')];
     const totaisDiarios = linhas.map((linha) => texto(linha.cells[2]));
 
+    expect(graficos).toHaveLength(1);
+    expect(graficos[0]!.closest('details')).toBe(secaoMensal);
+    expect(secaoMensal.open).toBe(false);
+    expect(texto(secaoMensal.querySelector('summary')!)).toContain('R$ 99,99');
+    expect(
+      pagina.querySelectorAll('section[aria-labelledby="grafico-recebimentos-titulo"]'),
+    ).toHaveLength(1);
     expect(linhas).toHaveLength(31);
     expect(linhas[0].cells[1].textContent?.trim()).toBe('01/03/2027');
     expect(linhas[9].cells[1].textContent?.trim()).toBe('10/03/2027');
@@ -570,20 +709,78 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(totaisDiarios[0]).toContain('R$ 1,25');
     expect(totaisDiarios[9]).toContain('R$ 2,50');
     expect(
-      totaisDiarios.reduce(
-        (soma, item) => soma + Number(item.match(/R\$\s*([\d,]+)/)?.[1].replace(',', '.') ?? 0),
-        0,
-      ),
-    ).toBe(3.75);
+      [...seletor.options].reduce((soma, opcao) => {
+        selecionarDia(pagina, opcao.value);
+        harness.detectChanges();
+        return soma + valorDiaSelecionadoCentavos(pagina);
+      }, 0),
+    ).toBe(375);
     expect(texto(pagina.querySelector('[aria-label="Totais da movimentação do mês"]')!)).toContain(
       'R$ 99,99',
     );
     expect(pagina.querySelectorAll('svg rect')).toHaveLength(31);
-    expect(pagina.querySelector('svg')?.getAttribute('aria-describedby')).toBe(
+    expect(diaria.querySelector('svg')?.getAttribute('aria-describedby')).toBe(
       'grafico-recebimentos-descricao',
     );
-    expect(diaria.getAttribute('tabindex')).toBe('0');
-    expect(diaria.querySelector('caption')?.textContent).toContain('valores em BRL');
+    expect(seletor.labels[0]?.textContent).toContain('Dia dos recebimentos');
+    expect(
+      pagina.querySelector('[aria-label="Tabela diária equivalente de recebimentos"]'),
+    ).not.toBeNull();
+  });
+
+  it('reseta o dia ao primeiro do mês válido sem alterar o valor selecionado em mês inválido', async () => {
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    const seletorMes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+    const aplicar = pagina.querySelector<HTMLButtonElement>('button')!;
+
+    selecionarDia(pagina, '2027-03-10');
+    harness.detectChanges();
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+
+    seletorMes.value = '';
+    seletorMes.dispatchEvent(new Event('change'));
+    aplicar.click();
+    harness.detectChanges();
+    expect(seletorDia.value).toBe('2027-03-10');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(250);
+
+    seletorMes.value = '4';
+    seletorMes.dispatchEvent(new Event('change'));
+    aplicar.click();
+    await harness.fixture.whenStable();
+    expect(seletorDia.options).toHaveLength(30);
+    expect(seletorDia.value).toBe('2027-04-01');
+    expect(texto(pagina.querySelector('#valor-dia-relatorio')!)).toContain('01/04/2027');
+    expect(valorDiaSelecionadoCentavos(pagina)).toBe(125);
+  });
+
+  it.each([
+    ['2024-02-01', 29],
+    ['2023-02-01', 28],
+    ['2027-12-01', 31],
+    ['2028-01-01', 31],
+  ])('oferece somente os dias civis de %s', async (mes, quantidadeDias) => {
+    fonte = criarFonte((selecionado) => of(relatorioMensal(selecionado)));
+    const harness = await RouterTestingHarness.create('/relatorios');
+    await harness.fixture.whenStable();
+    const pagina = harness.routeNativeElement!;
+    const [ano, numeroMes] = mes.split('-').map(Number);
+    pagina.querySelector<HTMLInputElement>('#ano-relatorio')!.value = String(ano);
+    pagina.querySelector<HTMLInputElement>('#ano-relatorio')!.dispatchEvent(new Event('input'));
+    const seletorMes = pagina.querySelector<HTMLSelectElement>('#mes-relatorio')!;
+    seletorMes.value = String(numeroMes);
+    seletorMes.dispatchEvent(new Event('change'));
+    pagina.querySelector<HTMLButtonElement>('button')!.click();
+    await harness.fixture.whenStable();
+
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    expect(seletorDia.options).toHaveLength(quantidadeDias);
+    expect(seletorDia.options[0].value).toBe(mes);
+    expect(seletorDia.options[quantidadeDias - 1].value).toBe(dataDoMes(mes, quantidadeDias));
+    expect(seletorDia.value).toBe(mes);
   });
 
   it('mantém mês aplicado anterior, painéis abertos e foco durante troca; descarta resposta invertida', async () => {
@@ -650,6 +847,19 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-06-01');
     expect(texto(pagina)).toContain('01/06/2027 a 30/06/2027');
     expect(texto(pagina)).toContain('Nenhum recebimento neste mês.');
+    const secaoMensal = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    const graficoVazio = secaoMensal.querySelector(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
+    )!;
+    expect(texto(secaoMensal)).toContain('Nenhum recebimento registrado neste mês');
+    expect(
+      [...graficoVazio.querySelectorAll('svg rect')].every(
+        (barra) => barra.getAttribute('height') === '0',
+      ),
+    ).toBe(true);
+    expect(secaoMensal.querySelectorAll('svg rect')).toHaveLength(30);
     expect(texto(pagina)).toContain('Nenhuma venda cadastrada neste mês.');
     expect(texto(pagina.querySelector('[aria-label="Totais da posição atual"]')!)).toContain(
       'R$ 77,77',
@@ -689,14 +899,10 @@ describe('Relatórios integrados à fonte mensal', () => {
 
     expect(chamadas.at(-1)).toBe(inicio);
     expect(texto(pagina)).toContain(`${inicio.slice(8, 10)}/${inicio.slice(5, 7)}/${ano}`);
-    expect(
-      pagina.querySelector(
-        '[aria-label="Tabela diária equivalente de recebimentos"] tbody tr:last-child td:nth-child(2)',
-      )?.textContent,
-    ).toContain(fim.slice(8, 10));
-    expect(
-      pagina.querySelectorAll('[aria-label="Tabela diária equivalente de recebimentos"] tbody tr'),
-    ).toHaveLength(diasNoMes(Number(ano), Number(mes)));
+    const seletorDia = pagina.querySelector<HTMLSelectElement>('#dia-relatorio')!;
+    expect(seletorDia.options).toHaveLength(diasNoMes(Number(ano), Number(mes)));
+    expect(seletorDia.options[seletorDia.options.length - 1].value).toBe(fim);
+    expect(seletorDia.value).toBe(inicio);
     expect(texto(pagina)).toContain('Referência fixa: 31/03/2027');
   });
 
@@ -756,23 +962,13 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(document.activeElement).toBe(aplicar);
   });
 
-  it('preserva exportação indisponível e mantém os painéis após mudança de mês', async () => {
+  it('não apresenta seção de exportação e mantém os painéis de relatório', async () => {
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const exportar = pagina.querySelector<HTMLButtonElement>(
-      'button[aria-describedby="indisponibilidade-exportacao"]',
-    )!;
-    expect(exportar.textContent).toContain('Exportar relatório');
-    expect(pagina.querySelector('#indisponibilidade-exportacao')?.textContent).toContain(
-      'Exportação não disponível no protótipo.',
-    );
+    expect(pagina.querySelector('[aria-label="Exportação de relatório"]')).toBeNull();
+    expect(texto(pagina)).not.toContain('Exportar relatório');
     expect(pagina.querySelectorAll('a[download]')).toHaveLength(0);
-    exportar.click();
-    harness.detectChanges();
-    expect(pagina.querySelector('[role="status"]')?.textContent).toContain(
-      'A exportação de relatórios não está disponível no protótipo.',
-    );
     expect(pagina.querySelectorAll('details')).toHaveLength(5);
   });
 

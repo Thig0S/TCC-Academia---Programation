@@ -1,6 +1,6 @@
 # Tasks
 
-Planejamento baseado em PRD/RF-056–063/RNF-013–015/CA-095–103 e TDD/DEC-047/048.
+Planejamento baseado em PRD/RF-DESK-056–063/RNF-013–015/CA-095–103 e TDD/DEC-051/052.
 O checklist registra o progresso verificado da Change. A implementação foi
 autorizada pelo pedido explícito de apply; tarefas continuam pendentes até suas
 verificações aplicáveis serem concluídas. Detalhes estão em `design.md` e as
@@ -15,7 +15,7 @@ independentes em um commit final. Evidências usam somente sintéticos e process
 - [x] 1.1 Fixar versões compatíveis de Tauri 2/API/CLI, single-instance, cliente HTTP Rust, bindings Windows e toolchain/MSRV em `desktop/` e lockfiles; verificar resolução bloqueada, licenças/advisories disponíveis e compatibilidade com Angular/Node/.NET existentes, documentando versões/fontes sem alterar baselines incidentalmente.
 - [x] 1.2 Criar estrutura Tauri e scripts Windows de publicação Release `win-x64` autocontida de API/Importador, sem trimming/NativeAOT, empacotando diretórios completos de publish como recursos; verificar execução dos EXEs publicados fora de `bin/obj` e inventário de runtime/DLLs/SQLite nativo/configurações, documentando layout e comandos reproduzíveis.
 - [x] 1.3 Criar configuração Angular desktop otimizada com saída/provedores próprios e carregamento isolado da biblioteca Tauri; verificar builds desktop/demo/local, ausência de dependência IPC no bundle demo e preservação da configuração de produção/Pages, registrando evidência de composição (CA-102).
-- [x] 1.4 Integrar `logoTCC.png` como fonte local da identidade: mover a fonte para `frontend/public/imgs/`, gerar favicon quadrado transparente e ícone Tauri Windows sem recorte, atualizar o index/script de ícones e verificar referências nos builds web/local/desktop (RF-063/CA-103). Fonte RGBA 1448×1086; favicon RGBA 512×512; Tauri CLI 2.13.0 regenerou `icon.ico`; `npm run verify:desktop-compositions` confirmou os três builds e ausência de Tauri em demo/local; Release compilou e recurso do executável extraído em 32×32. Evidências/limites em `desktop/BUILD.md`.
+- [x] 1.4 Integrar `logoTCC.png` como fonte local da identidade: mover a fonte para `frontend/public/imgs/`, gerar favicon quadrado transparente e ícone Tauri Windows sem recorte, atualizar o index/script de ícones e verificar referências nos builds web/local/desktop (RF-DESK-063/CA-103). Fonte RGBA 1448×1086; favicon RGBA 512×512; Tauri CLI 2.13.0 regenerou `icon.ico`; `npm run verify:desktop-compositions` confirmou os três builds e ausência de Tauri em demo/local; Release compilou e recurso do executável extraído em 32×32. Evidências/limites em `desktop/BUILD.md`.
 
 ## 2. DESK-02 — Supervisão opt-in e ciclo de vida
 

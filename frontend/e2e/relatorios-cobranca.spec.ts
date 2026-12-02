@@ -1,11 +1,8 @@
 import { expect, test, Page } from '@playwright/test';
+import { garantirTema } from './tema';
 
 async function selecionarTema(page: Page, tema: 'dark' | 'light') {
-  const raiz = page.locator('app-root');
-  if ((await raiz.getAttribute('data-tema')) !== tema) {
-    await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-  }
-  await expect(raiz).toHaveAttribute('data-tema', tema);
+  await garantirTema(page, tema);
 }
 
 async function marcarComoPrejuizo(page: Page, cliente: string, id: string) {
@@ -37,27 +34,103 @@ test('detalhes independentes abrem por Enter e Espaço e permanecem abertos ao a
   for (let indice = 0; indice < 5; indice++) {
     await expect(detalhes.nth(indice)).toHaveJSProperty('open', false);
   }
+  await expect(page.locator('main app-grafico-pizza')).toHaveCount(4);
+  await expect(page.locator('main app-grafico-pizza h3')).toHaveText([
+    'Vendas do mês',
+    'Parcelas em aberto',
+    'Parcelas vencidas',
+    'Prejuízo elegível',
+  ]);
+  const svgPizzas = page.locator('main app-grafico-pizza svg[role="img"]');
+  await expect(svgPizzas).toHaveCount(3);
+  await expect(
+    page.locator('[aria-label="Gráfico de barras diário de recebimentos"] svg[role="img"]'),
+  ).toHaveCount(1);
 
+  for (let indice = 0; indice < 5; indice++) {
+    const detalhe = detalhes.nth(indice);
+    const resumo = detalhe.locator('summary');
+    await resumo.focus();
+    await page.keyboard.press(indice % 2 === 0 ? 'Enter' : 'Space');
+    await expect(detalhe).toHaveJSProperty('open', true);
+    await expect(resumo).toBeFocused();
+    for (let aberto = 0; aberto < indice; aberto++) {
+      await expect(detalhes.nth(aberto)).toHaveJSProperty('open', true);
+    }
+  }
   const resumoRecebimentos = detalhes.nth(0).locator('summary');
-  const resumoVendas = detalhes.nth(1).locator('summary');
-  await resumoRecebimentos.focus();
-  await page.keyboard.press('Enter');
+  const graficoMensal = detalhes
+    .nth(0)
+    .getByRole('region', { name: 'Gráfico de barras diário de recebimentos' });
+  const tabelaDiaria = detalhes
+    .nth(0)
+    .getByRole('region', { name: 'Tabela diária equivalente de recebimentos' });
+  await expect(detalhes.nth(0).locator('summary')).toContainText('Total recebido:');
   await expect(detalhes.nth(0)).toHaveJSProperty('open', true);
-  await expect(resumoRecebimentos).toBeFocused();
+  await expect(
+    page.getByRole('region', { name: 'Gráfico de barras diário de recebimentos' }),
+  ).toHaveCount(1);
+  await expect(graficoMensal).toBeVisible();
+  await expect(tabelaDiaria).toBeVisible();
+  await expect(
+    detalhes.nth(0).getByRole('region', { name: 'Tabela de recebimentos no mês' }),
+  ).toBeVisible();
 
-  await resumoVendas.focus();
-  await page.keyboard.press('Space');
   await expect(detalhes.nth(1)).toHaveJSProperty('open', true);
   await expect(detalhes.nth(0)).toHaveJSProperty('open', true);
-  await expect(resumoVendas).toBeFocused();
 
   await page.locator('#mes-relatorio').selectOption('6');
   await page.locator('#ano-relatorio').fill('2027');
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(page.getByText('01/06/2027 a 30/06/2027')).toBeVisible();
-  await expect(detalhes.nth(0)).toHaveJSProperty('open', true);
-  await expect(detalhes.nth(1)).toHaveJSProperty('open', true);
+  for (let indice = 0; indice < 5; indice++) {
+    await expect(detalhes.nth(indice)).toHaveJSProperty('open', true);
+  }
   await expect(page.getByRole('button', { name: 'Aplicar' })).toBeFocused();
+});
+
+test('consulta cada dia por teclado em gráfico compacto e reinicia no mês válido', async ({
+  page,
+}) => {
+  await page.goto('/relatorios');
+  await page.locator('details[aria-labelledby="recebimentos-mensais"] summary').click();
+  const grafico = page.getByRole('region', { name: 'Gráfico de barras diário de recebimentos' });
+  const svg = grafico.locator('svg');
+  const seletor = page.getByRole('combobox', { name: 'Dia dos recebimentos' });
+  const valor = page.locator('#valor-dia-relatorio');
+
+  await expect(seletor).toHaveValue(/\d{4}-\d{2}-01/);
+  const dias = await seletor.locator('option').evaluateAll((options) =>
+    options.map((option) => ({
+      value: (option as HTMLOptionElement).value,
+      text: option.textContent,
+    })),
+  );
+  await expect(seletor.locator('option')).toHaveCount(dias.length);
+  expect(dias.length).toBeGreaterThanOrEqual(28);
+  const caixa = await svg.boundingBox();
+  expect(caixa?.height).toBeLessThanOrEqual(280);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await seletor.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(seletor).toHaveValue(dias.at(-1)!.value);
+  await expect(valor).toContainText(dias.at(-1)!.text!.trim());
+
+  await page.locator('#mes-relatorio').selectOption('2');
+  await page.locator('#ano-relatorio').fill('2024');
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(seletor.locator('option')).toHaveCount(29);
+  await expect(seletor).toHaveValue('2024-02-01');
+  await expect(valor).toContainText('01/02/2024');
+  await expect(page.getByRole('button', { name: 'Aplicar', exact: true })).toBeFocused();
+
+  await page.locator('#ano-relatorio').fill('');
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Informe um mês e um ano inteiro');
+  await expect(seletor).toHaveValue('2024-02-01');
+  await expect(valor).toContainText('01/02/2024');
 });
 
 for (const tema of ['dark', 'light'] as const) {

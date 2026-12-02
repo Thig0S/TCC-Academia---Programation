@@ -5,13 +5,13 @@ import { appConfig } from '../../app.config';
 import { ServicoTema } from './servico-tema';
 
 describe('Tema em memória', () => {
-  it('inicia escuro e alterna nas duas direções', () => {
+  it('inicia claro e alterna nas duas direções', () => {
     const servico = TestBed.inject(ServicoTema);
-    expect(servico.tema()).toBe('dark');
-    servico.alternar();
     expect(servico.tema()).toBe('light');
     servico.alternar();
     expect(servico.tema()).toBe('dark');
+    servico.alternar();
+    expect(servico.tema()).toBe('light');
   });
 
   it('mantém uma instância compartilhada pelas páginas lazy', async () => {
@@ -28,7 +28,7 @@ describe('Tema em memória', () => {
     ]) {
       await harness.navigateByUrl(rota);
       expect(harness.routeDebugElement?.injector.get(ServicoTema)).toBe(servico);
-      expect(servico.tema()).toBe('light');
+      expect(servico.tema()).toBe('dark');
       expect(TestBed.inject(Router).url).toBe(rota);
     }
   });

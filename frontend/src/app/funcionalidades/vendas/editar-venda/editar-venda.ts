@@ -12,7 +12,6 @@ import { form, submit, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Cabecalho } from '../../../compartilhado/componentes/cabecalho/cabecalho';
-import { AvisoAvaliacao } from '../../../compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { MODO_APLICACAO } from '../../../nucleo/configuracao/modo-aplicacao';
 import { ControleConfirmacoes } from '../../../nucleo/dados/controle-confirmacoes';
 import { ControleConsultas } from '../../../nucleo/dados/controle-consultas';
@@ -50,7 +49,7 @@ function rascunhoVazio(): RascunhoCliente {
 
 @Component({
   selector: 'app-editar-venda',
-  imports: [Cabecalho, RouterLink, IdentificacaoCliente, AvisoAvaliacao],
+  imports: [Cabecalho, RouterLink, IdentificacaoCliente],
   templateUrl: './editar-venda.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

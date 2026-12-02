@@ -266,14 +266,13 @@
       </button>
     </div>
   }
-  <app-aviso-avaliacao class="md:col-span-2" [localConfirmacao]="true" />
   <div class="flex flex-wrap gap-3 md:col-span-2">
     <button
       type="submit"
       class="rounded-lg border-[1px] border-control-border bg-action px-4 py-2 text-sm font-semibold text-white shadow-sm transition-none hover:bg-action-hover focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       [disabled]="campos().submitting() || enviando() || concluido() || !podeConfirmar()"
     >
-      {{ modo === 'local' ? 'Confirmar cadastro' : 'Confirmar cadastro demonstrativo' }}
+      Confirmar cadastro
     </button>
     <button
       type="button"

@@ -49,8 +49,8 @@ orquestra backup/recuperação existentes, não cria um segundo mecanismo SQLite
 
 ## Impact
 
-Planejamento: `docs/prd/vendas-em-aberto.md` (FON-052/053, RF-056–062, RNF-013–015,
-CA-095–102) → `docs/tdd/tdd.md` (DEC-047, DESK-01–05) → esta Change.
+Planejamento: `docs/prd/vendas-em-aberto.md` (FON-052/053, RF-DESK-056–062, RNF-013–015,
+CA-095–102) → `docs/tdd/tdd.md` (DEC-051, DESK-01–05) → esta Change.
 Implementação futura: `desktop/`, configuração/composição/transporte Angular,
 controle de ciclo de vida opt-in na API, scripts de publicação e runbook/evidências.
 Novas dependências Tauri/Rust/Windows serão fixadas e verificadas no apply;

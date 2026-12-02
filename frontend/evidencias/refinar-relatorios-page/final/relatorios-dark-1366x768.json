@@ -1,0 +1,157 @@
+{
+  "rota": "/relatorios",
+  "tema": "dark",
+  "viewport": {
+    "width": 1366,
+    "height": 768
+  },
+  "documento": {
+    "width": 1366,
+    "height": 2258,
+    "overflowHorizontal": false
+  },
+  "graficoDiario": {
+    "height": 220,
+    "width": 760,
+    "viewBox": "0 0 760 220",
+    "bars": 31
+  },
+  "seletorDia": {
+    "opcoes": 31,
+    "valor": "01/12/2026 · Recebido: R$ 5.570,80"
+  },
+  "cards": [
+    {
+      "title": "Vendas do mês",
+      "svg": true,
+      "legendCount": 3,
+      "scrollableLegend": true
+    },
+    {
+      "title": "Parcelas em aberto",
+      "svg": true,
+      "legendCount": 9,
+      "scrollableLegend": true
+    },
+    {
+      "title": "Parcelas vencidas",
+      "svg": true,
+      "legendCount": 3,
+      "scrollableLegend": true
+    },
+    {
+      "title": "Prejuízo elegível",
+      "svg": false,
+      "legendCount": 0,
+      "scrollableLegend": false
+    }
+  ],
+  "svgPizzaCount": 15,
+  "pizzaGraphicContrast": [
+    {
+      "index": 0,
+      "stroke": "rgb(118, 188, 228)",
+      "ratio": 7.981379321180352
+    },
+    {
+      "index": 1,
+      "stroke": "rgb(79, 163, 220)",
+      "ratio": 6.019180307473413
+    },
+    {
+      "index": 2,
+      "stroke": "rgb(49, 136, 200)",
+      "ratio": 4.342384634100761
+    },
+    {
+      "index": 3,
+      "stroke": "rgb(112, 198, 152)",
+      "ratio": 8.089099435862869
+    },
+    {
+      "index": 4,
+      "stroke": "rgb(76, 175, 130)",
+      "ratio": 6.143317716812369
+    },
+    {
+      "index": 5,
+      "stroke": "rgb(48, 150, 108)",
+      "ratio": 4.515305380903295
+    },
+    {
+      "index": 6,
+      "stroke": "rgb(145, 217, 173)",
+      "ratio": 10.077766226972821
+    },
+    {
+      "index": 7,
+      "stroke": "rgb(36, 122, 85)",
+      "ratio": 3.158080587728028
+    },
+    {
+      "index": 8,
+      "stroke": "rgb(176, 230, 194)",
+      "ratio": 11.827958542949977
+    },
+    {
+      "index": 9,
+      "stroke": "rgb(112, 198, 152)",
+      "ratio": 8.089099435862869
+    },
+    {
+      "index": 10,
+      "stroke": "rgb(76, 175, 130)",
+      "ratio": 6.143317716812369
+    },
+    {
+      "index": 11,
+      "stroke": "rgb(48, 150, 108)",
+      "ratio": 4.515305380903295
+    },
+    {
+      "index": 12,
+      "stroke": "rgb(233, 173, 81)",
+      "ratio": 8.358992415604455
+    },
+    {
+      "index": 13,
+      "stroke": "rgb(223, 148, 40)",
+      "ratio": 6.651908623757923
+    },
+    {
+      "index": 14,
+      "stroke": "rgb(197, 120, 16)",
+      "ratio": 4.802918200736459
+    }
+  ],
+  "detailsCount": 5,
+  "detailsOpen": 0,
+  "visibleTables": [
+    {
+      "rows": 6,
+      "font": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "rows": 3,
+      "font": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "rows": 9,
+      "font": "18px",
+      "lineHeight": "20px"
+    },
+    {
+      "rows": 6,
+      "font": "18px",
+      "lineHeight": "20px"
+    }
+  ],
+  "textContrast": {
+    "count": 253,
+    "minimum": 7.018452466186171,
+    "below45": []
+  },
+  "oldHistorySection": false
+}

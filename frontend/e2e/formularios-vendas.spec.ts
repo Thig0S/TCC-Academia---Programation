@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, Locator, Page, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 async function preencherCadastro(page: Page, nome: string) {
   await page.getByLabel('Nome', { exact: true }).fill(nome);
@@ -22,7 +23,7 @@ test('detalhe reorganiza campos conforme a largura útil sem perder conteúdo', 
     await page.setViewportSize({ width: largura, height: 844 });
     for (const tema of ['dark', 'light']) {
       await page.goto('/vendas/seed%2Fvenda%2F1');
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
       const resumo = page.locator('.detalhe-resumo');
@@ -58,8 +59,7 @@ test('Nova venda mantém formulário e prévia responsivos sem overflow nos dois
     await page.setViewportSize({ width: largura, height: largura === 1366 ? 768 : 844 });
     for (const tema of ['dark', 'light']) {
       await page.goto('/vendas/nova');
-      if (tema === 'light')
-        await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
       const formulario = page.locator('form');
@@ -204,8 +204,7 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await preencherCadastro(page, 'Cliente Sintético Captura');
     await expect(page.getByRole('heading', { name: 'Prévia das parcelas' })).toBeVisible();
@@ -216,12 +215,13 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
     await testInfo.attach(`cadastro-${tema}`, { body: cadastro, contentType: 'image/png' });
 
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await page
-      .getByRole('link', { name: /Editar dados do cliente da venda de/ })
+      .getByRole('table', { name: 'Vendas em aberto' })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
+    await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await expect(page.getByRole('heading', { name: 'Editar dados do cliente' })).toBeVisible();
     const edicao = await page.screenshot({
       path: testInfo.outputPath(`edicao-${tema}.png`),
@@ -230,11 +230,10 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
     await testInfo.attach(`edicao-${tema}`, { body: edicao, contentType: 'image/png' });
 
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await page
       .getByRole('table', { name: 'Vendas em aberto' })
-      .getByRole('link', { name: /Visualizar venda de/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
     const detalhe = await page.screenshot({
@@ -271,11 +270,10 @@ test('registra capturas sintéticas de cadastro, edição e recebimento nos dois
 test('paga parcelas individualmente e reconcilia quitação', async ({ page }) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await preencherCadastro(page, 'Cliente DEMO E2E recebimento');
     await page.getByLabel('Data da venda', { exact: true }).fill('0001-01-01');
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     const referenciaTexto = await page
       .getByRole('main')
       .locator('p')
@@ -358,7 +356,7 @@ test('paga parcelas individualmente e reconcilia quitação', async ({ page }) =
     await page.locator('#busca-vendas-quitadas').fill('Cliente DEMO E2E recebimento');
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await page
-      .getByRole('link', { name: /Visualizar venda de Cliente DEMO E2E recebimento/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente DEMO E2E recebimento/ })
       .click();
     await expect(page).toHaveURL(id);
   }
@@ -370,14 +368,10 @@ test('corrige pagamento individual com foco, validação e relatório nos dois t
   for (const tema of ['dark', 'light'] as const) {
     const nome = `Cliente DEMO correção ${tema}`;
     await page.goto('/vendas/nova');
-    const raiz = page.locator('app-root');
-    if ((await raiz.getAttribute('data-tema')) !== tema) {
-      await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-    }
-    await expect(raiz).toHaveAttribute('data-tema', tema);
+    await garantirTema(page, tema);
     await preencherCadastro(page, nome);
     await page.getByLabel('Data da venda', { exact: true }).fill('0001-01-01');
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
 
     const linhaParcela = page.locator('tbody tr').first();
     const valorBase = await valorEmCentavos(linhaParcela.locator('td').nth(0));
@@ -481,11 +475,10 @@ test('dialog nativo contém foco, cancela por botão/Escape e reabre limpo nos d
 }) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await preencherCadastro(page, 'Cliente DEMO E2E cancelamento modal');
     const referencia = await page.getByLabel('Data da venda', { exact: true }).inputValue();
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     const antes = await page.locator('section[aria-labelledby="dados-financeiros"]').innerText();
     const pagar = page.locator('[data-acao-pagar]').first();
     await pagar.click();
@@ -539,7 +532,7 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
   }) => {
     await page.goto(origem);
     await page
-      .getByRole('link', { name: /Visualizar venda de/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
     const dados = page.locator('section[aria-labelledby="dados-financeiros"]');
@@ -565,17 +558,18 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
       })
       .click();
     await page
-      .getByRole('link', { name: /Editar dados do cliente da venda/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de/ })
       .first()
       .click();
+    await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByLabel('CPF', { exact: true }).fill('11111111111');
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page.getByLabel('CPF', { exact: true })).toBeFocused();
     await page.getByLabel('CPF', { exact: true }).fill('900.000.001-75');
     await page.getByLabel('Telefone com DDD').fill('(00) 91234-5678');
     await page.getByLabel('Nome', { exact: true }).fill('Cliente DEMO E2E editado');
     await page.getByLabel('Descrição (opcional)').fill('');
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page).toHaveURL(detalhe);
     await expect(page.getByRole('main')).toContainText('Cliente DEMO E2E editado');
     expect(await dados.innerText()).toBe(antes);
@@ -589,11 +583,12 @@ for (const origem of ['/vendas', '/vendas/quitadas']) {
       .getByLabel('Buscar por nome, CPF, telefone ou data da venda', { exact: true })
       .fill('E2E editado');
     await expect(page.locator('tbody tr')).toHaveCount(1);
+    await page.getByRole('link', { name: /Abrir detalhes da venda de.*E2E editado/ }).click();
     await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${origem}$`));
+    await expect(page).toHaveURL(detalhe);
     await expect(
-      page.getByRole('link', { name: /Editar dados do cliente da venda.*E2E editado/ }),
+      page.getByRole('link', { name: /Editar dados do cliente da venda/ }),
     ).toBeFocused();
   });
 }
@@ -603,8 +598,7 @@ test('edita nome e descrição extensos, anuncia erro e preserva finanças nos d
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/seed%2Fvenda%2F1');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const secaoFinanceira = page.locator('section[aria-labelledby="dados-financeiros"]');
     const finançasAntes = await secaoFinanceira.innerText();
@@ -615,7 +609,7 @@ test('edita nome e descrição extensos, anuncia erro e preserva finanças nos d
     await page.getByLabel('Nome', { exact: true }).fill(nome);
     await page.getByLabel('Descrição (opcional)').fill(descricao);
     await page.getByLabel('CPF', { exact: true }).fill('11111111111');
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page.locator('#erro-cpf')).toContainText('verificadores');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByLabel('Nome', { exact: true })).toHaveValue(nome);
@@ -638,7 +632,7 @@ test('edita nome e descrição extensos, anuncia erro e preserva finanças nos d
       ),
     );
     await page.getByLabel('CPF', { exact: true }).fill(cpfOriginal);
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page.getByRole('heading', { name: nome, exact: true })).toBeVisible();
     await expect(page.getByRole('main')).toContainText(descricao);
     expect(await secaoFinanceira.innerText()).toBe(finançasAntes);
@@ -653,7 +647,7 @@ for (const largura of [390, 767, 768, 1024, 1366]) {
       const altura = largura === 1366 ? 768 : 844;
       await page.setViewportSize({ width: largura, height: altura });
       await page.goto('/vendas/nova');
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       const nome = `Cliente DEMO ${largura} ${tema} ${'nome extenso '.repeat(8)}`;
       const descricao = `Descrição integral ${largura} ${tema}. `.repeat(30);
@@ -661,7 +655,7 @@ for (const largura of [390, 767, 768, 1024, 1366]) {
       await page.getByLabel('Valor total (R$)', { exact: true }).fill('2400');
       await page.getByLabel('Quantidade de parcelas').fill('24');
       await page.getByLabel('Descrição (opcional)').fill(descricao);
-      await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+      await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
       await expect(page.getByRole('heading', { name: 'Detalhes da venda' })).toBeVisible();
       const dadosFinanceiros = page.locator('section[aria-labelledby="dados-financeiros"]');
       const finançasAntes = await dadosFinanceiros.innerText();
@@ -670,7 +664,7 @@ for (const largura of [390, 767, 768, 1024, 1366]) {
       await page.getByLabel('Nome', { exact: true }).fill(nome);
       await page.getByLabel('Descrição (opcional)').fill(descricao);
       await page.getByLabel('CPF', { exact: true }).fill('11111111111');
-      await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+      await page.getByRole('button', { name: 'Confirmar edição' }).click();
       await expect(page.locator('#erro-cpf')).toContainText('verificadores');
       await expect(page.getByLabel('CPF', { exact: true })).toBeFocused();
       const contrasteCpf = await page.locator('#erro-cpf').evaluate((elemento) => {
@@ -696,14 +690,12 @@ for (const largura of [390, 767, 768, 1024, 1366]) {
         return (maior + 0.05) / (menor + 0.05);
       });
       expect(contrasteCpf).toBeGreaterThanOrEqual(4.5);
-      await page
-        .getByRole('button', { name: 'Confirmar edição demonstrativa' })
-        .scrollIntoViewIfNeeded();
+      await page.getByRole('button', { name: 'Confirmar edição' }).scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         largura,
       );
       await page.getByLabel('CPF', { exact: true }).fill(cpfOriginal);
-      await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+      await page.getByRole('button', { name: 'Confirmar edição' }).click();
       await expect(page.getByRole('heading', { name: nome, exact: true })).toBeVisible();
       await expect(page.getByRole('main')).toContainText(descricao);
       expect(await dadosFinanceiros.innerText()).toBe(finançasAntes);
@@ -803,7 +795,7 @@ test('cadastra sem entrada/descrição uma única vez com Enter repetido e desca
   await page.getByLabel('Quantidade de parcelas').press('Enter');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/vendas\/sessao%2Fvenda%2F1$/i);
-  await expect(page.getByRole('status')).toContainText('Venda demonstrativa cadastrada.');
+  await expect(page.getByRole('status')).toContainText('Venda cadastrada.');
   await expect(page.getByRole('main')).toContainText('Sem entrada');
   await expect(
     page
@@ -836,7 +828,7 @@ test('cadastra com entrada e descrição pela UI e impede clique duplicado', asy
   await expect(previa.locator('tbody tr')).toHaveCount(4);
   await expect(previa.locator('tbody tr').first()).toContainText('200,00');
   await page
-    .getByRole('button', { name: 'Confirmar cadastro demonstrativo' })
+    .getByRole('button', { name: 'Confirmar cadastro' })
     .evaluate((botao: HTMLButtonElement) => {
       botao.click();
       botao.click();
@@ -876,8 +868,7 @@ test('seleção por teclado, alternância preservada e entrada nas dez parcelas 
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const escolha = page.getByLabel('Possui Entrada');
     await expect(escolha).toHaveValue('');
@@ -890,7 +881,7 @@ test('seleção por teclado, alternância preservada e entrada nas dez parcelas 
       ['Quantidade de parcelas', '10'],
     ])
       await page.getByLabel(label, { exact: label !== 'Telefone com DDD' }).fill(valor);
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(escolha).toBeFocused();
     await expect(page.locator('#erro-tem-entrada')).toContainText(
       'Informe se a venda possui entrada ou não.',
@@ -925,12 +916,10 @@ test('seleção por teclado, alternância preservada e entrada nas dez parcelas 
       contentType: 'image/png',
     });
 
-    await page
-      .getByRole('button', { name: 'Confirmar cadastro demonstrativo' })
-      .evaluate((botao) => {
-        (botao as HTMLButtonElement).click();
-        (botao as HTMLButtonElement).click();
-      });
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).evaluate((botao) => {
+      (botao as HTMLButtonElement).click();
+      (botao as HTMLButtonElement).click();
+    });
     await expect(page.getByRole('main')).toContainText('1 de 10');
     await expect(page.getByRole('main')).toContainText('Entrada');
     await expect(page.getByRole('main')).toContainText('Paga');
@@ -983,11 +972,7 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
   for (const tema of ['dark', 'light'] as const) {
     const nome = `Cliente DEMO FASE007 integrado ${tema}`;
     await page.goto('/visao-geral');
-    const raiz = page.locator('app-root');
-    if ((await raiz.getAttribute('data-tema')) !== tema) {
-      await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-    }
-    await expect(raiz).toHaveAttribute('data-tema', tema);
+    await garantirTema(page, tema);
     const indicadoresIniciais = await indicadoresVisaoGeral(page);
     const valorInicialAberto = await valorEmCentavos(indicador(page, 'Total em aberto'));
     const recebimentosGlobaisIniciais = await valorEmCentavos(
@@ -1010,6 +995,11 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
     const recebimentosDoMes = page.locator('details[aria-labelledby="recebimentos-mensais"]');
     const posicaoEmAberto = page.locator('details[aria-labelledby="parcelas-abertas"]');
     const parcelasVencidas = page.locator('details[aria-labelledby="parcelas-vencidas"]');
+    await recebimentosDoMes.locator('summary').click();
+    await expect(recebimentosDoMes.locator('tbody tr').filter({ hasText: 'Lote' })).not.toHaveCount(
+      0,
+    );
+    await recebimentosDoMes.locator('summary').click();
     const vendasIniciais = await vendasDoMes.locator('summary p').innerText();
     const quantidadeInicial = Number(vendasIniciais.match(/(\d+) vendas?/)?.[1]);
     const totalVendidoInicial = await valorEmCentavos(vendasDoMes.locator('summary p'));
@@ -1028,7 +1018,7 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
     await page.getByLabel('Possui Entrada').selectOption('sim');
     await page.getByLabel('Valor da entrada (R$)').fill('200');
     await page.getByLabel('Forma da entrada').selectOption('Pix');
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(page).toHaveURL(/\/vendas\/sessao%2Fvenda%2F1$/i);
     await expect(
       page
@@ -1105,7 +1095,9 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
       .getByRole('navigation', { name: 'Navegação principal' })
       .getByRole('link', { name: 'Vendas', exact: true })
       .click();
-    await page.getByRole('link', { name: new RegExp(`Visualizar venda de ${nome}`) }).click();
+    await page
+      .getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) })
+      .click();
     await expect(page.getByRole('heading', { name: 'Detalhes da venda' })).toBeVisible();
     const acoesPagar = page.locator('[data-acao-pagar]');
     for (let pagamentosRestantes = 3; pagamentosRestantes > 0; pagamentosRestantes--) {
@@ -1179,13 +1171,13 @@ test('reconcilia cadastro, entrada, quitação e edição entre listas, Visão G
     const vendaQuitada = page.locator('tbody tr').filter({ hasText: nome });
     await expect(vendaQuitada).toHaveCount(1);
     await vendaQuitada
-      .getByRole('link', { name: /Visualizar venda de Cliente DEMO FASE007 integrado/ })
+      .getByRole('link', { name: /Abrir detalhes da venda de Cliente DEMO FASE007 integrado/ })
       .click();
     const dadosFinanceiros = page.locator('section[aria-labelledby="dados-financeiros"]');
     const antesEdicao = await dadosFinanceiros.innerText();
     await page.getByRole('link', { name: /Editar dados do cliente da venda/ }).click();
     await page.getByLabel('Nome', { exact: true }).fill(`${nome} editado`);
-    await page.getByRole('button', { name: 'Confirmar edição demonstrativa' }).click();
+    await page.getByRole('button', { name: 'Confirmar edição' }).click();
     await expect(page.getByRole('main')).toContainText(`${nome} editado`);
     expect(await dadosFinanceiros.innerText()).toBe(antesEdicao);
     await page
@@ -1280,7 +1272,7 @@ test('concilia correção mensal, status, posições atuais e descarte da sessã
   await page
     .getByLabel('Data da venda', { exact: true })
     .fill(`${anoAnterior}-${String(mesAnterior).padStart(2, '0')}-01`);
-  await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+  await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
 
   const linhaParcela = page.locator('tbody tr').first();
   const valorBase = await valorEmCentavos(linhaParcela.locator('td').nth(0));
@@ -1351,25 +1343,22 @@ test('concilia correção mensal, status, posições atuais e descarte da sessã
     ),
   ).toBe(quantidadeVendasMesAnteriorInicial + 1);
   expect(await saldoAtual.allInnerTexts()).toEqual(posicaoComVenda);
-  const graficoDiario = page.getByRole('region', {
-    name: 'Tabela diária equivalente de recebimentos',
-  });
-  const somaDiaria = await graficoDiario.locator('tbody tr').evaluateAll((linhas) =>
-    linhas.reduce((soma, linha) => {
-      const valor = linha
-        .querySelectorAll('td')[2]
-        .textContent?.match(/R\$\s*([\d.]+,[\d]{2})/)?.[1];
-      if (!valor) throw new Error('Valor diário BRL ausente');
-      return soma + Math.round(Number(valor.replaceAll('.', '').replace(',', '.')) * 100);
-    }, 0),
-  );
+  const seletorDia = page.getByRole('combobox', { name: 'Dia dos recebimentos' });
+  const diasDisponiveis = await seletorDia
+    .locator('option')
+    .evaluateAll((opcoes) => opcoes.map((opcao) => (opcao as HTMLOptionElement).value));
+  let somaDiaria = 0;
+  for (const dia of diasDisponiveis) {
+    await seletorDia.selectOption(dia);
+    somaDiaria += await valorEmCentavos(page.locator('#valor-dia-relatorio'));
+  }
   expect(somaDiaria).toBe(await valorEmCentavos(recibosMesAnterior.locator('summary strong')));
 
   await page
     .getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('link', { name: 'Vendas', exact: true })
     .click();
-  await page.getByRole('link', { name: new RegExp(`Visualizar venda de ${nome}`) }).click();
+  await page.getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) }).click();
   const confirmarStatus = async (acao: string) => {
     await page.getByRole('button', { name: acao, exact: true }).click();
     const dialogo = page.getByRole('dialog', { name: 'Confirmar mudança de status' });
@@ -1452,17 +1441,16 @@ test('revela erros por campo e foco, invalida prévia e cancela sem efeito nos d
 }) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     const linhas = await page.locator('tbody tr').count();
     await page.getByRole('link', { name: 'Nova venda', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(page.getByLabel('Nome', { exact: true })).toBeFocused();
     await expect(page.locator('#erro-nome')).toContainText('Informe o nome');
     await expect(page.locator('#erro-nome')).toHaveCSS('color', /rgb\(/);
     await preencherCadastro(page, 'Cliente DEMO cancelado');
     await page.getByLabel('CPF', { exact: true }).fill('11111111111');
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(page.getByLabel('CPF', { exact: true })).toBeFocused();
     await expect(page.locator('#erro-cpf')).toContainText('verificadores');
     await expect(page.getByRole('region', { name: 'Prévia completa das parcelas' })).toHaveCount(0);

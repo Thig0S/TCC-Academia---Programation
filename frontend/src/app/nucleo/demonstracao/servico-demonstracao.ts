@@ -68,11 +68,11 @@ export class ServicoDemonstracao {
     const venda = this.vendas().find((item) => item.id === id);
     return congelar(
       venda
-        ? { tipo: 'sucesso', valor: venda, mensagem: 'Venda demonstrativa consultada.' }
+        ? { tipo: 'sucesso', valor: venda, mensagem: 'Venda consultada.' }
         : {
             tipo: 'inexistencia',
             codigo: 'venda-inexistente',
-            mensagem: 'Venda demonstrativa não encontrada.',
+            mensagem: 'Venda não encontrada.',
           },
     );
   }
@@ -96,7 +96,7 @@ export class ServicoDemonstracao {
       return this.publicar(
         [...atual.vendas, resultado.valor],
         resultado.valor.id,
-        'Venda demonstrativa cadastrada.',
+        'Venda cadastrada.',
       );
     } catch (erro) {
       return this.tratarFalha(erro);
@@ -111,7 +111,7 @@ export class ServicoDemonstracao {
       return this.publicar(
         atual.vendas.map((venda) => (venda.id === resultado.valor.id ? resultado.valor : venda)),
         resultado.valor.id,
-        'Dados do cliente atualizados na venda demonstrativa.',
+        'Dados do cliente atualizados na venda.',
       );
     } catch (erro) {
       return this.tratarFalha(erro);
@@ -126,7 +126,7 @@ export class ServicoDemonstracao {
         return {
           tipo: 'inexistencia',
           codigo: 'venda-inexistente',
-          mensagem: 'Venda demonstrativa não encontrada.',
+          mensagem: 'Venda não encontrada.',
         };
       }
       if (!statusAdministrativoValido(comando.status)) {
@@ -193,7 +193,7 @@ export class ServicoDemonstracao {
       return this.publicar(
         resultado.valor,
         comando.vendaId,
-        'Recebimento demonstrativo registrado integralmente.',
+        'Recebimento registrado integralmente.',
       );
     } catch (erro) {
       return this.tratarFalha(erro);
@@ -244,7 +244,7 @@ export class ServicoDemonstracao {
       : {
           tipo: 'falha',
           codigo: 'falha-comando',
-          mensagem: 'Não foi possível concluir a simulação. O estado anterior foi preservado.',
+          mensagem: 'Não foi possível concluir a operação. O estado anterior foi preservado.',
         };
   }
 }

@@ -103,7 +103,7 @@ export function prepararPagamento(
       return {
         tipo: 'inexistencia',
         codigo: 'venda-inexistente',
-        mensagem: 'Venda demonstrativa não encontrada.',
+        mensagem: 'Venda não encontrada.',
       };
     const elegivel = selecionarParcelas(venda, [comando.parcelaId], referencia);
     if (elegivel.tipo !== 'sucesso') return elegivel;
@@ -161,7 +161,7 @@ export function prepararPagamento(
     return {
       tipo: 'sucesso',
       valor: preparadas,
-      mensagem: 'Recebimento demonstrativo preparado integralmente.',
+      mensagem: 'Recebimento preparado integralmente.',
     };
   } catch (erro) {
     return erro instanceof RangeError
@@ -207,7 +207,7 @@ export function prepararCorrecaoPagamento(
       return {
         tipo: 'inexistencia',
         codigo: 'venda-inexistente',
-        mensagem: 'Venda demonstrativa não encontrada.',
+        mensagem: 'Venda não encontrada.',
       };
     }
     validarVenda(venda, referencia);

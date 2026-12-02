@@ -15,7 +15,7 @@
     </p>
   </section>
 }
-@if (sessaoAvaliacao(); as sessao) {
+@if (execucaoTauri && sessaoAvaliacao(); as sessao) {
   <section
     class="mb-4 rounded-xl border border-warning-border bg-warning-bg p-4"
     aria-labelledby="identidade-avaliacao"
@@ -36,77 +36,18 @@
 }
 <section
   class="rounded-xl border-[1px] border-border bg-surface p-4 shadow-sm"
-  aria-labelledby="limites-modo"
+  aria-labelledby="aparencia"
 >
-  <h2
-    id="limites-modo"
-    class="mb-3 border-b border-border pb-2 text-lg font-semibold tracking-tight"
-  >
-    {{ modo === 'local' ? 'Limites do modo local' : 'Limites da demonstração' }}
+  <h2 id="aparencia" class="mb-3 border-b border-border pb-2 text-lg font-semibold tracking-tight">
+    Aparência
   </h2>
-  <dl class="mb-0 grid gap-3">
-    <div
-      class="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-border pb-3 sm:grid-cols-[minmax(10rem,0.35fr)_minmax(0,1fr)]"
-    >
-      <dt class="font-semibold">
-        {{ modo === 'local' ? 'Origem da base' : 'Dados fictícios' }}
-      </dt>
-      <dd class="mb-0 text-text-muted">
-        @if (modo === 'local') {
-          A base local pode conter dados sintéticos, importados ou outros. Esta tela não determina a
-          origem, autorização ou homologação dos dados. O uso de dados reais exige autorização e
-          homologação próprias.
-        } @else {
-          Este ambiente demonstrativo usa somente dados sintéticos, nunca dados pessoais reais.
-        }
-      </dd>
-    </div>
-    <div
-      class="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-border pb-3 sm:grid-cols-[minmax(10rem,0.35fr)_minmax(0,1fr)]"
-    >
-      <dt class="font-semibold">
-        {{ modo === 'local' ? 'Negócios persistidos localmente' : 'Estado apenas em memória' }}
-      </dt>
-      <dd class="mb-0 text-text-muted">
-        @if (modo === 'local') {
-          Os negócios são persistidos pela API no SQLite local e não no navegador. A preferência de
-          tema existe somente em memória, sem armazenamento persistente.
-        } @else {
-          Os negócios e o tema existem somente em memória. Não há armazenamento persistente no
-          navegador ou em arquivo.
-        }
-      </dd>
-    </div>
-    <div
-      class="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-border pb-3 sm:grid-cols-[minmax(10rem,0.35fr)_minmax(0,1fr)]"
-    >
-      <dt class="font-semibold">
-        {{ modo === 'local' ? 'Recarga e referência da sessão' : 'Descarte ao recarregar' }}
-      </dt>
-      <dd class="mb-0 text-text-muted">
-        @if (modo === 'local') {
-          Recarregar recupera os negócios do mesmo banco local. A referência é
-          {{ referencia }} nesta abertura, fixa durante a sessão e renovada ao recarregar; o tema
-          volta ao escuro.
-        } @else {
-          Alterações demonstrativas são descartadas ao recarregar. A referência é {{ referencia }}
-          nesta abertura e fixa durante a sessão; o tema volta ao escuro ao reabrir.
-        }
-      </dd>
-    </div>
-    <div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(10rem,0.35fr)_minmax(0,1fr)]">
-      <dt class="font-semibold">Sem uso operacional</dt>
-      <dd class="mb-0 text-text-muted">
-        Este ambiente não controla cobranças reais e não deve ser usado para operações financeiras
-        da ótica.
-        @if (modo === 'local') {
-          A conexão com uma base local não homologa a operação. Se uma confirmação perder a
-          resposta, não a repita imediatamente: consulte os dados e conclua a conferência explícita
-          antes de tentar novamente. Recarregar não desfaz uma operação que a API tenha aceitado.
-        } @else {
-          Consultas e alterações são somente demonstrativas.
-        }
-      </dd>
-    </div>
-  </dl>
+  <button
+    type="button"
+    class="rounded-lg border-[1px] border-control-border bg-surface-muted px-3 py-2 text-sm font-semibold transition-none hover:bg-surface hover:text-text focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-4"
+    aria-label="Alternar tema"
+    [attr.aria-pressed]="servicoTema.tema() === 'dark'"
+    (click)="servicoTema.alternar()"
+  >
+    Tema atual: {{ servicoTema.tema() === 'dark' ? 'Escuro' : 'Claro' }}
+  </button>
 </section>

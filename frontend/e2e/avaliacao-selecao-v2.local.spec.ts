@@ -1,4 +1,5 @@
 import { expect, test, type LocalStack } from './local-stack';
+import { garantirTema } from './tema';
 
 interface ColecaoApi {
   readonly revisao: string;
@@ -59,20 +60,13 @@ test('seleção v2 sintética percorre CLI, SQLite, API e browser sem contaminar
   if (!vendaOriginal) throw new Error('A venda importada v2 sintética não apareceu na API.');
 
   await page.goto('/vendas');
-  await expect(page.locator('.barra-superior')).toContainText('Avaliação privada');
-  const avisoAvaliacao = page.locator('app-aviso-avaliacao [role="status"]').first();
-  await expect(avisoAvaliacao).toContainText('Avaliação privada — alterações são simulações.');
-  await expect(avisoAvaliacao).toContainText('Seleção parcial da carteira.');
-  await expect(avisoAvaliacao).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('header.barra-superior, app-aviso-avaliacao')).toHaveCount(0);
+  await garantirTema(page, 'dark');
   await expect(page.getByRole('main')).toContainText(
     `Referência da sessão: ${formatarData(lote.referencia)}`,
   );
-  const seletorTema = page.getByRole('button', { name: 'Tema escuro', exact: true });
-  await seletorTema.click();
-  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
-  await expect(avisoAvaliacao).toBeVisible();
-  await page.locator('.controle-tema').click();
-  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await garantirTema(page, 'light');
+  await garantirTema(page, 'dark');
   const busca = page.getByLabel('Buscar por nome, CPF, telefone ou data da venda', { exact: true });
   await busca.fill(nomeOriginal);
   await expect(page.locator('tbody tr')).toHaveCount(1);
@@ -102,7 +96,7 @@ test('seleção v2 sintética percorre CLI, SQLite, API e browser sem contaminar
   await expect(tituloEdicao).toBeFocused();
   await page.getByLabel('Nome', { exact: true }).fill(nomeEditado);
   await page.getByLabel('Descrição (opcional)').fill('alteração sintética da seleção v2');
-  await expect(page.getByText(/Confirmação na avaliação privada/)).toBeVisible();
+  await expect(page.getByText(/Confirmação na avaliação privada/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Confirmar edição', exact: true }).click();
   await expect(page.getByRole('heading', { name: nomeEditado, exact: true })).toBeVisible();
   const detalheEditado = await consultarDetalhe(localStack, vendaOriginal.id, lote.referencia);
@@ -167,14 +161,14 @@ test('seleção v2 sintética percorre CLI, SQLite, API e browser sem contaminar
       viewport: document.documentElement.clientWidth,
     }));
     expect(dimensoes.documento).toBeLessThanOrEqual(dimensoes.viewport);
-    await expect(avisoAvaliacao).toBeVisible();
+    await expect(page.locator('app-aviso-avaliacao')).toHaveCount(0);
   }
   if (viewportOriginal) await page.setViewportSize(viewportOriginal);
 
   await page.goto('/configuracoes');
-  await expect(page.getByRole('heading', { name: 'Sessão de avaliação' })).toBeVisible();
-  await expect(page.getByText(lote.loteId, { exact: true })).toBeVisible();
-  await expect(page.getByText('Parcial', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aparência' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Alternar tema' })).toBeVisible();
+  await expect(page.getByText(lote.loteId, { exact: true })).toHaveCount(0);
   await expect(page.getByText(lote.digest)).toHaveCount(0);
   await expect(page.getByText(lote.digestManifesto)).toHaveCount(0);
   await expect(page.getByText(localStack.databasePath)).toHaveCount(0);
@@ -202,7 +196,7 @@ test('seleção v2 sintética percorre CLI, SQLite, API e browser sem contaminar
 
   await localStack.restartApi();
   await page.reload();
-  await expect(page.locator('.barra-superior')).toContainText('Avaliação privada');
+  await expect(page.locator('header.barra-superior, app-aviso-avaliacao')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: nomeEditado, exact: true })).toBeVisible();
   const depoisReinicio = await consultarDetalhe(localStack, vendaOriginal.id, lote.referencia);
   expect(depoisReinicio.resumo.revisao).toBe(detalheCorrigido.resumo.revisao);
@@ -210,12 +204,13 @@ test('seleção v2 sintética percorre CLI, SQLite, API e browser sem contaminar
 
   await localStack.stopApi();
   await page.reload();
-  await expect(page.getByRole('alert')).toContainText('Nenhum dado de demonstração');
+  await expect(page.getByRole('alert')).toContainText('Não foi possível validar a sessão');
+  await expect(page.getByRole('alert')).toContainText('Nenhuma operação comercial foi iniciada.');
   await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
   await expect(page.locator('router-outlet')).toHaveCount(0);
   await localStack.restartApi();
   await page.reload();
-  await expect(page.locator('.barra-superior')).toContainText('Avaliação privada');
+  await expect(page.locator('header.barra-superior, app-aviso-avaliacao')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: nomeEditado, exact: true })).toBeVisible();
   expect(localStack.logsSemSegredo()).toBe(true);
   await localStack.resetDatabase();

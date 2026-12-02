@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 test('resumos preservam nome sem espaços e valores extensos sem overflow', async ({
   page,
@@ -7,7 +8,7 @@ test('resumos preservam nome sem espaços e valores extensos sem overflow', asyn
   const nome = `Cliente${'Sintetico'.repeat(35)}`;
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/nova');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await page.getByLabel('Nome', { exact: true }).fill(nome);
     await page.getByLabel('CPF', { exact: true }).fill('900.000.001-75');
@@ -15,7 +16,7 @@ test('resumos preservam nome sem espaços e valores extensos sem overflow', asyn
     await page.getByLabel('Possui Entrada').selectOption('nao');
     await page.getByLabel('Valor total (R$)', { exact: true }).fill('1000000000000');
     await page.getByLabel('Quantidade de parcelas').fill('3');
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(
       page.getByRole('heading', { name: 'Detalhes da venda', exact: true }),
     ).toBeVisible();
@@ -53,10 +54,58 @@ test('resumos preservam nome sem espaços e valores extensos sem overflow', asyn
 
 test('mantém o indicador nativo de data no esquema do formulário', async ({ page }) => {
   await page.goto('/vendas/nova');
-  await expect(page.locator('input[type="date"]')).toHaveCSS('color-scheme', 'dark');
-  await page.getByRole('button', { name: 'Tema escuro' }).click();
   await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
   await expect(page.locator('input[type="date"]')).not.toHaveCSS('color-scheme', 'dark');
+  await garantirTema(page, 'dark');
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await expect(page.locator('input[type="date"]')).toHaveCSS('color-scheme', 'dark');
+});
+
+test('estiliza as barras de rolagem nos dois temas sem substituir alto contraste', async ({
+  page,
+}) => {
+  await page.goto('/relatorios');
+  await garantirTema(page, 'dark');
+  const lerCores = () =>
+    page.evaluate(() => {
+      const raiz = document.documentElement;
+      const conteudo = document.querySelector('main');
+      if (!conteudo) throw new Error('Conteúdo principal não encontrado.');
+      const estiloRaiz = getComputedStyle(raiz);
+      const estiloConteudo = getComputedStyle(conteudo);
+      return {
+        corRaiz: estiloRaiz.getPropertyValue('scrollbar-color'),
+        corConteudo: estiloConteudo.getPropertyValue('scrollbar-color'),
+        indicadorRaiz: estiloRaiz.getPropertyValue('--app-scrollbar-thumb'),
+        indicadorConteudo: estiloConteudo.getPropertyValue('--app-scrollbar-thumb'),
+        hoverRaiz: estiloRaiz.getPropertyValue('--app-scrollbar-thumb-hover'),
+      };
+    });
+
+  const escuro = await lerCores();
+  expect(escuro.corRaiz).not.toBe('');
+  expect(escuro.indicadorRaiz).not.toBe('');
+  expect(escuro.indicadorRaiz).not.toBe(escuro.hoverRaiz);
+  expect(escuro.corConteudo).toBe(escuro.corRaiz);
+  expect(escuro.indicadorConteudo).toBe(escuro.indicadorRaiz);
+
+  await page.keyboard.press('PageDown');
+  const posicaoAntes = await page.evaluate(() => window.scrollY);
+  expect(posicaoAntes).toBeGreaterThan(0);
+  await garantirTema(page, 'light');
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
+  const claro = await lerCores();
+  expect(claro.corRaiz).not.toBe(escuro.corRaiz);
+  expect(claro.indicadorRaiz).not.toBe(escuro.indicadorRaiz);
+  expect(claro.corConteudo).toBe(claro.corRaiz);
+  expect(claro.indicadorConteudo).toBe(claro.indicadorRaiz);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(
+    await page
+      .locator('html')
+      .evaluate((elemento) => getComputedStyle(elemento).getPropertyValue('scrollbar-color')),
+  ).toBe('auto');
 });
 
 test('mede contraste dos estados auxiliares sem novos controles', async ({ page }) => {
@@ -68,10 +117,11 @@ test('mede contraste dos estados auxiliares sem novos controles', async ({ page 
   ]) {
     for (const tema of ['dark', 'light']) {
       await page.goto(rota);
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.locator('main input, main select, main button')).toHaveCount(0);
+      await expect(page.locator('main input, main select')).toHaveCount(0);
+      await expect(page.locator('main button')).toHaveCount(rota === '/configuracoes' ? 1 : 0);
       const contrastes = await page
         .locator('main h1, main h2, main p, main dt, main dd, main a')
         .evaluateAll((elementos) => {
@@ -109,7 +159,7 @@ test('mede contraste dos estados auxiliares sem novos controles', async ({ page 
 test('destaca valores e preserva quatro indicadores e três resumos', async ({ page }, info) => {
   await page.goto('/visao-geral');
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const indicadores = page.locator('[aria-label="Indicadores financeiros globais"] article');
     await expect(indicadores).toHaveCount(4);
@@ -158,7 +208,7 @@ test('alinha valores das quatro tabelas de Relatórios sem mudar densidade', asy
 }, info) => {
   await page.goto('/relatorios');
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const regioes = [
       'Recebimentos no mês',
@@ -185,7 +235,14 @@ test('alinha valores das quatro tabelas de Relatórios sem mudar densidade', asy
       });
       await expect(detalhe).toHaveJSProperty('open', true);
       await expect(detalhe).toHaveCSS('border-radius', '12px');
-      const tabela = detalhe.locator('table');
+      const nomeTabela =
+        {
+          'Recebimentos no mês': 'Tabela de recebimentos no mês',
+          'Vendas do mês': 'Tabela de vendas do mês',
+          'Parcelas em aberto': 'Tabela de parcelas em aberto',
+          'Parcelas vencidas': 'Tabela de parcelas vencidas',
+        }[nome] ?? nome;
+      const tabela = detalhe.locator(`[aria-label="${nomeTabela}"] table`);
       if ((await tabela.count()) === 0) {
         await expect(detalhe.getByText(vazios[nome], { exact: true })).toBeVisible();
         continue;
@@ -216,7 +273,7 @@ test('alinha valores das quatro tabelas de Relatórios sem mudar densidade', asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       page.viewportSize()!.width,
     );
-    await expect(page.getByRole('button', { name: 'Exportar relatório' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Exportar relatório' })).toHaveCount(0);
     await page.screenshot({
       path: info.outputPath(`relatorios-refinados-${tema}.png`),
       fullPage: true,
@@ -240,27 +297,24 @@ test('alinha valores das quatro tabelas de Relatórios sem mudar densidade', asy
 test('aplica a paleta do conteúdo sem alterar os tokens próprios da lateral', async ({ page }) => {
   await page.goto('/vendas');
   for (const tema of ['dark', 'light']) {
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const estilos = await page.evaluate(() => {
       const raiz = getComputedStyle(document.querySelector('app-root')!);
-      const cabecalho = getComputedStyle(document.querySelector('.barra-superior')!);
       const lateral = getComputedStyle(document.querySelector('.barra-lateral')!);
       return {
         canvas: raiz.backgroundColor,
-        cabecalho: cabecalho.backgroundColor,
         lateral: lateral.backgroundColor,
         fonteLateral: lateral.fontFamily,
         fonteConteudo: getComputedStyle(document.querySelector('main')!).fontFamily,
       };
     });
     expect(estilos.canvas).toBe(tema === 'dark' ? 'rgb(17, 18, 23)' : 'rgb(245, 246, 249)');
-    expect(estilos.cabecalho).toBe(tema === 'dark' ? 'rgb(29, 30, 36)' : 'rgb(255, 255, 255)');
     expect(estilos.lateral).toBe(tema === 'dark' ? 'rgb(133, 0, 32)' : 'rgb(206, 0, 38)');
     expect(estilos.fonteConteudo).toBe(estilos.fonteLateral);
   }
   await page.reload();
-  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'dark');
+  await expect(page.locator('app-root')).toHaveAttribute('data-tema', 'light');
 });
 
 test('registra conteúdo e lateral para comparação visual nos dois temas', async ({
@@ -279,7 +333,7 @@ test('registra conteúdo e lateral para comparação visual nos dois temas', asy
   ]) {
     for (const tema of ['dark', 'light']) {
       await page.goto(rota);
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema as 'dark' | 'light');
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`${nome}-${tema}.png`), fullPage: true });
@@ -348,10 +402,7 @@ test('registra conteúdo e lateral para comparação visual nos dois temas', asy
 test('registra baseline dos fluxos válidos, inválidos e do modal', async ({ page }, info) => {
   const abrirNoTema = async (rota: string, tema: 'dark' | 'light') => {
     await page.goto(rota);
-    if (tema === 'light') {
-      const alternar = page.getByRole('button', { name: 'Tema escuro' });
-      if (await alternar.count()) await alternar.click();
-    }
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
   };
   const capturar = async (nome: string, tema: 'dark' | 'light') => {
@@ -395,7 +446,7 @@ test('registra baseline dos fluxos válidos, inválidos e do modal', async ({ pa
     await expect(dialogo).toBeHidden();
 
     await abrirNoTema('/vendas/nova', tema);
-    await page.getByRole('button', { name: 'Confirmar cadastro demonstrativo' }).click();
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click();
     await expect(page.locator('form')).toBeVisible();
     await capturar('cadastro-invalido', tema);
 
@@ -427,7 +478,7 @@ test('ação Nova venda mantém hierarquia, contraste e foco nos dois temas', as
 
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const acao = page.getByRole('link', { name: 'Nova venda', exact: true });
     await expect(acao).toHaveCSS('background-color', 'rgb(215, 40, 72)');
@@ -462,7 +513,6 @@ test('mantém ritmo do shell e separação do cabeçalho sem alterar a lateral',
         },
         separacaoCabecalho: getComputedStyle(document.querySelector('app-cabecalho header')!)
           .marginBottom,
-        barraSuperior: document.querySelector('.barra-superior')!.getBoundingClientRect().height,
         larguraLateral: document.querySelector('.barra-lateral')!.getBoundingClientRect().width,
       }));
       expect(medidas.gutter, `${rota}/${largura}`).toEqual({
@@ -470,7 +520,6 @@ test('mantém ritmo do shell e separação do cabeçalho sem alterar a lateral',
         horizontal: largura >= 768 ? '16px' : '12px',
       });
       expect(medidas.separacaoCabecalho, `${rota}/${largura}`).toBe('8px');
-      expect(medidas.barraSuperior, `${rota}/${largura}`).toBe(56);
       expect(medidas.larguraLateral, `${rota}/${largura}`).toBe(largura >= 768 ? 260 : 390);
     }
   }
@@ -507,17 +556,12 @@ test('cabeçalhos e mensagens de sucesso preservam contraste e acabamento nos do
 }) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
-    const assinatura = page.locator('app-cabecalho header > p');
-    await expect(assinatura).toHaveCSS(
-      'color',
-      tema === 'dark' ? 'rgb(255, 154, 175)' : 'rgb(181, 31, 61)',
-    );
-    await expect(assinatura).toHaveCSS('font-weight', '500');
+    await expect(page.locator('app-cabecalho header > p')).toHaveCount(0);
 
     await page.goto('/vendas/seed%2Fvenda%2F1');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await page.locator('[data-acao-pagar]').first().click();
     const referenciaTexto = await page
       .getByRole('main')
@@ -545,7 +589,7 @@ test('alinha valores monetários e recuos das consultas abertas e quitadas', asy
         ['quitadas', '/vendas/quitadas'],
       ]) {
         await page.goto(rota);
-        if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+        await garantirTema(page, tema as 'dark' | 'light');
         await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
         const contagem = page.locator('main p[role="status"]').first();
@@ -566,7 +610,7 @@ test('alinha valores monetários e recuos das consultas abertas e quitadas', asy
           'border-radius',
           nome === 'vendas' ? '12px' : '8px',
         );
-        for (const nomeColuna of ['Valor total', 'Saldo devedor']) {
+        for (const nomeColuna of ['Valor Total', 'Saldo']) {
           await expect(tabela.getByRole('columnheader', { name: nomeColuna })).toHaveCSS(
             'text-align',
             'right',
@@ -574,7 +618,7 @@ test('alinha valores monetários e recuos das consultas abertas e quitadas', asy
         }
         const primeiraLinha = tabela.locator('tbody tr').first();
         for (const indice of [2, 4]) {
-          const valor = primeiraLinha.locator('td').nth(indice - 1);
+          const valor = primeiraLinha.locator('td').nth(indice);
           await expect(valor).toHaveCSS('text-align', 'right');
           const estilos = await valor.evaluate((elemento) => {
             const estilo = getComputedStyle(elemento);
@@ -613,7 +657,7 @@ test('detalhe destaca saldo, recebimento e valores das parcelas nos dois temas',
 }, info) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas/seed%2Fvenda%2F1');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
     const saldo = page
@@ -661,7 +705,7 @@ test('estado de venda ausente mantém mensagem e retornos nos dois temas', async
   for (const tema of ['dark', 'light']) {
     const rota = '/vendas/registro-ausente';
     await page.goto(rota);
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema as 'dark' | 'light');
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await expect(page.getByRole('heading', { name: 'Venda não encontrada' })).toBeVisible();
     await expect(page.getByText('Não existe uma venda com este identificador.')).toBeVisible();

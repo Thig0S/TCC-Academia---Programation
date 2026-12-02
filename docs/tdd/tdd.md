@@ -1,11 +1,334 @@
 # TDD — Mercadão dos Óculos - Vendas em Aberto
 
-## DEC-047 — Piloto desktop Windows com Tauri 2 (30/11/2026)
+## DEC-047 — Estilização global das barras de rolagem (01/12/2026)
+
+### Estado e origem
+
+Implementada na branch `feature/refinamento-relatorios`. Rastreabilidade:
+PRD/RF-056/CA-095 e Change OpenSpec `estilizar-barras-rolagem-temas`. A aplicação expõe
+`data-tema` (`dark`/`light`) no `app-root`, e `frontend/src/styles.css` é a folha global.
+Nenhum estilo de scrollbar ou comportamento de rolagem existente foi removido.
+
+### Decisões e arquitetura
+
+1. Manter a solução em `frontend/src/styles.css`, sem markup, JavaScript, novos tokens de
+   componentes ou dependências. `html:has(app-root[data-tema=...])` seleciona o tema na raiz,
+   que controla a scrollbar do viewport e herda `scrollbar-color` para regiões internas.
+   Pseudo-elementos WebKit completam as cores do trilho e do indicador nos motores compatíveis.
+2. No tema claro, usar o cinza de borda de controle `#6c757d` para o indicador e superfície
+   transparente; no escuro, usar `#adb5bd` sobre trilho transparente. O hover usa cores mais
+   escuras no claro e mais claras no escuro. Não definir largura/altura nem esconder a barra,
+   preservando dimensões e comportamento nativos.
+3. Aplicar os estilos somente quando `forced-colors` estiver inativo, mantendo a aparência
+   nativa em alto contraste. Não animar a barra.
+4. Verificar por E2E os valores calculados no viewport e em conteúdo descendente após alternar
+   ambos os temas, e conferir a restauração nativa ao emular `forced-colors: active`.
+   Executar build e formatação existentes; a verificação de CSS não substitui inspeção visual.
+
+**Resultado real (01/12/2026):** `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` passou 2/2 em Chromium 1366×768 e 390×844, incluindo a rolagem PageDown, a preservação da posição ao alternar tema e a emulação de alto contraste. `npm.cmd run format:check`, `npm.cmd run build`, `openspec validate estilizar-barras-rolagem-temas --strict` e `openspec validate --archived --strict` passaram; a validação arquivada cobriu 24 Changes. `openspec validate temas-visuais --type spec` passou com aviso preexistente; a validação estrita da spec principal alerta que `requirements[3]` já excede 500 caracteres, sem relação com esta adição e sem alteração do requisito antigo. A emulação não equivale a teste em hardware/sistema operacional de alto contraste.
+
+### Roadmap obrigatório
+
+| Fase | Entrega | Dependência | Verificação |
+| --- | --- | --- | --- |
+| SB-01 | Registrar requisito e desenho, criar proposta/spec delta/tarefas e revisar OpenSpec | PRD/RF-056/CA-095 e DEC-047 | `openspec validate` e leitura de rastreabilidade |
+| SB-02 | Aplicar CSS global e teste E2E dos dois temas/alto contraste | SB-01 | Cores calculadas distintas, tema dinâmico, estilo nativo em alto contraste |
+| SB-03 | Verificar formatação/build, sincronizar spec e arquivar Change | SB-02 | Comandos reais registrados, `openspec validate` e archive conferidos |
+
+Sem alteração de contratos ou de dados. A Change será concluída no PR #45 existente; não abrir
+PR separado. O merge permanece sujeito a revisão e autorização explícita.
+## DEC-048 — Remoção de rótulos de ambiente e tema claro inicial (01/12/2026)
+
+### Origem e estado
+
+Baseado no PRD/FON-052, RF-057–059 e CA-096–098; Change OpenSpec
+`remover-rotulos-tema-claro` concluída na branch
+`feature/remover-avisos-demo-configurar-tema`. O usuário autorizou o apply, incluindo
+a remoção da exportação ilustrativa. Implementação e verificações concluídas; sincronização
+das specs principais e archive são os passos de fechamento.
+
+### Decisões técnicas
+
+1. Alterar somente apresentação Angular: remover faixa/cópia de avaliação e modo,
+   rótulos dos cabeçalhos de página e avisos de indisponibilidade de exportação. Não
+   remover mensagens funcionais de erro, validação ou confirmação financeira incerta.
+   Não mudar tokens internos de modo, providers, API, armazenamento ou regra financeira.
+2. Nas composições web, remover o cabeçalho global do shell preservando navegação,
+   atalho de conteúdo e H1. A composição Tauri mantém sua identificação e avisos de piloto
+   exigidos por RF-DESK-059/CA-099; usar a composição desktop não implica copy web.
+   A alternância será um controle nomeado e acessível em Configurações, ligado ao
+   `ServicoTema`, com estado global em memória. Inicializar signal em `light`; recarga
+   naturalmente recria o serviço em claro. Não adicionar localStorage/preferência OS.
+3. Remover integralmente a seção de exportação ilustrativa de Relatórios e seus estados
+   de interação; preservar os relatórios existentes.
+4. Atualizar testes de componentes/integração para ausência de copy, navegação sem header,
+   controle de tema em Configurações, tema inicial pós-bootstrap e ausência da exportação.
+   Verificar teclado, dois temas, viewports desktop/móvel, formatação e build.
+## DEC-049 — Gráfico contextual de recebimentos mensais (02/12/2026)
+
+### Origem e estado
+
+Decisão baseada no PRD/FON-053, RF-060 e CA-099. A implementação atual já calcula
+`recebimentosDiarios`, gera o gráfico SVG de barras e exibe uma tabela diária
+equivalente, porém o bloco gráfico está separado da seção expansível “Recebimentos no
+mês”, que apresenta apenas o total e a tabela de movimentos ao ser aberta. O usuário
+autorizou colocar o gráfico existente na seção detalhada, reutilizando a série diária.
+
+### Decisões técnicas
+
+1. Reorganizar apenas o template Angular de Relatórios: mover o gráfico diário SVG e
+   sua descrição para o conteúdo expansível de “Recebimentos no mês”, junto da tabela
+   dos movimentos; remover a apresentação gráfica separada para que exista uma única
+   visualização. O total da seção permanece visível no cabeçalho expansível.
+2. Reutilizar `relatorio.recebimentosDiarios`, `totalRecebidoCentavos`, a escala,
+   funções de geometria SVG e a tabela diária equivalente. Não alterar agregação,
+   domínio, contrato da API, critérios de status/data, nem unidade monetária.
+3. Preservar acessibilidade SVG/descrições/landmarks; garantir gráfico e tabela legíveis
+   nos dois temas e viewports. Vazio mensal continua sem dividir por zero e comunica
+   ausência sem inventar valores.
+4. Atualizar testes de template/componentes e E2E para localização única, correspondência
+   entre série/tabela/total, estado vazio, abertura por teclado e mudança de mês. Rodar
+   testes aplicáveis, formatação, build e validação OpenSpec.
+
+### Roadmap obrigatório
+
+| Fase | Entrega | Verificação/saída |
+| --- | --- | --- |
+| 1 — SDD | Change com specs de shell/tema e relatórios, critérios rastreáveis ao PRD | Revisão e validação estrita dos artefatos antes de implementar |
+| 2 — Shell e copy | Remover avisos/identificadores e cabeçalho global, preservar H1 e navegação | Testes app/shell e busca de textos visíveis |
+| 3 — Tema | Controle acessível em Configurações e tema claro inicial | Testes de teclado, rotas e inicialização/reload |
+| 4 — Relatórios | Remover exportação ilustrativa | Testes de ausência e preservação das seções existentes |
+| 5 — Verificação e entrega | Regressão, build, formatação e evidências; arquivar Change concluída | Registrar resultados reais; PR único após conclusão integral |
+
+### Limites
+
+PRD e TDD são planejamento, não prova nem autorização de implementação. O apply deve
+seguir somente após revisão dos artefatos SDD; não incluir mudanças de composição de
+dados, persistência, API ou domínio. A exceção visual desktop deve permanecer isolada
+por `EXECUCAO_EM_TAURI`, sem reintroduzir rótulos de ambiente nas composições web.
+
+### Evidências da implementação (02/12/2026)
+
+- Removido o cabeçalho global e os avisos/cópias ambientais dos templates; preservados
+  navegação, atalho, H1 e mensagens funcionais. Removida a assinatura demonstrativa dos
+  cabeçalhos de página e textos de ambiente em resultados demonstrativos.
+- O tema inicia claro; o botão acessível em Configurações alterna o estado global em
+  memória. Removida a exportação ilustrativa, mantendo os relatórios existentes.
+- Unitários: 577/577 passaram; build Angular passou; `format:check` e `openspec validate
+  remover-rotulos-tema-claro --strict` passaram. Busca de textos visíveis ambientais nos
+  templates não encontrou ocorrências. Os E2E afetados passaram 164/164, incluindo
+  navegação/tema e matriz responsiva em 1366×768 e 390×844; um conjunto inicial de oito
+  verificações E2E foi corrigido e repetido com resultado 8/8.
+| 1 — SDD | Change OpenSpec rastreável a FON-053/RF-060/CA-099 | Revisar e validar artefatos antes do apply |
+| 2 — Apresentação | Associar o único gráfico diário existente à seção expansível de recebimentos | Testes de renderização/localização e preservação do resumo |
+| 3 — Acessibilidade/responsividade | Preservar descrição, tabela equivalente, temas e estados vazios | E2E de teclado, mês vazio e viewports técnico desktop/móvel |
+| 4 — Verificação e entrega | Testes, build, formatação, documentação e arquivo da Change | Registrar evidências e preparar PR único |
+
+### Limites
+
+Não criar nova análise financeira, agrupamento por origem, tendência ou série. Não
+duplicar o gráfico. Não mudar consultas, contratos, valores, seleção de mês ou posição
+atual. Nenhum aceite operacional é inferido além da solicitação explícita de escopo.
+
+### Resultado da implementação e verificações (02/12/2026)
+
+O template passou a renderizar o único gráfico diário, seu estado vazio e a tabela diária
+equivalente dentro do conteúdo expansível de recebimentos; título e total continuam no
+resumo. Nenhuma alteração de cálculo, contrato/API ou critério financeiro foi necessária.
+Os testes de componente verificam landmark único, pertencimento à seção e dias/série; E2E
+verifica a abertura por teclado, tabelas, seleção de mês e estado vazio.
+
+**Verificações:** frontend 582/582 unitários, build e `format:check` aprovados; E2E demo de
+Relatórios 6/6 e E2E local 4/4 aprovados em Chromium 1366×768 e 390×844; validação
+OpenSpec estrita e `git diff --check` aprovados. A suíte E2E local foi executada em porta
+alternativa porque 4200 pertence a um servidor Angular de outro repositório; esse processo
+não foi interrompido. Testes usam dados sintéticos e não constituem aceite operacional.
+## DEC-050 — Conteúdo e navegação das quatro listagens (01/12/2026)
+
+### 1. Identificação e situação
+
+Technical Design Document da Change `alteracao-listagem-vendas`, baseado no PRD
+RF-064–067/CA-104–108/FON-056/057. Apply autorizado e implementado: tabela,
+navegação e regressões foram concluídas; 13/13 tarefas estão registradas como
+concluídas. O usuário informou inspeção nativa de zoom 200% com resultado esperado;
+o agente não observou nem reproduziu o teste. Na integração de 02/12/2026, as decisões
+desktop receberam os identificadores DEC-051/052 e seus requisitos RF-DESK-056–063,
+para manter rastreabilidade distinta dos requisitos da interface web. A Change desktop
+foi incorporada à branch, mas permanece em andamento e não está validada integralmente.
+
+### 2. Contexto, objetivos e limites
+
+Mudar apresentação/navegação em Vendas, Quitadas, Inativas e Prejuízo sem alterar
+domínio, backend, transporte ou persistência. README raiz registra briefing
+histórico de protótipo; inspeção confirma fonte demo e integração local atuais.
+Não eliminar integração existente com base no texto histórico nem expandi-la.
+
+### 3. Fontes e estado atual
+
+FON-057: `frontend/src/app/funcionalidades/vendas/` contém tabela compartilhada
+em `componentes/tabela-vendas/`, componentes de abertas/quitadas/administrativas,
+`detalhes-venda/` e `editar-venda/`. `nucleo/dados/modelos-leitura.ts` já entrega
+CPF/telefone anuláveis. `identificacao.validacoes.ts` já formata contatos.
+`listas-vendas.spec.ts` exige três links por linha, data e posições antigas;
+E2E em `frontend/e2e/` usa Visualizar/Editar e índices de células.
+`openspec/specs/consulta-vendas/spec.md` exige ações e conteúdo antigos: atualizar
+os requisitos afetados por delta MODIFIED, incluindo acessibilidade/fidelidade.
+
+FON-058: Context7 em 01/12/2026, documentação oficial
+https://angular.dev/api/router/RouterLink: âncora com `routerLink` preserva href;
+`state` passa contexto de navegação. Não há índice específico 22.2.6 disponível;
+foi servida documentação corrente. A API já é usada no projeto; testes da versão
+instalada continuam necessários, sem alegação de compatibilidade executada.
+
+### 4. Síntese da entrevista
+
+O pedido FON-056 define quatro coleções, oito colunas e edição pelos detalhes.
+Não reabrir stack ou regras financeiras. Suposições menores do PRD preservam
+N/N, valor-base e formatadores atuais; não houve entrevista adicional inventada.
+
+### 5. Arquitetura e responsabilidades
+
+Fluxo proposto, reutilizando componentes existentes:
+`FonteVendas → resumo → página da coleção → TabelaVendas → nome → detalhe → edição`.
+Tabela apenas apresenta dados e navega; páginas conservam busca, critérios e
+paginação; detalhe conserva elegibilidade e `origemEdicao: 'detalhe'`; formulário
+conserva validação/confirmação, revisão e retorno/foco. Nenhuma leitura de detalhe
+adicional por linha para obter contatos.
+
+### 6. Linguagem, framework e ferramentas
+
+Preservar versões do `frontend/package.json`: Angular 22.2.6, TypeScript 6.0.3,
+Tailwind 4.3.5, Vitest 5.1.0 e Playwright 1.65.0, Node 24/npm 11.19.0.
+Sem atualização ou dependência nova. Manter componente OnPush, inputs tipados,
+template com `@for` por ID, âncoras nativas e tokens atuais.
+
+### 7. Organização estrutural e convenções
+
+Arquivos existentes alvo após autorização:
+- `frontend/src/app/funcionalidades/vendas/componentes/tabela-vendas/tabela-vendas.html`:
+  substituir data por CPF/telefone, retirar Ações e renomear cabeçalhos;
+- `.../tabela-vendas.ts`: expor formatadores já existentes. Remover input `origem`
+  e seus bindings nas três páginas consumidoras se, sem Editar na linha, ficar sem uso;
+- `frontend/src/app/funcionalidades/vendas/listas-vendas.spec.ts` e testes adjacentes
+  de administrativas/detalhe/edição: expectativas e cobertura de navegação;
+- `frontend/e2e/`: seletores e cenários afetados, inclusive fixture/local;
+- `frontend/README.md`: registrar novo contrato, diferenciando relato histórico.
+
+Não criar segunda tabela, nova rota, camada genérica ou novo componente de detalhe.
+Identificadores próprios sem acentos e nomes de APIs mantidos.
+
+### 8. Estado, dados e cálculos
+
+Usar `cliente.cpf`/`telefone` presentes no resumo com formatadores existentes e
+fallback “Não informado no legado” para null. Preservar `valorTotalCentavos`
+(base atual), `quantidadePaga/quantidadeParcelas`, `saldoCentavos`, próximo
+vencimento e situação. Não mudar contrato de leitura nem recalcular domínio.
+Data continua disponível para detalhe, pesquisa exata e ordenação já existente.
+
+### 9. Fluxos técnicos e falhas
+
+Nome abre `/vendas/:id` pelo ID opaco usando array RouterLink; não concatenar nome
+ou CPF à URL. No detalhe já existe Editar para `/vendas/:id/editar`, com contexto
+`detalhe` e chave de foco. Cancelar volta ao detalhe; sucesso conserva o fluxo
+atual e invalida consultas. Acesso direto à edição continua suportado, não é gate
+de segurança. Falha, 404, conflito e confirmação incerta mantêm protocolos atuais;
+não adicionar retry nem modificar comandos para alterar uma tabela.
+
+### 10. Interface, estilos e acessibilidade
+
+Oito colunas na ordem de RF-064; `colspan=8` continua correto para vazio interno.
+Preservar legenda, th de linha, scope de coluna, nome acessível com ID, região
+rolável focável, fonte/padding e dois temas. Sem Visualizar, Editar ou menu na linha.
+Manter Editar no detalhe, não duplicar ou converter página em modal/aba nova.
+Contato e mensagens não podem ser escondidos para caber; scroll horizontal só
+na tabela, preservando densidade de dez linhas no desktop padrão existente.
+
+### 11. Bibliotecas e alternativas
+
+Escolha proposta DEC-050: alterar tabela compartilhada e reutilizar formatadores
+e edição existente. Duplicar templates por coleção causaria divergência; novo
+menu de ações manteria redundância; esconder contato em tooltip prejudicaria
+acessibilidade. Rejeitar essas alternativas. Sem custo/dependência/licença nova.
+
+### 12. Qualidade e plano de verificação
+
+Após apply, em `frontend/`, comandos existentes: `npm test -- --watch=false`,
+`npm run test:e2e`, `npm run test:e2e:local`,
+`npm run test:e2e:paginacao-fixture`, `npm run build`, `npm run format:check`.
+Validar build local pela configuração existente em `angular.json`.
+Resultados executados após apply:
+
+| Critério | Evidência futura |
+| --- | --- |
+| CA-104/105 | Componentes nas quatro rotas: cabeçalhos/células por significado, CPF/telefone 10/11 dígitos e zeros, null independente, só nome como navegação de linha — verificado em testes unitários/E2E |
+| CA-106 | E2E coleção → nome → detalhe → Editar → cancelar/confirmar; homônimos e ID reservado; foco e identificação atualizada sem mutação financeira — verificado nos E2E e testes de edição |
+| CA-107 | Entrada, acréscimos, quitadas, data pesquisável sem coluna, paginação 0/1/11/21, busca/filtro, estados assíncronos — verificado nos testes unitários/E2E |
+| CA-108 | Dois temas, 1366×768, 390×844 e teclado — verificado; inspeção manual de zoom nativo 200% informada pelo usuário com resultado esperado, sem reprodução independente |
+
+### 13. Segurança, privacidade e desempenho
+
+Contatos passam a ficar visíveis na lista, conforme pedido, sem novas chamadas ou
+armazenamento. Usar somente sintéticos em testes/capturas. Manter fronteiras demo/
+local existentes; nenhuma autorização de dados reais. Sem meta temporal medida.
+
+### 14. Roadmap de implementação e entrega
+
+| Fase | Entregas | Dependências/bloqueios | Critério de conclusão | Estado |
+| --- | --- | --- | --- | --- |
+| LIST-01 | Tabela única, contatos/fallback, títulos e remoção de ações/bindings obsoletos; testes unitários correspondentes | Resolvida | CA-104/105/107 cobertos em componentes das quatro coleções | Concluída |
+| LIST-02 | Adaptar testes de entrada em edição para nome → detalhe; testar retorno/foco e confirmação | LIST-01 | CA-106 passa, URL direta e regras preservadas | Concluída |
+| LIST-03 | Adaptar E2E antigo, verificar temas/viewport/zoom, regressões/builds e documentar evidências reais | LIST-01/02; inspeção nativa manual informada pelo usuário | CA-104–108; limitações explicitadas | Concluída; zoom informado pelo usuário |
+
+Testes de contato e de edição foram integrados com as verificações da tabela.
+Commits da feature incluem implementação e regressões coerentes. A inspeção de zoom
+foi informada pelo usuário; archive e PR único podem prosseguir após sincronização e
+validações finais. Merge exige autorização.
+Desktop e outros módulos são evolução fora deste roadmap, não dependências implícitas.
+
+### 15. Registro central da decisão
+
+**DEC-050 — Implementada na feature; inspeção nativa informada pelo usuário.** Problema: tabela contém ações redundantes
+e omite contatos disponíveis. Escolha/alternativas/justificativa na seção 11;
+responsabilidades na seção 5, consequências nos arquivos da seção 7. Origem:
+FON-056/057/058 e RF-064–067. Contrapartida: maior largura potencial, mitigada
+conforme seção 10. Não substitui finanças, formulários ou decisões anteriores;
+modifica apenas contratos visuais/de navegação listados no delta. Validada pela
+seção 12, incluindo inspeção manual de zoom nativo 200% informada pelo usuário e não reproduzida independentemente. Revisar esta decisão se mudar
+o conteúdo de Parcelas/Valor Total.
+
+### 16. Riscos, hipóteses e pendências
+
+Seletores antigos e foco dependiam de Editar/Visualizar nas linhas; foram migrados.
+Busca por data passou a usar a data do detalhe, e o contrato visual antigo foi
+substituído por delta MODIFIED. Playwright não controla zoom nativo; o resultado
+manual foi fornecido pelo usuário e não constitui observação independente do agente.
+
+### 17. Rastreabilidade e revisão
+
+RF-064/065 → LIST-01 → CA-104/105; RF-066 → LIST-02 → CA-106;
+RF-067 → LIST-01/03 → CA-107; RNF existentes → LIST-03 → CA-108.
+Todos passam por DEC-050 e `specs/consulta-vendas/spec.md` da Change.
+Verificações finais repetidas: `npm test -- --watch=false` (596/596 em 48 arquivos),
+E2E demo (168/168), E2E local (32/32) e fixture de paginação (24/24); builds demo/local, Prettier,
+`git diff --check` e `openspec validate ... --strict` passaram. O usuário informou
+que a inspeção manual em zoom nativo 200% nas mesmas configurações de CA-077 mostrou
+os componentes se comportando como esperado; agente não reproduziu o teste. Os atalhos
+Playwright em headless/`--headed` mantiveram DPR ~1.
+Somente dados sintéticos foram usados; não houve teste desktop nem dados reais.
+
+### 18. Histórico
+
+01/12/2026: inclusão de DEC-050 para nova proposta independente baseada na main
+`470cb85`; naquele momento, o trabalho desktop ainda estava em branch separada.
+02/12/2026: a main atualizada foi integrada à `feature/desktop`; planejamento e
+requisitos desktop preservados com IDs escopados, sem declarar a Change concluída.
+
+## DEC-051 — Piloto desktop Windows com Tauri 2 (30/11/2026)
 
 ### 1. Identificação, situação e entrevista
 
 Technical Design Document da Change `desktop`, baseado em PRD/FON-052/053,
-OBJ-006/JOR-009/010, RF-056–062, RNF-013–015 e CA-095–102. Escopo confirmado no
+OBJ-006/JOR-009/010, RF-DESK-056–062, RNF-013–015 e CA-095–102. Escopo confirmado no
 Harness: piloto Windows x64, Tauri 2, ponte nativa restrita, .NET autocontido, base
 sintética separada, instalação por usuário, WebView2 offline, distribuição privada
 sem assinatura e sem updater. Planejamento apenas; nenhuma implementação desktop
@@ -79,11 +402,11 @@ pequenas; nenhuma camada genérica de comandos ou plataforma de plugins.
 
 ### 4. Registro de escolhas, alternativas e consequências
 
-DEC-047 é a decisão central desta etapa. A direção tecnológica e os limites foram
+DEC-051 é a decisão central desta etapa. A direção tecnológica e os limites foram
 confirmados; os detalhes abaixo constituem o desenho proposto para revisão.
 Alternativas: reescrever domínio em Rust perderia reutilização/testes sem necessidade;
-manter Angular CLI no destino não atende RF-056; Bearer no JS e CORS aberto violariam
-RF-058; proxy HTTP genérico ampliaria a superfície sem necessidade. Escolha: assets
+manter Angular CLI no destino não atende RF-DESK-056; Bearer no JS e CORS aberto violariam
+RF-DESK-058; proxy HTTP genérico ampliaria a superfície sem necessidade. Escolha: assets
 empacotados, ponte IPC mínima e backend .NET auxiliar. Contrapartidas: dois runtimes,
 pacote maior e supervisão Windows específica. Revisar se o alvo passar a ser
 multiplataforma ou operação real. Não substitui DEC-041/042/045/046.
@@ -237,10 +560,10 @@ Todas as fases são planejadas, não implementadas nem autorizadas por este docu
 
 | Fase | Entregas e requisitos | Dependências | Critério de conclusão |
 | --- | --- | --- | --- |
-| DESK-01 | Baseline Tauri/Rust/Windows, estrutura e recursos autocontidos; RF-056 | Revisão e novo pedido de apply | Versões/licenças fixadas; assets e publish completos construídos, sem mudar demo |
-| DESK-02 | Supervisor, handshake, instância única, Job Object e backup pré-startup; RF-057/060/061 | DESK-01 | Testes de processos/falhas/backup passam sem órfãos nem conexão indevida |
-| DESK-03 | Ponte allowlist, HttpBackend e composição desktop; RF-058/059 | DESK-01; integração exige DESK-02 | Contratos e incerteza preservados; segredo não exposto; navegação/temas acessíveis |
-| DESK-04 | NSIS/WebView2 offline, preservação de dados e runbook de recuperação; RF-056/061/062 | DESK-02/03 | Pacote versionado e recuperação sintética ensaiada |
+| DESK-01 | Baseline Tauri/Rust/Windows, estrutura e recursos autocontidos; RF-DESK-056 | Revisão e novo pedido de apply | Versões/licenças fixadas; assets e publish completos construídos, sem mudar demo |
+| DESK-02 | Supervisor, handshake, instância única, Job Object e backup pré-startup; RF-DESK-057/060/061 | DESK-01 | Testes de processos/falhas/backup passam sem órfãos nem conexão indevida |
+| DESK-03 | Ponte allowlist, HttpBackend e composição desktop; RF-DESK-058/059 | DESK-01; integração exige DESK-02 | Contratos e incerteza preservados; segredo não exposto; navegação/temas acessíveis |
+| DESK-04 | NSIS/WebView2 offline, preservação de dados e runbook de recuperação; RF-DESK-056/061/062 | DESK-02/03 | Pacote versionado e recuperação sintética ensaiada |
 | DESK-05 | E2E nativo, regressões e VM limpa; CA-095–102 | DESK-04 | Evidências reais vinculadas ao checksum; todas as tarefas concluídas ou bloqueio explícito |
 
 Testes unitários de transporte podem avançar junto do supervisor após DESK-01;
@@ -258,8 +581,8 @@ de disco dos backups e corrida de ciclo de vida; mitigados por distribuição pr
 checksum, retenção manual documentada e testes reais. Não há redefinição financeira
 nem decisão de produto bloqueante; detalhes propostos permanecem sujeitos à revisão.
 
-Rastreabilidade: FON-052/053/054 → RF-056–062/RNF-013–015 → DEC-047 → DESK-01–05
-→ artefatos `desktop` → CA-095–102. Histórico: 30/11/2026, inclusão de DEC-047 sem
+Rastreabilidade: FON-052/053/054 → RF-DESK-056–062/RNF-013–015 → DEC-051 → DESK-01–05
+→ artefatos `desktop` → CA-095–102. Histórico: 30/11/2026, inclusão de DEC-051 sem
 renumerar decisões anteriores. Fontes consultadas e coerência documental serão
 conferidas na proposta; nenhum build/teste/instalador foi produzido nesta revisão.
 
@@ -269,7 +592,7 @@ implementação, as tarefas 1.1–1.4, 2.1–2.6, 3.1–3.3, 4.1–4.5 e 5.1–5
 marcadas concluídas em `openspec/changes/desktop/tasks.md`, com evidências e limites
 registrados ali e em `desktop/BUILD.md`. As verificações abrangentes nativas,
 acessibilidade, instalador e VM continuam pendentes nas tarefas 5.3–7.5; portanto a
-Change não está concluída nem arquivada. A decisão DEC-048 acrescenta RF-063/CA-103
+Change não está concluída nem arquivada. A decisão DEC-052 acrescenta RF-DESK-063/CA-103
 à rastreabilidade, sem alterar o escopo financeiro ou autorizar dados reais.
 
 **Relato do usuário em 01/12/2026:** o usuário informou que, em sua máquina, o
@@ -297,15 +620,15 @@ Para 5.4, captura WebView2 em janela 1366×768 e viewport emulado 390×844 foram
 
 Para 5.3, a automação desta sessão não conseguiu enviar Alt+F4 ao HWND interativo enquanto a API estava suspensa; mensagens programáticas de fechamento não constituem simulação válida de teclado e não foram usadas como aprovação do fluxo. A confirmação/cancelamento nativa durante comando pendente continua pendente. A matriz de máquina limpa continua pendente por decisão explícita do usuário.
 
-## DEC-048 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
+## DEC-052 — Ícone do aplicativo e favicon a partir do asset fornecido (01/12/2026)
 
-**Origem e escopo:** FON-055/RF-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.
+**Origem e escopo:** FON-055/RF-DESK-063/CA-103, solicitação explícita para usar `logoTCC.png` como ícone do aplicativo desktop e imagem da barra do navegador. A fonte original deve ficar em `frontend/public/imgs/logoTCC.png`; preservar o original e a transparência. A interface dentro das telas não é redesenhada por esta decisão.
 
 **Escolha:** gerar um canvas quadrado transparente centralizando a imagem original sem corte; usá-lo como entrada da geração de ícones Tauri Windows (`icon.ico`) e como favicon PNG quadrado local. O `<link rel="icon">` do index aponta para o favicon local; todos os builds copiam `frontend/public`, enquanto apenas o build desktop importa a capability/manifesto do app Tauri. Atualizar o script de ícones para derivar da fonte rastreável, não do favicon SVG genérico anterior.
 
 **Alternativas e consequências:** usar a imagem 4:3 diretamente não atende o contrato de fonte quadrada da ferramenta Tauri e pode cortar/encaixar de forma imprevisível. Recortar para quadrado perderia partes do lettering; fundo opaco alteraria a transparência fornecida. O canvas transparente mantém conteúdo inteiro, embora o texto detalhado fique pequeno em 16 px de favicon; não foi solicitado redesenho de um símbolo reduzido. O favicon muda deliberadamente nas composições web/local/desktop; os builds web continuam sem dependências nativas.
 
-**Verificação realizada em 01/12/2026:** fonte preservada em RGBA 1448×1086; favicon gerado em RGBA 512×512 com canvas transparente e conteúdo sem recorte; `npm run icons` pelo Tauri CLI 2.13.0 regenerou `icon.ico`; Release Tauri compilou e `Icon.ExtractAssociatedIcon` retornou recurso 32×32 do executável. `npm run verify:desktop-compositions` passou para demo, local e desktop e confirmou o favicon local nos três outputs, sem Tauri nos bundles web/local. Isso não substitui teste de instalador/VM limpa da Change. Rastreabilidade: FON-055 → RF-063/CA-103 → DEC-048 → tarefa 1.4 da Change `desktop`.
+**Verificação realizada em 01/12/2026:** fonte preservada em RGBA 1448×1086; favicon gerado em RGBA 512×512 com canvas transparente e conteúdo sem recorte; `npm run icons` pelo Tauri CLI 2.13.0 regenerou `icon.ico`; Release Tauri compilou e `Icon.ExtractAssociatedIcon` retornou recurso 32×32 do executável. `npm run verify:desktop-compositions` passou para demo, local e desktop e confirmou o favicon local nos três outputs, sem Tauri nos bundles web/local. Isso não substitui teste de instalador/VM limpa da Change. Rastreabilidade: FON-055 → RF-DESK-063/CA-103 → DEC-052 → tarefa 1.4 da Change `desktop`.
 
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
@@ -2975,6 +3298,36 @@ como contrato executável de migração.
 
 **Zoom nativo 200% — evidência manual de 25/11/2026:** o solicitante verificou o dashboard nas configurações previamente registradas para RNF-007/CA-028 (Chrome 157.0.8103.79, Windows a 125%, viewport útil 506×528,65 CSS px) e informou que os elementos não distorcem e permanecem corretamente exibidos. Registrar como relato manual, sem atribuir medição independente ou aceite da ótica. Chromium headless continua sem controle de zoom nativo; não usar viewport reduzido nem CSS zoom como substituto. Detalhes em `frontend/README.md`.
 
+## DEC-032 — Extensão: refinar-relatorios-page (01/12/2026)
+
+**Situação:** desenho proposto para revisão, não implementado. Base: PRD “Refinamento de Relatórios”, RF-018–020/CA-042/043 e decisões Harness de pizzas monetárias por contrato e tabelas recolhidas. Preserva a DEC-032 original como histórico; esta extensão substitui somente a apresentação diária extensa e a restrição a um único gráfico. A seção histórica sem data deixa de ser renderizada, sem alterar seus efeitos financeiros. A branch parte da `main` `470cb85`, não da implementação desktop pendente.
+
+**Estado observado e fronteira:** `Relatorios` já usa `computed`, `EstadoConsultaPorChave`, `FONTE_VENDAS.consultarRelatorioMensal`, template externo e gráfico SVG `760×300`. `RelatorioMensalLeitura` contém vendas, saldos, parcelas vencidas, Prejuízo com `incluirNoTotal`, série diária e histórico sem data. Os dados necessários já estão no DTO; não adicionar endpoint, alterar backend, contrato HTTP, fontes, importador ou SQLite. Demo e local usam a tela compartilhada; integração na composição desktop depende de reconciliação futura na sua branch, sem importar a Change incompleta.
+
+**Escolha proposta:** criar auxiliares puros `relatorios.graficos.ts`/`.spec.ts` dentro da funcionalidade e componente apresentacional `grafico-pizza` nessa mesma pasta. `Relatorios` deriva quatro séries somente quando há dados prontos da chave atual; componente recebe fatias/total/título/paleta, renderiza SVG local e legenda HTML. Sem biblioteca nova, carregamento remoto, canvas, CSS inline dinâmico ou alterações de dependências. SVG com atributos Angular (`attr.*`), nomes/descrições acessíveis e cores em classes/tokens compatíveis com os temas; não depender de estilos inline que dificultem futura CSP desktop. Não criar plataforma genérica de gráficos.
+
+**Modelo derivado e precisão:** cada fatia contém ID da venda, nome, valor em centavos e participação visual. Vendas do mês usa `valorTotalEfetivoCentavos`; saldos usa `saldoCentavos`; vencidas agrega `parcela.valorBaseCentavos` das pendências recebidas por venda; Prejuízo agrega somente `incluirNoTotal` pelo mesmo valor-base. Reconciliar somas com os quatro totais do DTO; se divergir, não apresentar uma pizza aparentemente válida: mostrar indisponibilidade gráfica e manter os valores/detalhes de origem. Não modificar os totais do servidor para fazer o gráfico fechar. ID é a chave, mesmo com nomes iguais; ordenação determinística por valor decrescente e ID em empate. Sem “Outros” ou top-N silencioso: todas as fatias e legendas permanecem consultáveis em região rolável local. Identificação curta visual com identidade completa acessível e link por ID evita fusão por nome. Zero não produz fatia; uma fatia ocupa círculo inteiro (tratar explicitamente o arco de 360°); proporções usam números somente para geometria/percentual, nunca para recalcular dinheiro. Percentuais exibidos podem diferir de 100% pela soma de arredondamentos; valores monetários permanecem exatos e o aviso de arredondamento deve ser claro quando necessário.
+
+**Apresentação proposta:** paletas de famílias distintas (azul para vendas, verde/teal para aberto, âmbar para vencidas e vermelho/violeta para Prejuízo), com separadores e índices/rótulos que não dependam somente de cor. Grade responsiva de até duas colunas e uma coluna móvel; cada pizza próxima ao título/total e detalhe correspondente. Gráfico diário em card com área gráfica máxima 280 CSS px a 100%, e valores/eixos legíveis sem encolher texto. Substituir a tabela diária por seletor de dia nativo nomeado e saída textual data/BRL; todos os dias civis, inclusive zero, são alcançáveis por teclado. Resetar seleção do dia para o primeiro dia ao aplicar outro mês, sem roubar foco; seleção inválida do mês conserva a consulta válida. Não remover a série do DTO nem a tabela mensal de recebimentos. Remover do template a seção histórica sem data inteira, não sua informação nos detalhes de venda nem sua semântica nos saldos.
+
+**Estado/falhas e compatibilidade:** preservar consulta por chave, erro com recarga, cancelamento e ausência de zeros/dados gráficos antes da resposta pronta; nenhuma consulta extra por fatia e nenhuma escrita comercial. Manter os cinco `details` independentes, estado/foco ao trocar mês e contatos/desconhecidos/links. Prejuízo com recebimento anterior continua na tabela, identificado fora do total e da pizza. Sem data continua excluído de mês/série e não deve virar categoria gráfica. Não alterar rotas, shell global ou exportação indisponível.
+
+**Alternativas:** biblioteca de gráficos rejeitada como proposta por peso/manutenção desnecessários para SVG simples; pizza única somando os quatro universos rejeitada por sobreposição e semântica incorreta; substituir tabelas rejeitado pelo usuário; manter tabela diária oculta de 31 linhas rejeitado como solução visual, preferindo consulta compacta do dia. Cores finais e pequenos espaçamentos são escolhas de implementação sujeitas a contraste e revisão visual, não aprovação visual prévia.
+
+**Fontes técnicas:** `frontend/package.json` fixa Angular 22.2.6, TypeScript 6.0.3, Tailwind 4.3.5 e Playwright 1.65.0. Documentação oficial Angular consultada via Context7 em 01/12/2026: `https://angular.dev/guide/templates/binding` (`attr.*` em SVG) e `https://angular.dev/guide/signals` (`computed` somente leitura). A ferramenta não tinha documentação indexada de 22.2.6 e retornou a documentação corrente; compatibilidade real será comprovada no build/testes com as versões fixadas, sem atualizá-las.
+
+### Roadmap de implementação — refinar-relatorios-page
+
+| Fase | Entregas e dependências | Critério de conclusão | Estado |
+| --- | --- | --- | --- |
+| RRP-01 | Após revisão e apply explícito: baseline sintética dos dois temas/viewports; projeções puras e testes de agrupamento por ID, centavos, zero/uma/muitas fatias, nomes iguais, Prejuízo excluído e divergência. Depende de PRD/TDD/SDD revisados. | Quatro séries reconciliadas sem mutar DTO e geometria finita testada. | Planejada, não autorizada para implementação |
+| RRP-02 | SVG/legenda e quatro cards com testes de componentes/teclado/links e contraste; depende das séries. | Cada card mostra total, fatias e valores acessíveis com detalhes completos; zero/erro próprios. | Planejada |
+| RRP-03 | Compactar diário com seletor acessível; remover tabela diária/histórico; preservar cinco expansões e testes/fixtures locais. Depende do layout de cards para validar conjunto. | Limite de 280 px, todos os dias consultáveis, histórico sem alteração financeira, falha/carregamento preservados. | Planejada |
+| RRP-04 | Regressões Angular/E2E demo/local e fixture aplicável, build produção com base path do Pages e build local, formatação; capturas/contraste 1366×768 e 390×844 claro/escuro, zoom nativo quando verificável; documentação de resultados reais. | CA-042/043 atendidos ou bloqueios registrados sem marcar testes ausentes como feitos. Sem backend/dependências novos. | Planejada |
+| RRP-05 | Revisão rastreável, validação OpenSpec/diff, commits por funcionalidade; archive automático apenas com escopo/verificações completos e PR único com template. | Artefatos/evidências coerentes; sem PR/merge antecipado; deploy Pages somente após merge autorizado. | Planejada |
+
+**Execução e qualidade previstas:** scripts existentes de `frontend/package.json`: `npm test -- --watch=false`, `npm run test:e2e`, `npm run test:e2e:local`, `npm run test:e2e:paginacao-fixture`, `npm run build -- --base-href=/TCC-Academia---Programation/`, `npm run format:check`; conferir `frontend/angular.json` para build local. Testes de geometria não substituem inspeção visual. Avaliação local usa somente fixtures sintéticas, nunca base operacional. Sem teste, build, contraste ou deploy executado nesta etapa documental. Segurança/observabilidade limitam-se à preservação dos avisos/privacidade, sem logs financeiros ou telemetria. Futuro desktop e qualquer necessidade de backend exigem reconciliação explícita antes de ampliar escopo.
+
 ## Deploy automatizado no GitHub Pages — desenho de 23/11/2026
 
 **Base:** planejamento do PRD “Publicação demonstrativa no GitHub Pages”. Preservar
@@ -4194,7 +4547,7 @@ originais descrevem o plano histórico; os resultados ficam em `frontend/README.
 | DEC-003 | Estrutura | `frontend/`, funcionalidades e rotas lazy | Confirmada quanto à direção; árvore e rotas propostas | DEC-001 e DEC-002 |
 | DEC-004 | Estado | Serviço raiz com Signals e mutações atômicas | Confirmada | DEC-005 e DEC-011 |
 | DEC-005 | Dados | Centavos inteiros e datas civis, cálculos fora dos componentes | Confirmada; modelos detalhados propostos | DEC-011 |
-| DEC-006 | Visual | Dois temas e escuro inicial mantidos; base de estilos próprios substituída pela DEC-013 | Confirmada; implementada com evidências anteriores da FASE-003 | Novos componentes mantêm o contrato |
+| DEC-006 | Visual | Dois temas; claro inicial conforme DEC-048; base de estilos próprios substituída pela DEC-013 | Implementada historicamente; tema inicial será atualizado na Change FON-052 | DEC-013/048; PRD/RF-059 |
 | DEC-007 | Interações | Dialog nativo e SVG local | Confirmada | Testes em browser |
 | DEC-008 | Testes | Vitest, TestBed/jsdom e Playwright E2E | Confirmada | DEC-009 e regras de produto |
 | DEC-009 | Ambiente | Node.js 24, npm/lockfile e TypeScript 6.0.x | Confirmada; patches pendentes | FON-006 e verificação da base |
@@ -4223,7 +4576,7 @@ originais descrevem o plano histórico; os resultados ficam em `frontend/README.
   e a ação “Limpar critérios” duplica a limpeza do termo e a seleção explícita de situação.
 - **Escolha:** remover o aviso global persistente, a ação conjunta e o atalho contextual
   para Quitadas do cabeçalho. Preservar informações
-  de demonstração/descarte em Configurações e nas confirmações de operações. “Limpar
+  de ambiente em Configurações e nas confirmações de operações. “Limpar
   pesquisa” mantém a situação atual; para restaurar toda a lista aberta, limpar o termo e
   selecionar “Todas”. “Nova venda” passa a ocupar a posição da ação removida na faixa.
 - **Consequências:** recalibrar a composição responsiva da faixa e atualizar testes e
@@ -5212,6 +5565,7 @@ detalhe/modal permanece pendente, assim como o aceite da ótica, validação Ope
 
 | Revisão e data | Alteração | Decisões | Origem |
 | --- | --- | --- | --- |
+| 1.28 — 01/12/2026 | Implementar barras de rolagem temáticas na folha global; E2E em dois viewports, build, formatação e OpenSpec passaram | DEC-047; PRD RF-056/CA-095 | Solicitação explícita do usuário; resultados registrados na Change `estilizar-barras-rolagem-temas` |
 | 1.27 — 24/11/2026 | Consistência visual dos controles de pesquisa em Quitadas, Inativas e Prejuízo, sem filtro por situação | DEC-031; sem alterar o comportamento das consultas | Solicitação explícita do usuário; PRD/FON-033/RF-017/CA-041 |
 | 1.26 — 24/11/2026 | Registrar status repetido como no-op idempotente na matriz de status da DEC-028 | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |
 | 1.25 — 24/11/2026 | Confirmar reativação de vendas Inativas, matriz completa de status e rejeição de transições diretas entre Inativo e Prejuízo, antes da revisão SDD | DEC-028 detalhada; sem alterar o restante do escopo | Resposta explícita do solicitante no Harness; somente planejamento, sem implementação ou testes de aplicação |

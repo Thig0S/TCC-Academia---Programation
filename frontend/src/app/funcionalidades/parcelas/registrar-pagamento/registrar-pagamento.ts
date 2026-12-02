@@ -15,7 +15,6 @@ import {
 import { disabled, form, FormField, submit, validate } from '@angular/forms/signals';
 import { firstValueFrom, map } from 'rxjs';
 import { Modal } from '../../../compartilhado/componentes/modal/modal';
-import { AvisoAvaliacao } from '../../../compartilhado/componentes/aviso-avaliacao/aviso-avaliacao';
 import { MODO_APLICACAO } from '../../../nucleo/configuracao/modo-aplicacao';
 import { ControleConfirmacoes } from '../../../nucleo/dados/controle-confirmacoes';
 import { ErroContratoApi } from '../../../nucleo/dados/contratos-api';
@@ -47,7 +46,7 @@ interface BaixaPreparada {
 
 @Component({
   selector: 'app-registrar-pagamento',
-  imports: [Modal, FormField, ErroCampo, AvisoAvaliacao],
+  imports: [Modal, FormField, ErroCampo],
   templateUrl: './registrar-pagamento.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -94,7 +93,7 @@ export class RegistrarPagamento implements OnInit {
       return {
         tipo: 'invalido' as const,
         erros: {},
-        resumo: 'Não foi possível preparar a parcela demonstrativa.',
+        resumo: 'Não foi possível preparar a parcela.',
       };
     }
     const atual = servico.consultarVenda(venda.id);

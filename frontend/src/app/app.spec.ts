@@ -27,11 +27,12 @@ describe('Estrutura navegável', () => {
     return { fixture, pagina: fixture.nativeElement as HTMLElement };
   }
 
-  it('mantém identidade, logo local e título específico sem duplicação acessível', async () => {
+  it('mantém identidade, logo local e título específico sem cabeçalho global', async () => {
     const { pagina } = await renderizar();
     expect(pagina.textContent).toContain('Mercadão dos Óculos - Vendas em Aberto');
     expect(pagina.querySelector('h1')?.textContent).toBe('Visão Geral');
     expect(pagina.querySelectorAll('h1').length).toBe(1);
+    expect(pagina.querySelector('.barra-superior')).toBeNull();
     const caminhoLogo = pagina.querySelector('img')?.getAttribute('src');
     expect(caminhoLogo).toBe('imgs/logo-franquia.jpg');
     expect(
@@ -40,11 +41,12 @@ describe('Estrutura navegável', () => {
     expect(pagina.querySelector('img')?.alt).toBe('');
   });
 
-  it('não exibe aviso global e mantém perfil claramente estático', async () => {
+  it('não exibe aviso global ou identificação de ambiente no shell', async () => {
     const { pagina } = await renderizar();
     expect(pagina.querySelector('[data-testid="aviso-demonstracao"]')).toBeNull();
     expect(pagina.querySelector('[data-testid="confirmacao-saida-desktop"]')).toBeNull();
-    expect(pagina.textContent).toContain('Perfil estático · sem autenticação');
+    expect(pagina.querySelector('.perfil')?.textContent).toContain('Administrador');
+    expect(pagina.textContent?.toLowerCase()).not.toMatch(/protótipo|demonstração|avaliação/);
     expect(pagina.querySelectorAll('form, input').length).toBe(0);
     expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(4);
   });
@@ -66,17 +68,20 @@ describe('Estrutura navegável', () => {
     expect(pagina.querySelector('.modulo-ativo > a')?.textContent).toContain('Vendas');
   });
 
-  it('alterna o tema pelo botão com indicação textual e programática', async () => {
-    const { fixture, pagina } = await renderizar();
-    const botao = pagina.querySelector<HTMLButtonElement>('button')!;
-    expect(pagina.getAttribute('data-tema')).toBe('dark');
-    expect(botao.getAttribute('aria-label')).toBe('Tema escuro');
-    expect(botao.getAttribute('aria-pressed')).toBe('true');
-    botao.click();
-    await fixture.whenStable();
+  it('inicia claro e mantém a alternância de Configurações entre rotas', async () => {
+    const { fixture, pagina } = await renderizar('/configuracoes');
+    const botao = pagina.querySelector<HTMLButtonElement>('button[aria-label="Alternar tema"]')!;
     expect(pagina.getAttribute('data-tema')).toBe('light');
     expect(botao.getAttribute('aria-pressed')).toBe('false');
-    expect(botao.textContent).toContain('Tema ativo: Claro');
+    expect(botao.textContent).toContain('Tema atual: Claro');
+    botao.click();
+    await fixture.whenStable();
+    expect(pagina.getAttribute('data-tema')).toBe('dark');
+    expect(botao.getAttribute('aria-pressed')).toBe('true');
+    expect(botao.textContent).toContain('Tema atual: Escuro');
+    await TestBed.inject(Router).navigateByUrl('/visao-geral');
+    await fixture.whenStable();
+    expect(pagina.getAttribute('data-tema')).toBe('dark');
   });
 
   it('mantém o alerta e o rascunho em memória ao navegar entre funcionalidades da aba', async () => {
@@ -156,7 +161,7 @@ describe('Gate da sessão local', () => {
 
     const alerta = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement | null;
     const retry = alerta?.querySelector('button') as HTMLButtonElement | null;
-    expect(alerta?.textContent).toContain('Nenhum dado de demonstração');
+    expect(alerta?.textContent).toContain('Nenhuma operação comercial foi iniciada');
     expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
     expect(retry?.textContent).toContain('Tentar novamente');
     expect(retry?.tabIndex).toBe(0);
@@ -228,20 +233,10 @@ describe('Avisos do piloto desktop', () => {
       fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
     ).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Nenhum dado de demonstração',
+      'Não foi possível validar a sessão',
     );
     expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
-    const controleTema = fixture.nativeElement.querySelector('.controle-tema') as HTMLButtonElement;
-    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('dark');
-    controleTema.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('light');
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="aviso-piloto-desktop"]'),
-    ).not.toBeNull();
-    controleTema.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('dark');
+    expect(fixture.nativeElement.querySelector('.controle-tema')).toBeNull();
   });
 
   it('preserva o aviso entre rotas e repete os limites em Configurações após sessão pronta', async () => {
@@ -259,6 +254,13 @@ describe('Avisos do piloto desktop', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="limites-piloto-desktop"]')?.textContent,
     ).toContain('não registre vendas ou pagamentos reais');
+    const controleTema = fixture.nativeElement.querySelector(
+      'button[aria-label="Alternar tema"]',
+    ) as HTMLButtonElement;
+    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('light');
+    controleTema.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.getAttribute('data-tema')).toBe('dark');
     await TestBed.inject(Router).navigateByUrl('/visao-geral');
     fixture.detectChanges();
     expect(
@@ -290,8 +292,12 @@ describe('Avisos do piloto desktop', () => {
     fixture.detectChanges();
     http.expectOne('/api/v1/sessao').flush({ modo: 'Local' });
     await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/configuracoes');
+    await fixture.whenStable();
     fixture.detectChanges();
-    const controleTema = fixture.nativeElement.querySelector('.controle-tema') as HTMLButtonElement;
+    const controleTema = fixture.nativeElement.querySelector(
+      'button[aria-label="Alternar tema"]',
+    ) as HTMLButtonElement;
     const dialogo = fixture.nativeElement.querySelector(
       '[data-testid="confirmacao-saida-desktop"]',
     ) as HTMLDialogElement;

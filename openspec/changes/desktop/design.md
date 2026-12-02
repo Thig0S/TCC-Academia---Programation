@@ -3,7 +3,7 @@
 ## Context
 
 Motivação e escopo em `proposal.md`. Fonte técnica central:
-`docs/tdd/tdd.md`, DEC-047; produto em `docs/prd/vendas-em-aberto.md`, RF-056–062 e
+`docs/tdd/tdd.md`, DEC-051; produto em `docs/prd/vendas-em-aberto.md`, RF-DESK-056–062 e
 CA-095–102. Esta Change atravessa frontend, processos, segurança e distribuição;
 portanto o desenho é necessário, não um artefato opcional dispensado.
 
@@ -11,7 +11,7 @@ Estado observado: `FonteVendasHttp` e `SessaoHttp` usam `HttpClient` com rotas
 relativas; `angular.json` mantém demo padrão e proxy só no modo local. API exige
 Bearer e prepara/migra SQLite antes de servir. CLI Importador já implementa backup
 verificado/restauração offline. Nenhuma dessas evidências comprova Tauri instalado,
-build nativo ou instalador testado. DEC-047 registra as fontes locais e documentação
+build nativo ou instalador testado. DEC-051 registra as fontes locais e documentação
 Tauri v2/Angular/.NET consultada nesta proposta.
 
 ## Goals / Non-Goals
@@ -110,7 +110,7 @@ de desenvolvimento e não substituiria supervisão do aplicativo.
 
 ### 4. Base isolada e recuperação existente
 
-Destino fixo proposto por DEC-047:
+Destino fixo proposto por DEC-051:
 `%LOCALAPPDATA%/VendasEmAberto-PilotoDesktop/vendas.sqlite`.
 Criar apenas pasta própria, iniciar vazio e nunca selecionar base por URL/picker ou
 converter demo em seed. Aviso do piloto persiste visualmente em todas as telas.
@@ -178,7 +178,7 @@ reproduzível é obrigatório se não houver. Chromium browser não é prova nat
 
 ## Migration Plan
 
-1. Após revisão e novo pedido de apply, executar DESK-01–05 de DEC-047. DESK-02 e
+1. Após revisão e novo pedido de apply, executar DESK-01–05 de DEC-051. DESK-02 e
    testes unitários de DESK-03 podem avançar separadamente após contrato IPC fixado;
    pacote e E2E dependem de ambos. Testar cada funcionalidade antes de seu commit.
 2. Primeiro uso cria somente base sintética vazia própria; nenhum dado existente é
