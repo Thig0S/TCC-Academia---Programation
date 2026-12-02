@@ -9,7 +9,7 @@ análise da posição atual de saldos e atrasos, sem prometer exportação real.
 
 ### Requirement: Análises mensais identificadas
 
-Relatórios SHALL apresentar Recebimentos no mês de todos os status por data efetiva e Vendas no mês apenas de Ativas, pelo mês civil selecionado, inicialmente o da referência, com início/fim inclusivos. O total de vendas SHALL usar o total efetivo com acréscimos aceitos; a entrada SHALL contar como recebimento da parcela 1 uma vez. SHALL oferecer seleção mensal, indicadores contextuais e gráficos, sem duplicar a faixa global da Visão Geral.
+Relatórios SHALL apresentar Recebimentos no mês de todos os status por data efetiva e Vendas no mês apenas de Ativas, pelo mês civil selecionado, inicialmente o da referência, com início/fim inclusivos. O total de vendas SHALL usar o total efetivo com acréscimos aceitos; a entrada SHALL contar como recebimento da parcela 1 uma vez. SHALL oferecer seleção mensal, indicadores contextuais e gráficos, sem duplicar a faixa global da Visão Geral. A seção expansível de Recebimentos SHALL apresentar o total e a tabela integral; quando aberta, SHALL incluir o único gráfico de barras diárias baseado nos valores efetivos do mês e a tabela diária equivalente acessível. Não SHALL duplicar essa visualização nem apresentar gráficos de tendências ou por categoria.
 
 #### Scenario: Conferir recebimentos sem dupla contagem
 - **WHEN** o mês contiver entrada e lote de várias parcelas, inclusive de venda de outro mês
@@ -36,6 +36,14 @@ Relatórios SHALL apresentar Recebimentos no mês de todos os status por data ef
 - **WHEN** uma venda Inativa for reativada como Ativa
 - **THEN** SHALL voltar uma única vez às seções operacionais aplicáveis conforme período e saldo atual
 - **AND** seus recebimentos históricos SHALL permanecer no mês da data efetiva, sem duplicação
+
+#### Scenario: Abrir a seção de recebimentos com gráfico e tabela
+- **WHEN** a pessoa expandir “Recebimentos no mês” para um mês consultado
+- **THEN** SHALL encontrar na mesma seção o total, o gráfico diário único e a tabela dos movimentos
+- **AND** o gráfico SHALL usar os totais agregados por data efetiva para todos os status, exibir todos os dias do mês (inclusive dias com zero) em BRL e permanecer associado ao mês selecionado
+- **AND** SHALL haver uma tabela diária equivalente acessível, com os mesmos valores exatos das barras; a soma diária SHALL reconciliar com o total mensal em centavos
+- **AND** recolher a seção SHALL manter visíveis seu título e total; SHALL não haver cópia do gráfico fora dessa seção
+- **AND** em mês sem recebimentos SHALL mostrar zero para todos os dias e mensagem de vazio, sem erro de escala ou divisão por zero
 
 ### Requirement: Posição de saldos e parcelas vencidas
 

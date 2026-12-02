@@ -127,6 +127,20 @@ Não criar nova análise financeira, agrupamento por origem, tendência ou séri
 duplicar o gráfico. Não mudar consultas, contratos, valores, seleção de mês ou posição
 atual. Nenhum aceite operacional é inferido além da solicitação explícita de escopo.
 
+### Resultado da implementação e verificações (02/12/2026)
+
+O template passou a renderizar o único gráfico diário, seu estado vazio e a tabela diária
+equivalente dentro do conteúdo expansível de recebimentos; título e total continuam no
+resumo. Nenhuma alteração de cálculo, contrato/API ou critério financeiro foi necessária.
+Os testes de componente verificam landmark único, pertencimento à seção e dias/série; E2E
+verifica a abertura por teclado, tabelas, seleção de mês e estado vazio.
+
+**Verificações:** frontend 582/582 unitários, build e `format:check` aprovados; E2E demo de
+Relatórios 6/6 e E2E local 4/4 aprovados em Chromium 1366×768 e 390×844; validação
+OpenSpec estrita e `git diff --check` aprovados. A suíte E2E local foi executada em porta
+alternativa porque 4200 pertence a um servidor Angular de outro repositório; esse processo
+não foi interrompido. Testes usam dados sintéticos e não constituem aceite operacional.
+
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
 ### Estado e origem

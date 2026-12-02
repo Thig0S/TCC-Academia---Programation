@@ -513,7 +513,9 @@ describe('Relatórios integrados à fonte mensal', () => {
     )!;
     recebimentos.open = true;
     harness.detectChanges();
-    const tabelaRecebimentos = recebimentos.querySelector<HTMLTableElement>('tbody')!;
+    const tabelaRecebimentos = recebimentos.querySelector<HTMLTableSectionElement>(
+      '[aria-label="Tabela de recebimentos no mês"] tbody',
+    )!;
     expect(
       [...tabelaRecebimentos.querySelectorAll('tr')].map((linha) => texto(linha)),
     ).toHaveLength(3);
@@ -681,6 +683,31 @@ describe('Relatórios integrados à fonte mensal', () => {
     harness.detectChanges();
     expect(texto(pagina.querySelector('#valor-dia-relatorio')!)).toContain('31/03/2027');
     expect(valorDiaSelecionadoCentavos(pagina)).toBe(0);
+    const graficos = pagina.querySelectorAll(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
+    );
+    const secaoMensal = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    const tabelaDiaria = secaoMensal.querySelector(
+      '[aria-label="Tabela diária equivalente de recebimentos"]',
+    )!;
+    const linhas = [...tabelaDiaria.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+    const totaisDiarios = linhas.map((linha) => texto(linha.cells[2]));
+
+    expect(graficos).toHaveLength(1);
+    expect(graficos[0]!.closest('details')).toBe(secaoMensal);
+    expect(secaoMensal.open).toBe(false);
+    expect(texto(secaoMensal.querySelector('summary')!)).toContain('R$ 99,99');
+    expect(
+      pagina.querySelectorAll('section[aria-labelledby="grafico-recebimentos-titulo"]'),
+    ).toHaveLength(1);
+    expect(linhas).toHaveLength(31);
+    expect(linhas[0].cells[1].textContent?.trim()).toBe('01/03/2027');
+    expect(linhas[9].cells[1].textContent?.trim()).toBe('10/03/2027');
+    expect(linhas[30].cells[1].textContent?.trim()).toBe('31/03/2027');
+    expect(totaisDiarios[0]).toContain('R$ 1,25');
+    expect(totaisDiarios[9]).toContain('R$ 2,50');
     expect(
       [...seletor.options].reduce((soma, opcao) => {
         selecionarDia(pagina, opcao.value);
@@ -698,7 +725,7 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(seletor.labels[0]?.textContent).toContain('Dia dos recebimentos');
     expect(
       pagina.querySelector('[aria-label="Tabela diária equivalente de recebimentos"]'),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 
   it('reseta o dia ao primeiro do mês válido sem alterar o valor selecionado em mês inválido', async () => {
@@ -820,6 +847,19 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(fonte.consultarRelatorioMensal).toHaveBeenLastCalledWith('2027-06-01');
     expect(texto(pagina)).toContain('01/06/2027 a 30/06/2027');
     expect(texto(pagina)).toContain('Nenhum recebimento neste mês.');
+    const secaoMensal = pagina.querySelector<HTMLDetailsElement>(
+      'details[aria-labelledby="recebimentos-mensais"]',
+    )!;
+    const graficoVazio = secaoMensal.querySelector(
+      '[aria-label="Gráfico de barras diário de recebimentos"]',
+    )!;
+    expect(texto(secaoMensal)).toContain('Nenhum recebimento registrado neste mês');
+    expect(
+      [...graficoVazio.querySelectorAll('svg rect')].every(
+        (barra) => barra.getAttribute('height') === '0',
+      ),
+    ).toBe(true);
+    expect(secaoMensal.querySelectorAll('svg rect')).toHaveLength(30);
     expect(texto(pagina)).toContain('Nenhuma venda cadastrada neste mês.');
     expect(texto(pagina.querySelector('[aria-label="Totais da posição atual"]')!)).toContain(
       'R$ 77,77',
