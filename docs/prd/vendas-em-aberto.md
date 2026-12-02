@@ -44,6 +44,32 @@ remoção do cabeçalho global e inclusão da remoção da seção de exportaç�
 Também escolheu remover todos os avisos sobre ambiente de demonstração/avaliação,
 simulação, dados artificiais e descarte; avisos de erro, validação e proteção contra
 confirmação financeira incerta não são parte desse rótulo e permanecem.
+## Gráfico junto aos recebimentos mensais nos Relatórios — 02/12/2026
+
+**Fonte FON-053:** solicitação explícita do usuário. O gráfico diário já existente
+aparece separado da seção expansível “Recebimentos no mês”, deixando essa seção sem
+uma visualização da distribuição dos valores. Reposicionar o gráfico diário existente
+para dentro dessa seção, junto do total e da tabela detalhada, sem criar nova série,
+agregação financeira ou segundo gráfico.
+
+**RF-060 — Gráfico contextual de recebimentos mensais:** a seção expansível
+“Recebimentos no mês” SHALL apresentar, quando aberta, o gráfico de barras por dia
+baseado na série diária já calculada para o mês selecionado, em conjunto com o total
+mensal e a tabela de recebimentos. Considerar todos os status e a data efetiva; manter
+os dias sem movimento zerados, unidade BRL e a tabela diária equivalente acessível.
+Deve haver somente uma visualização gráfica dessa série na página; não duplicar o
+gráfico na área separada acima dos painéis, nem introduzir tendências, categorias ou
+novos cálculos. Mês sem recebimentos deve manter o estado vazio e escala legível sem
+divisão por zero; mês selecionado/atualização de dados deve continuar refletido no
+gráfico.
+
+**CA-099:** abrir “Recebimentos no mês” revela total, gráfico de barras diário e tabela
+detalhada na mesma seção; recolher mantém título e total visíveis. As barras e a tabela
+representam os mesmos totais por data, cuja soma em centavos reconcilia com o total
+mensal. Conferir mês vazio, mudança de mês, primeiro/último dia e fevereiro bissexto,
+dois temas, teclado/leitor de tela, viewports desktop/móvel e ausência de duplicação
+visual. Preservar dados, regras e critérios de inclusão existentes em RF-018/019/020,
+RN-026 e CA-042/043.
 
 ## Dados da planilha para validação privada — 30/11/2026
 

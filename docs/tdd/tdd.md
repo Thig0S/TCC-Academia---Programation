@@ -62,6 +62,31 @@ das specs principais e archive são os passos de fechamento.
 4. Atualizar testes de componentes/integração para ausência de copy, navegação sem header,
    controle de tema em Configurações, tema inicial pós-bootstrap e ausência da exportação.
    Verificar teclado, dois temas, viewports desktop/móvel, formatação e build.
+## DEC-049 — Gráfico contextual de recebimentos mensais (02/12/2026)
+
+### Origem e estado
+
+Decisão baseada no PRD/FON-053, RF-060 e CA-099. A implementação atual já calcula
+`recebimentosDiarios`, gera o gráfico SVG de barras e exibe uma tabela diária
+equivalente, porém o bloco gráfico está separado da seção expansível “Recebimentos no
+mês”, que apresenta apenas o total e a tabela de movimentos ao ser aberta. O usuário
+autorizou colocar o gráfico existente na seção detalhada, reutilizando a série diária.
+
+### Decisões técnicas
+
+1. Reorganizar apenas o template Angular de Relatórios: mover o gráfico diário SVG e
+   sua descrição para o conteúdo expansível de “Recebimentos no mês”, junto da tabela
+   dos movimentos; remover a apresentação gráfica separada para que exista uma única
+   visualização. O total da seção permanece visível no cabeçalho expansível.
+2. Reutilizar `relatorio.recebimentosDiarios`, `totalRecebidoCentavos`, a escala,
+   funções de geometria SVG e a tabela diária equivalente. Não alterar agregação,
+   domínio, contrato da API, critérios de status/data, nem unidade monetária.
+3. Preservar acessibilidade SVG/descrições/landmarks; garantir gráfico e tabela legíveis
+   nos dois temas e viewports. Vazio mensal continua sem dividir por zero e comunica
+   ausência sem inventar valores.
+4. Atualizar testes de template/componentes e E2E para localização única, correspondência
+   entre série/tabela/total, estado vazio, abertura por teclado e mudança de mês. Rodar
+   testes aplicáveis, formatação, build e validação OpenSpec.
 
 ### Roadmap obrigatório
 
@@ -91,6 +116,16 @@ dados, persistência, API ou domínio.
   templates não encontrou ocorrências. Os E2E afetados passaram 164/164, incluindo
   navegação/tema e matriz responsiva em 1366×768 e 390×844; um conjunto inicial de oito
   verificações E2E foi corrigido e repetido com resultado 8/8.
+| 1 — SDD | Change OpenSpec rastreável a FON-053/RF-060/CA-099 | Revisar e validar artefatos antes do apply |
+| 2 — Apresentação | Associar o único gráfico diário existente à seção expansível de recebimentos | Testes de renderização/localização e preservação do resumo |
+| 3 — Acessibilidade/responsividade | Preservar descrição, tabela equivalente, temas e estados vazios | E2E de teclado, mês vazio e viewports técnico desktop/móvel |
+| 4 — Verificação e entrega | Testes, build, formatação, documentação e arquivo da Change | Registrar evidências e preparar PR único |
+
+### Limites
+
+Não criar nova análise financeira, agrupamento por origem, tendência ou série. Não
+duplicar o gráfico. Não mudar consultas, contratos, valores, seleção de mês ou posição
+atual. Nenhum aceite operacional é inferido além da solicitação explícita de escopo.
 
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
