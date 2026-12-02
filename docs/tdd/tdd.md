@@ -3014,7 +3014,40 @@ como contrato executável de migração.
 
 **Execução e qualidade previstas:** scripts existentes de `frontend/package.json`: `npm test -- --watch=false`, `npm run test:e2e`, `npm run test:e2e:local`, `npm run test:e2e:paginacao-fixture`, `npm run build -- --base-href=/TCC-Academia---Programation/`, `npm run format:check`; conferir `frontend/angular.json` para build local. Testes de geometria não substituem inspeção visual. Avaliação local usa somente fixtures sintéticas, nunca base operacional. Sem teste, build, contraste ou deploy executado nesta etapa documental. Segurança/observabilidade limitam-se à preservação dos avisos/privacidade, sem logs financeiros ou telemetria. Futuro desktop e qualquer necessidade de backend exigem reconciliação explícita antes de ampliar escopo.
 
-## Deploy automatizado no GitHub Pages — desenho de 23/11/2026
+## Deploy automatizado no GitHub Pages — revisão de 02/12/2026
+
+**Base vigente:** PRD “Publicação demonstrativa no GitHub Pages”, revisão de
+02/12/2026; Change `deploy-github-pages`. Branch permanente `deploy/github-pages`,
+sem PR/merge para `main`; preservar a branch anterior e o trabalho local desktop.
+
+**Decisões vigentes:** alterar o filtro `push` do workflow existente para
+`deploy/github-pages` e adicionar guarda por `github.ref` aos jobs de build/deploy,
+inclusive para `workflow_dispatch`. Publicar somente
+`frontend/dist/vendas-em-aberto/browser`, com build explicitamente `production`,
+base `/TCC-Academia---Programation/` e fallback `404.html`. A composição padrão
+`src/configuracoes/provedores-fonte-vendas.ts` já seleciona
+`FonteVendasDemonstracao`; não usar configuração `local`, API ou empacotamento
+desktop. Manter Node/npm e lockfile do projeto, permissões mínimas e Actions oficiais.
+
+**Infraestrutura observada em 02/12:** API do GitHub confirma Pages com
+`build_type: workflow`, HTTPS e URL pública, mas a política de branches do ambiente
+`github-pages` permite apenas `main`. No apply, autorizar especificamente
+`deploy/github-pages` e retirar a autorização de `main`, sem alterar proteções alheias.
+O workflow antigo na `main` permanecerá intacto nesta mudança: a restrição remota
+impedirá que ele publique, embora ainda possa disparar e falhar no job de deploy.
+Documentar essa limitação; não prometer desativação do gatilho da `main` sem editá-la.
+
+**Roadmap e verificação:** (1) revisar planejamento; (2) após apply autorizado,
+ajustar workflow e testes de isolamento; (3) executar testes unitários, build,
+inspeção do artefato e navegação no subcaminho; (4) configurar política remota,
+publicar a branch e verificar a execução Actions e a URL pública, incluindo assets,
+rota interna, seed ao recarregar e ausência de chamadas comerciais; (5) registrar
+evidências e arquivar a Change somente após concluir tarefas/verificações. Não abrir
+PR para `main`. Não iniciar alterações desktop neste escopo; sua retomada exige
+reconciliar o planejamento e a branch pertinente separadamente.
+
+O desenho de 23/11 abaixo é histórico; as decisões acima substituem o gatilho pela
+`main`, a dependência de merge e as etapas de publicação incompatíveis.
 
 **Base:** planejamento do PRD “Publicação demonstrativa no GitHub Pages”. Preservar
 Angular SPA e o isolamento em `frontend/`; não introduzir plataforma de hospedagem

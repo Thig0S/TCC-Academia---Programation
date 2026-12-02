@@ -2,15 +2,17 @@
 
 ## Why
 
-A SPA demonstrativa ainda não está publicada para avaliação. Publicar o build no GitHub Pages após commits integrados à `main` torna a versão disponível sem deploy manual.
+A demonstração pública precisa permanecer separada da versão desktop em validação. Publicar o build sintético da `main` atualizada em uma branch permanente exclusiva evita depender de integração dos ajustes de hospedagem à linha principal.
 
 ## What Changes
 
-- Adicionar workflow GitHub Actions de build e deploy de produção, acionado por `push` em `main`.
+- Revisar o workflow existente para build demonstrativo de produção e deploy acionado por `push` somente em `deploy/github-pages`, com guarda também para execução manual.
 - Ajustar o artefato para URL de projeto e navegação direta nas rotas.
-- Configurar GitHub Pages para usar GitHub Actions.
+- Manter Pages via GitHub Actions e restringir o ambiente à nova branch.
+- Preservar dados sintéticos e estado em memória, sem backend ou dados reais.
+- Publicar a branch sem PR/merge na `main`, por determinação explícita do solicitante; preservar `feature/github-pages-deploy` e retomar desktop separadamente após a publicação.
 
-Fora do escopo: deploy de branches/PRs, backend, domínio próprio, secrets adicionais e alterações de produto não necessárias à publicação.
+Fora do escopo: deploy de outras branches/PRs, merge na `main`, implementação desktop, backend, domínio próprio, secrets adicionais e alterações de produto não necessárias à publicação.
 
 ## Capabilities
 
@@ -24,7 +26,7 @@ Nenhuma.
 
 ## Impact
 
-- Referências: PRD, seção “Publicação demonstrativa no GitHub Pages”; TDD, seção “Deploy automatizado no GitHub Pages”.
+- Referências: PRD, seção “Publicação demonstrativa no GitHub Pages”; TDD, seção “Deploy automatizado no GitHub Pages”, ambos revisados em 02/12/2026.
 - Arquivos previstos: `.github/workflows/deploy-pages.yml` e configuração de build/artefato em `frontend/`, conforme validação local.
-- Configuração remota de Pages para source `GitHub Actions`.
+- Configuração remota de Pages já usa `GitHub Actions`; política do ambiente ainda permite somente `main` e deve ser migrada no apply. O workflow antigo na `main` continuará podendo disparar, mas não poderá publicar após a restrição remota.
 - A proposta ainda não autoriza execução; revisar os artefatos antes do apply.

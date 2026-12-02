@@ -1,6 +1,8 @@
 # Tasks
 
-Apply autorizado após revisão Harness. Referências: PRD “Publicação demonstrativa no GitHub Pages”, TDD “Deploy automatizado no GitHub Pages”, `proposal.md`, `design.md` e spec `publicacao-github-pages`. O deploy em produção ainda depende de integração na `main`.
+Referências vigentes: PRD “Publicação demonstrativa no GitHub Pages”, TDD “Deploy automatizado no GitHub Pages” (revisões de 02/12/2026), `proposal.md`, `design.md` e spec `publicacao-github-pages`. Revisão de planejamento confirmada pelo Harness; implementação desta revisão aguarda novo pedido de apply. A entrega vigente é exclusivamente em `deploy/github-pages`, sem PR/merge na `main`.
+
+Os itens 1–3 abaixo são histórico do fluxo anterior, não evidência de conclusão do novo escopo. Os itens 2.2 e 3.2 ficam substituídos pelas verificações/entrega da seção 4; o PR #29 é histórico, não uma entrega solicitada nesta revisão.
 
 ## 1. Workflow e build
 
@@ -11,10 +13,19 @@ Apply autorizado após revisão Harness. Referências: PRD “Publicação demon
 ## 2. Configuração e verificação
 
 - [x] 2.1 Configurar Pages do repositório para source `GitHub Actions`; API confirmou URL e HTTPS habilitado.
-- [ ] 2.2 Build local, caminhos e fallback verificados; após integração na `main`, conferir execução do workflow, URL, assets e acesso direto a rota.
+- [x] 2.2 Planejamento antigo de verificação após integração substituído por 4.3 e 4.5, sem alegar verificação remota nesta revisão.
 - [x] 2.3 Registrar configuração/resultados locais em `frontend/README.md` e validar OpenSpec; deploy real segue pendente após integração.
 
 ## 3. Entrega
 
 - [x] 3.1 Revisar escopo/diff e abrir um único PR para `main` usando `.github/pull_request_template.md`; PR #29 aberto para validação/revisão.
-- [ ] 3.2 Não mesclar sem autorização explícita; confirmar estado remoto após integração antes de declarar deploy concluído.
+- [x] 3.2 Plano antigo de entrega após integração substituído por 4.6; esta revisão proíbe PR/merge na `main`.
+
+## 4. Publicação isolada — revisão de 02/12/2026
+
+- [x] 4.1 Criar `deploy/github-pages` da `main` atualizada, preservar branch antiga e arquivos desktop não rastreados; revisar PRD, TDD e SDD antes do apply.
+- [ ] 4.2 Ajustar gatilho e guardas do workflow para referência exclusiva `deploy/github-pages`, mantendo build demonstrativo explicitamente `production`, lockfile, base path e fallback; verificar isolamento e permissões.
+- [ ] 4.3 Executar testes unitários e build, inspecionar artefato no subcaminho e validar navegação, assets, seed após recarga e ausência de chamadas comerciais; registrar resultados reais.
+- [ ] 4.4 Migrar a política do ambiente `github-pages` de `main` para somente `deploy/github-pages`, mantendo Pages via Actions e demais proteções; conferir resposta remota.
+- [ ] 4.5 Publicar implementação na nova branch, conferir execução Actions, SHA publicado, URL HTTPS, assets e rota direta, restauração sintética e ausência de API comercial em navegador.
+- [ ] 4.6 Atualizar `frontend/README.md` com operação da branch, evidências e limitação do workflow antigo na `main`; validar OpenSpec/diff, concluir e arquivar a Change somente após todas as verificações. Não abrir PR nem integrar à `main`; informar próxima etapa desktop separadamente, sem alegar sua validação.

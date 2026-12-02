@@ -2,23 +2,37 @@
 
 ## Purpose
 
-Definir a publicação estática da aplicação demonstrativa no GitHub Pages após commits na branch principal.
+Definir a publicação estática da aplicação demonstrativa no GitHub Pages pela branch permanente `deploy/github-pages`, sem integração à `main`.
 
 ## ADDED Requirements
 
-### Requirement: Publicação automática após commit na branch principal
+### Requirement: Publicação exclusiva pela branch de demonstração
 
-O sistema SHALL iniciar um workflow de build e deploy quando houver `push` na branch `main`, sem iniciar deploy automático por commits em outras branches ou pull requests.
+O workflow da branch de demonstração SHALL iniciar build e deploy por `push` somente em `deploy/github-pages`. Seus jobs SHALL recusar outras referências, inclusive em execução manual. O ambiente remoto SHALL permitir publicação somente por essa branch; não é necessário modificar o workflow histórico da `main` para impedir que ele dispare.
 
-#### Scenario: Commit integrado na main
+#### Scenario: Commit publicado na branch de demonstração
 
-- **WHEN** um commit é enviado à branch `main`
+- **WHEN** um commit é enviado à branch `deploy/github-pages`
 - **THEN** o workflow instala dependências de forma reproduzível, compila a aplicação de produção e publica o artefato no GitHub Pages
 
 #### Scenario: Commit em outra branch
 
-- **WHEN** um commit é enviado a uma branch diferente de `main`
-- **THEN** nenhum deploy automático é iniciado
+- **WHEN** uma execução usa referência diferente de `deploy/github-pages`, incluindo `main` ou pull request
+- **THEN** ela não publica no ambiente `github-pages`
+
+### Requirement: Demonstração sintética independente
+
+A aplicação publicada SHALL usar a composição demonstrativa com seed sintético e estado em memória, sem chamadas comerciais ao backend, credenciais próprias, banco ou artefatos desktop. A branch SHALL permanecer sem PR/merge para `main`.
+
+#### Scenario: Interação e recarga
+
+- **WHEN** uma pessoa interage com dados na demonstração e recarrega a página
+- **THEN** o seed é restaurado sem persistência operacional nem chamadas à API comercial
+
+#### Scenario: Continuidade desktop
+
+- **WHEN** a publicação demonstrativa é concluída
+- **THEN** suas alterações exclusivas permanecem na branch de deploy e não são integradas automaticamente à versão desktop ou à `main`
 
 ### Requirement: Artefato estático acessível sob URL de projeto
 

@@ -1641,7 +1641,28 @@ Manter as cinco tabelas de detalhes existentes em expansões independentes, inic
 
 **Estado e verificações:** implementação em `frontend/src/styles.css` e regressão E2E em `frontend/e2e/refinamento-visual.spec.ts`. `npm.cmd run test:e2e -- e2e/refinamento-visual.spec.ts --grep "estiliza as barras de rolagem"` passou em Chromium 1366×768 e 390×844, incluindo alternância de tema, herança, rolagem por PageDown com posição preservada e emulação de alto contraste. `npm.cmd run format:check`, `npm.cmd run build`, `openspec validate estilizar-barras-rolagem-temas --strict` e `openspec validate --archived --strict` passaram (24 changes arquivadas). `openspec validate temas-visuais --type spec` passou com aviso preexistente de requisito extenso; o mesmo comando com `--strict` aponta `requirements[3]` da spec existente (>500 caracteres), sem relação com o requisito adicionado. O teste emula `forced-colors`; não representa conferência física em sistema operacional de alto contraste.
 
-## Publicação demonstrativa no GitHub Pages — planejamento de 23/11/2026
+## Publicação demonstrativa no GitHub Pages — revisão de 02/12/2026
+
+**Decisão vigente do solicitante:** manter a demonstração pública exclusivamente na
+branch permanente `deploy/github-pages`, criada da `main` atualizada. Essa branch não
+será integrada à `main` e não terá PR para ela; esta é uma exceção explícita ao fluxo
+de integração, restrita à publicação demonstrativa. Preservar a branch antiga
+`feature/github-pages-deploy`. A versão desktop será retomada separadamente após a
+publicação, sem incorporar automaticamente ajustes exclusivos do Pages.
+
+**Escopo e aceite vigentes:** publicar automaticamente por push somente em
+`deploy/github-pages`; execução manual também limitada a essa referência. Servir o
+build demonstrativo existente com dados sintéticos e estado em memória, sem API
+comercial, SQLite, credenciais próprias, arquivos desktop ou dados reais. Interações
+continuam disponíveis na sessão e são descartadas ao recarregar; não transformar a
+interface em uma página somente leitura nem reintroduzir avisos de demo removidos.
+Validar build, assets, rotas diretas, restauração do seed e ausência de chamadas ao
+backend na URL pública. Restringir o ambiente `github-pages` à branch de publicação.
+Registrar execução remota e limitações; planejamento não comprova deploy nem
+validação desktop. Revisar PRD → TDD → SDD antes do apply.
+
+O registro de 23/11 abaixo é histórico: suas referências a publicação pela `main`,
+merge e exclusão de branches ficam substituídas pela decisão acima.
 
 **Problema:** a SPA demonstrativa ainda não possui publicação web automatizada para
 avaliação. **Objetivo:** disponibilizar a versão compilada em GitHub Pages, publicando
