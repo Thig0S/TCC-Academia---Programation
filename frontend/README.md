@@ -306,8 +306,10 @@ local foram executados com `PLAYWRIGHT_DEMO_UI_PORT=4310` e
 `PLAYWRIGHT_LOCAL_UI_PORT=4311`; a fixture de paginação usa a porta isolada 4301.
 Os cenários automatizados incluem leitura por tema/viewport, teclado, foco, região
 de scroll e paginação; não substituem aceite visual manual. Inspeção de zoom nativo
-200% ainda não foi realizada. As seções históricas abaixo registram contratos e
-capturas anteriores, não o contrato atual da tabela.
+200% ainda não foi validada: o atalho `Control+Equal` em Chromium Playwright,
+headless e `--headed`, deixou o `devicePixelRatio` em ~1, sem confirmar zoom nativo.
+É necessária inspeção manual com controle de zoom do navegador acessível. As seções
+históricas abaixo registram contratos e capturas anteriores, não o contrato atual.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 
