@@ -293,12 +293,21 @@ foram removidas das tabelas; a data continua disponível no detalhe, na pesquisa
 na ordenação. O nome segue como link para o detalhe da venda pelo ID, e Editar está
 na página de detalhes. “Parcelas” conserva o indicador numérico pagas/total; “Valor
 Total” mantém o total-base apresentado antes desta mudança e “Saldo” mantém o saldo
-devedor.
+devedor. O percurso de edição é nome → detalhes → Editar; cancelar fecha o formulário
+e devolve foco ao link Editar no detalhe, enquanto confirmar atualiza os dados de
+contato e retorna aos detalhes sem alterar os valores financeiros. URL direta de
+edição e validações, revisão/conflito e confirmação incerta mantêm os fluxos existentes.
 
-As seções históricas abaixo registram screenshots e contratos de versões anteriores
-e não descrevem o contrato atual da tabela. Verificações desta implementação serão
-registradas após sua execução; esta nota não declara testes E2E, inspeção visual ou
-zoom nativo concluídos.
+Verificações sintéticas desta etapa: `listas-vendas.spec.ts` (17/17); `npm run
+test:e2e` (160/160 nos viewports 1366×768 e 390×844, ambos os temas); `npm run
+test:e2e:paginacao-fixture` (24/24, incluindo coleções 0/1/10/11/21); e `npm run
+test:e2e:local` (32/32). Para evitar o servidor alheio que ocupa 4200, os E2E demo e
+local foram executados com `PLAYWRIGHT_DEMO_UI_PORT=4310` e
+`PLAYWRIGHT_LOCAL_UI_PORT=4311`; a fixture de paginação usa a porta isolada 4301.
+Os cenários automatizados incluem leitura por tema/viewport, teclado, foco, região
+de scroll e paginação; não substituem aceite visual manual. Inspeção de zoom nativo
+200% ainda não foi realizada. As seções históricas abaixo registram contratos e
+capturas anteriores, não o contrato atual da tabela.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 

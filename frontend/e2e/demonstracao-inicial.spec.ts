@@ -426,8 +426,18 @@ test('consulta listas, combina critérios e abre a venda correta pelos dois aces
   await expect(page.getByRole('navigation', { name: 'Paginação de vendas' })).toHaveCount(0);
   const primeiraLinha = tabela.locator('tbody tr').first();
   const nome = (await primeiraLinha.locator('th').innerText()).trim();
-  const data = (await primeiraLinha.locator('td').nth(0).innerText()).trim();
-  const situacaoLinha = (await primeiraLinha.locator('td').nth(5).innerText()).trim();
+  const situacaoLinha = (await primeiraLinha.locator('td').nth(6).innerText()).trim();
+  await primeiraLinha
+    .getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) })
+    .click();
+  const data = (
+    await page
+      .locator('dt')
+      .filter({ hasText: /^Data da venda$/ })
+      .locator('+ dd')
+      .innerText()
+  ).trim();
+  await page.goto('/vendas');
   await expect(page.getByRole('main')).toContainText('Referência da sessão:');
   for (const termo of [nome.slice(-5), '900.000.001-75', '(00) 90000-0001', '00000175', data]) {
     await busca.fill(termo);
@@ -459,7 +469,7 @@ test('consulta listas, combina critérios e abre a venda correta pelos dois aces
     .getByRole('table', { name: 'Vendas em aberto' })
     .locator('tbody tr')
     .first()
-    .getByRole('link', { name: new RegExp(`Visualizar venda de ${nome}`) })
+    .getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nome}`) })
     .click();
   await expect(page.getByRole('main')).toContainText(nome);
 
@@ -474,7 +484,6 @@ test('consulta listas, combina critérios e abre a venda correta pelos dois aces
   await expect(page.getByLabel(/Filtrar por situação/)).toHaveCount(0);
   const linhaQuitada = tabelaQuitadas.locator('tbody tr').first();
   const nomeQuitado = (await linhaQuitada.locator('th').innerText()).trim();
-  const dataQuitada = (await linhaQuitada.locator('td').nth(0).innerText()).trim();
   const buscaQuitadas = page.getByRole('searchbox', { name: /Buscar por nome/ });
   await linhaQuitada
     .getByRole('link', { name: new RegExp(`Abrir detalhes da venda de ${nomeQuitado}`) })
@@ -489,6 +498,13 @@ test('consulta listas, combina critérios e abre a venda correta pelos dois aces
       .locator('+ dd')
       .innerText()
   ).trim();
+  const dataQuitada = (
+    await page
+      .locator('dt')
+      .filter({ hasText: /^Data da venda$/ })
+      .locator('+ dd')
+      .innerText()
+  ).trim();
   await page.goto('/vendas/quitadas');
   for (const termo of [nomeQuitado.slice(-5), cpfQuitado, telefoneQuitado, dataQuitada]) {
     await buscaQuitadas.fill(termo);
@@ -500,9 +516,9 @@ test('consulta listas, combina critérios e abre a venda correta pelos dois aces
   }
   await expect(page.getByTestId('aviso-demonstracao')).toHaveCount(0);
   await expect(page.getByRole('main')).not.toContainText(/cadastrar|pagar|exportar/i);
-  await expect(page.getByRole('link', { name: /Editar dados do cliente da venda/ })).toHaveCount(
-    await tabelaQuitadas.locator('tbody tr').count(),
-  );
+  await expect(
+    tabelaQuitadas.getByRole('link', { name: /Editar dados do cliente da venda/ }),
+  ).toHaveCount(0);
 });
 
 test('abre detalhes por URL opaca, recarrega e oferece retornos explícitos no contexto de Vendas', async ({
@@ -821,7 +837,13 @@ test('mantém o overflow contido e permite alcançar tabela, ações e detalhe p
   const tabela = page.getByRole('table', { name: 'Vendas em aberto' });
   const regiao = page.getByRole('region', { name: 'Vendas em aberto' });
   await expect(regiao).toHaveAttribute('tabindex', '0');
-  await expect(tabela.getByRole('columnheader', { name: 'Ações' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'CPF' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'Telefone' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'Valor Total' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'Parcelas' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'Saldo' })).toBeVisible();
+  await expect(tabela.getByRole('columnheader', { name: 'Data da venda' })).toHaveCount(0);
+  await expect(tabela.getByRole('columnheader', { name: 'Ações' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await regiao.focus();
@@ -829,11 +851,11 @@ test('mantém o overflow contido e permite alcançar tabela, ações e detalhe p
   const links = await tabela.getByRole('link').count();
   await page.keyboard.press('Tab');
   for (let indice = 1; indice < links; indice++) await page.keyboard.press('Tab');
-  await expect(
-    tabela.getByRole('link', { name: /Editar dados do cliente da venda/ }).last(),
-  ).toBeFocused();
+  await expect(tabela.getByRole('link', { name: /Abrir detalhes da venda/ }).last()).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(tabela.getByRole('link', { name: /Visualizar venda/ }).last()).toBeFocused();
+  await expect(
+    tabela.getByRole('link', { name: /Abrir detalhes da venda/ }).nth(links - 2),
+  ).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (largura <= 390) {
     const overflow = await regiao.evaluate((elemento) => ({
@@ -1030,10 +1052,6 @@ test('links afetados integram-se aos temas sem sublinhado permanente e mantêm c
         .getByRole('table')
         .getByRole('link', { name: /Abrir detalhes da venda/ })
         .first(),
-      page
-        .getByRole('table')
-        .getByRole('link', { name: /Visualizar venda/ })
-        .first(),
     ];
     for (const link of links) {
       const normal = await medirContraste(link);
@@ -1069,10 +1087,6 @@ test('links afetados integram-se aos temas sem sublinhado permanente e mantêm c
       .getByRole('table')
       .getByRole('link', { name: /Abrir detalhes da venda/ })
       .first();
-    const visualizar = page
-      .getByRole('table')
-      .getByRole('link', { name: /Visualizar venda/ })
-      .first();
     const destinos = [
       { nome: 'menu', elemento: nav.getByRole('link', { name: 'Vendas', exact: true }) },
       {
@@ -1080,7 +1094,6 @@ test('links afetados integram-se aos temas sem sublinhado permanente e mantêm c
         elemento: page.getByRole('link', { name: 'Atalho para Configurações', exact: true }),
       },
       { nome: 'cliente', elemento: cliente },
-      { nome: 'Visualizar', elemento: visualizar },
     ];
     const capturas = [];
     for (const destino of destinos) {
