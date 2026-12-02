@@ -13,6 +13,7 @@ import {
 import { ServicoDemonstracao } from '../../nucleo/demonstracao/servico-demonstracao';
 import { formatarDataCivil } from './data-civil';
 import { formatarDinheiro } from './dinheiro';
+import { formatarCpf, formatarTelefone } from './identificacao.validacoes';
 import { buscarVendas, FiltroSituacaoVenda } from './venda.busca';
 
 const referenciaTeste = '2026-01-31';
@@ -65,7 +66,7 @@ function criarFonteFake(quantidade: Readonly<Record<ColecaoVendas, number>>): Fo
 describe('Listas de vendas', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [...(appConfig.providers ?? [])] }));
 
-  it('exibe somente vendas abertas com projeções corretas e links identificáveis', async () => {
+  it('exibe a listagem aberta com o novo contrato e somente o link do cliente', async () => {
     const servico = TestBed.inject(ServicoDemonstracao);
     const vendas = servico.abertas();
     const harness = await RouterTestingHarness.create('/vendas');
@@ -75,11 +76,24 @@ describe('Listas de vendas', () => {
     expect(pagina.querySelector('h2')?.textContent).toContain('Vendas cadastradas');
     expect(linhas).toHaveLength(vendas.length);
     expect(pagina.querySelector('caption')?.textContent).toContain('Vendas em aberto');
+    expect(
+      [...pagina.querySelectorAll('thead th')].map((celula) => celula.textContent?.trim()),
+    ).toEqual([
+      'Cliente',
+      'CPF',
+      'Telefone',
+      'Valor Total',
+      'Parcelas',
+      'Saldo',
+      'Próximo vencimento',
+      'Situação',
+    ]);
     expect(pagina.textContent).toContain(formatarDataCivil(servico.referencia));
     expect(vendas.every((venda) => venda.saldoCentavos > 0)).toBe(true);
     vendas.forEach((venda, indice) => {
       expect(linhas[indice].textContent).toContain(venda.cliente.nome);
-      expect(linhas[indice].textContent).toContain(formatarDataCivil(venda.dataVenda));
+      expect(linhas[indice].textContent).toContain(formatarCpf(venda.cliente.cpf));
+      expect(linhas[indice].textContent).toContain(formatarTelefone(venda.cliente.telefone));
       expect(linhas[indice].textContent).toContain(formatarDinheiro(venda.valorTotalCentavos));
       expect(linhas[indice].textContent).toContain(
         `${venda.quantidadePaga}/${venda.parcelas.length}`,
@@ -87,21 +101,15 @@ describe('Listas de vendas', () => {
       expect(linhas[indice].textContent).toContain(formatarDinheiro(venda.saldoCentavos));
       expect(linhas[indice].textContent).toContain(venda.situacao);
       const links = [...linhas[indice].querySelectorAll('a')];
-      expect(links).toHaveLength(3);
+      expect(links).toHaveLength(1);
       const esperado = TestBed.inject(Router).serializeUrl(
         TestBed.inject(Router).createUrlTree(['/vendas', venda.id]),
       );
       expect(links[0].getAttribute('href')).toBe(esperado);
-      expect(links[1].getAttribute('href')).toBe(esperado);
       expect(links[0].getAttribute('aria-label')).toContain(venda.id);
-      expect(links[1].getAttribute('aria-label')).toContain(venda.id);
-      expect(links[1].textContent).toContain('Visualizar');
-      expect(links[2].getAttribute('href')).toBe(
-        TestBed.inject(Router).serializeUrl(
-          TestBed.inject(Router).createUrlTree(['/vendas', venda.id, 'editar']),
-        ),
-      );
-      expect(links[2].getAttribute('aria-label')).toContain(venda.id);
+      expect(links[0].getAttribute('href')).toBe(esperado);
+      expect(linhas[indice].textContent).not.toContain('Visualizar');
+      expect(linhas[indice].textContent).not.toContain('Editar dados do cliente');
     });
   });
 
@@ -180,7 +188,7 @@ describe('Listas de vendas', () => {
     expect(consultarDemo).not.toHaveBeenCalled();
   });
 
-  it('identifica venda importada na lista sem inventar contato e mantém contagem correta', async () => {
+  it('identifica venda importada na lista com contato ausente textual e mantém contagem', async () => {
     const fonte = criarFonteFake({ abertas: 1, quitadas: 0, inativas: 0, prejuizos: 0 });
     const vendaImportada: VendaResumoLeitura = {
       ...resumoTeste('abertas', 1),
@@ -213,8 +221,9 @@ describe('Listas de vendas', () => {
     expect(linha.textContent).toContain('Venda importada');
     expect(linha.textContent).toContain('2/5');
     expect(linha.querySelector('a')?.getAttribute('href')).toContain('abertas%2Fvenda%2F1');
-    expect(linha.textContent).not.toContain('52998224725');
-    expect(linha.textContent).not.toContain('11900000001');
+    expect(linha.textContent).toContain('Não informado no legado');
+    expect(linha.textContent).not.toContain('529.982.247-25');
+    expect(linha.textContent).not.toContain('(11) 90000-0001');
 
     const busca = pagina.querySelector<HTMLInputElement>('#busca-vendas')!;
     busca.value = '52998224725';
@@ -222,6 +231,93 @@ describe('Listas de vendas', () => {
     await harness.fixture.whenStable();
     expect(pagina.querySelectorAll('tbody tr')).toHaveLength(0);
     expect(pagina.textContent).toContain('0 vendas encontradas');
+  });
+
+  it('formata CPF e telefones e apresenta ausências independentes nas quatro coleções', async () => {
+    const fonte = criarFonteFake({ abertas: 1, quitadas: 1, inativas: 1, prejuizos: 1 });
+    const contatos: Readonly<Record<ColecaoVendas, VendaResumoLeitura['cliente']>> = {
+      abertas: {
+        nome: 'Contato CPF completo',
+        cpf: '00123456789',
+        telefone: '0212345678',
+        descricao: null,
+      },
+      quitadas: {
+        nome: 'Contato telefone ausente',
+        cpf: '52998224725',
+        telefone: null,
+        descricao: null,
+      },
+      inativas: {
+        nome: 'Contato CPF ausente',
+        cpf: null,
+        telefone: '11912345678',
+        descricao: null,
+      },
+      prejuizos: {
+        nome: 'Contato ausente',
+        cpf: null,
+        telefone: null,
+        descricao: null,
+      },
+    };
+    vi.mocked(fonte.consultarColecao).mockImplementation((colecao) =>
+      of({
+        colecao,
+        referencia: referenciaTeste,
+        revisao: '0',
+        vendas: [{ ...resumoTeste(colecao, 1), cliente: contatos[colecao] }],
+      }),
+    );
+    TestBed.overrideProvider(FONTE_VENDAS, { useValue: fonte });
+
+    const harness = await RouterTestingHarness.create('/vendas');
+    const verificacoes = [
+      { rota: null, cpf: '001.234.567-89', telefone: '(02) 1234-5678', ausentes: 0 },
+      {
+        rota: '/vendas/quitadas',
+        cpf: '529.982.247-25',
+        telefone: 'Não informado no legado',
+        ausentes: 1,
+      },
+      {
+        rota: '/vendas/inativas',
+        cpf: 'Não informado no legado',
+        telefone: '(11) 91234-5678',
+        ausentes: 1,
+      },
+      {
+        rota: '/vendas/prejuizo',
+        cpf: 'Não informado no legado',
+        telefone: 'Não informado no legado',
+        ausentes: 2,
+      },
+    ] as const;
+
+    for (const verificacao of verificacoes) {
+      if (verificacao.rota) await harness.navigateByUrl(verificacao.rota);
+      const paginaAtual = harness.routeNativeElement!;
+      expect(
+        [...paginaAtual.querySelectorAll('thead th')].map((celula) => celula.textContent?.trim()),
+      ).toEqual([
+        'Cliente',
+        'CPF',
+        'Telefone',
+        'Valor Total',
+        'Parcelas',
+        'Saldo',
+        'Próximo vencimento',
+        'Situação',
+      ]);
+      const linha = paginaAtual.querySelector('tbody tr')!;
+      const celulas = [...linha.querySelectorAll('td')];
+      expect(celulas[0].textContent).toContain(verificacao.cpf);
+      expect(celulas[1].textContent).toContain(verificacao.telefone);
+      expect(linha.textContent?.match(/Não informado no legado/g) ?? []).toHaveLength(
+        verificacao.ausentes,
+      );
+      expect(linha.querySelectorAll('a')).toHaveLength(1);
+    }
   });
 
   it('expõe carregamento e só apresenta vazio depois da resposta bem-sucedida', async () => {
@@ -504,7 +600,7 @@ describe('Listas de vendas', () => {
       expect(linhas[indice].textContent).toContain(venda.cliente.nome);
       expect(linhas[indice].textContent).toContain('Quitada');
       expect(linhas[indice].textContent).toContain('Não há parcelas pendentes');
-      expect(linhas[indice].querySelectorAll('a')).toHaveLength(3);
+      expect(linhas[indice].querySelectorAll('a')).toHaveLength(1);
     });
   });
 
@@ -526,17 +622,21 @@ describe('Listas de vendas', () => {
     await harness.fixture.whenStable();
     expect(pagina.querySelector('tbody')?.textContent).toContain('Lucas Santos');
 
-    const dataVisivel =
-      pagina.querySelector('tbody tr td')?.textContent?.trim() ??
-      formatarDataCivil(servico.abertas()[0].dataVenda);
+    const dataVisivel = formatarDataCivil(servico.abertas()[0].dataVenda);
     campo.value = dataVisivel;
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     await harness.fixture.whenStable();
     expect(
-      [...pagina.querySelectorAll('tbody tr')].every((linha) =>
-        linha.textContent?.includes(dataVisivel),
+      [...pagina.querySelectorAll('tbody tr')].every(
+        (linha) => !linha.textContent?.includes(dataVisivel),
       ),
     ).toBe(true);
+    expect(pagina.querySelector('[role="status"]')?.textContent).toContain(
+      String(
+        servico.abertas().filter((venda) => formatarDataCivil(venda.dataVenda) === dataVisivel)
+          .length,
+      ),
+    );
 
     campo.value = '';
     campo.dispatchEvent(new Event('input', { bubbles: true }));

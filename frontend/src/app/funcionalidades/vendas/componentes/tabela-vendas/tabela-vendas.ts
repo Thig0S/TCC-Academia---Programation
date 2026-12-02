@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { SeloSituacao } from '../../../../compartilhado/componentes/selo-situacao/selo-situacao';
 import { formatarDataCivil } from '../../data-civil';
 import { formatarDinheiro } from '../../dinheiro';
+import { formatarCpf, formatarTelefone } from '../../identificacao.validacoes';
 import { VendaResumoLeitura } from '../../../../nucleo/dados/modelos-leitura';
 
 @Component({
@@ -14,8 +15,9 @@ import { VendaResumoLeitura } from '../../../../nucleo/dados/modelos-leitura';
 export class TabelaVendas {
   readonly vendas = input.required<readonly VendaResumoLeitura[]>();
   readonly legenda = input.required<string>();
-  readonly origem = input<'abertas' | 'quitadas' | 'inativas' | 'prejuizo'>('abertas');
   readonly visualPiloto = input(false);
   protected readonly formatarDataCivil = formatarDataCivil;
   protected readonly formatarDinheiro = formatarDinheiro;
+  protected readonly formatarCpf = formatarCpf;
+  protected readonly formatarTelefone = formatarTelefone;
 }
