@@ -58,6 +58,26 @@ test('detalhes independentes abrem por Enter e Espaço e permanecem abertos ao a
       await expect(detalhes.nth(aberto)).toHaveJSProperty('open', true);
     }
   }
+  const resumoRecebimentos = detalhes.nth(0).locator('summary');
+  const graficoMensal = detalhes
+    .nth(0)
+    .getByRole('region', { name: 'Gráfico de barras diário de recebimentos' });
+  const tabelaDiaria = detalhes
+    .nth(0)
+    .getByRole('region', { name: 'Tabela diária equivalente de recebimentos' });
+  await expect(detalhes.nth(0).locator('summary')).toContainText('Total recebido:');
+  await expect(detalhes.nth(0)).toHaveJSProperty('open', true);
+  await expect(
+    page.getByRole('region', { name: 'Gráfico de barras diário de recebimentos' }),
+  ).toHaveCount(1);
+  await expect(graficoMensal).toBeVisible();
+  await expect(tabelaDiaria).toBeVisible();
+  await expect(
+    detalhes.nth(0).getByRole('region', { name: 'Tabela de recebimentos no mês' }),
+  ).toBeVisible();
+
+  await expect(detalhes.nth(1)).toHaveJSProperty('open', true);
+  await expect(detalhes.nth(0)).toHaveJSProperty('open', true);
 
   await page.locator('#mes-relatorio').selectOption('6');
   await page.locator('#ano-relatorio').fill('2027');
@@ -73,6 +93,7 @@ test('consulta cada dia por teclado em gráfico compacto e reinicia no mês vál
   page,
 }) => {
   await page.goto('/relatorios');
+  await page.locator('details[aria-labelledby="recebimentos-mensais"] summary').click();
   const grafico = page.getByRole('region', { name: 'Gráfico de barras diário de recebimentos' });
   const svg = grafico.locator('svg');
   const seletor = page.getByRole('combobox', { name: 'Dia dos recebimentos' });

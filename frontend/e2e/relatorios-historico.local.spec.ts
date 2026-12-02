@@ -201,7 +201,24 @@ test('ocultar histórico sem data preserva recebimentos mensais em dois meses', 
   await expect(page.getByText('R$ 230,00', { exact: true })).toHaveCount(0);
 
   const totalMensal = page.locator('[aria-label="Totais da movimentação do mês"]');
-  await page.locator('details[aria-labelledby="recebimentos-mensais"] summary').click();
+  const secaoMensal = page.locator('details[aria-labelledby="recebimentos-mensais"]');
+  const resumoMensal = secaoMensal.locator('summary');
+  const grafico = secaoMensal.getByRole('region', {
+    name: 'Gráfico de barras diário de recebimentos',
+  });
+  const diaria = secaoMensal.getByRole('region', {
+    name: 'Tabela diária equivalente de recebimentos',
+  });
+  await expect(secaoMensal).not.toHaveAttribute('open');
+  await expect(resumoMensal).toContainText('R$ 170,00');
+  await expect(page.locator('[aria-label="Gráfico de barras diário de recebimentos"]')).toHaveCount(
+    1,
+  );
+  await resumoMensal.click();
+  await expect(secaoMensal).toHaveAttribute('open');
+  await expect(grafico).toBeVisible();
+  await expect(diaria).toBeVisible();
+  await expect(diaria.locator('tbody tr')).toHaveCount(31);
   const tabelaMensal = page.getByRole('region', { name: 'Tabela de recebimentos no mês' });
   await expect(totalMensal).toContainText('R$ 170,00');
   await expect(tabelaMensal.locator('tbody tr')).toHaveCount(3);
@@ -244,4 +261,16 @@ test('relatório sintético vazio mostra totais zero e omite a seção sem data'
   await expect(page.locator('[aria-label="Totais da movimentação do mês"]')).toContainText(
     'R$ 0,00',
   );
+  const secaoMensal = page.locator('details[aria-labelledby="recebimentos-mensais"]');
+  await secaoMensal.locator('summary').click();
+  const grafico = secaoMensal.getByRole('region', {
+    name: 'Gráfico de barras diário de recebimentos',
+  });
+  await expect(secaoMensal).toContainText('Nenhum recebimento registrado neste mês');
+  await expect(grafico.locator('svg rect')).toHaveCount(31);
+  expect(
+    await grafico
+      .locator('svg rect')
+      .evaluateAll((barras) => barras.every((barra) => barra.getAttribute('height') === '0')),
+  ).toBe(true);
 });
