@@ -94,7 +94,7 @@ test('Visão Geral e Relatórios apresentam as consultas financeiras definidas',
   for (let indice = 0; indice < 5; indice++) {
     await expect(detalhes.nth(indice)).toHaveJSProperty('open', false);
   }
-  await expect(page.locator('main table')).toHaveCount(4);
+  await expect(page.locator('main table')).toHaveCount(5);
   await expect(page.locator('main details[open] table')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exportar relatório' })).toHaveCount(0);
   await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
@@ -122,7 +122,7 @@ test('Relatórios mantém tabelas completas nos dois temas e viewports', async (
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const detalhes = page.locator('main details');
     await expect(detalhes).toHaveCount(5);
-    await expect(page.locator('main table')).toHaveCount(4);
+    await expect(page.locator('main table')).toHaveCount(5);
     await expect(page.locator('main details[open] table')).toHaveCount(0);
     await expect(page.locator('[aria-labelledby="recebimentos-sem-data"]')).toHaveCount(0);
     await expect(page.locator('main app-grafico-pizza')).toHaveCount(4);
@@ -190,7 +190,7 @@ test('Relatórios mantém tabelas completas nos dois temas e viewports', async (
         'auto',
       );
     }
-    await expect(page.locator('main table')).toHaveCount(4);
+    await expect(page.locator('main table')).toHaveCount(5);
     await expect(page.locator('[aria-label="Indicadores financeiros globais"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -880,7 +880,7 @@ test('mantém o overflow contido e permite alcançar tabela, ações e detalhe p
       await expect(page.getByRole('main')).toContainText('Recebimentos no mês');
       await expect(page.getByRole('main')).toContainText('Parcelas em aberto');
       await expect(page.locator('main details')).toHaveCount(5);
-      await expect(page.locator('main table')).toHaveCount(4);
+      await expect(page.locator('main table')).toHaveCount(5);
       await expect(page.locator('main details[open] table')).toHaveCount(0);
     } else {
       await expect(page.getByRole('main')).toContainText('Total em aberto');

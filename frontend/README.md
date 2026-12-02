@@ -283,6 +283,7 @@ ou lockfiles:
   `localhost:`; o bundle demonstra providers demo e não contém credencial/endpoint local.
 - Nenhum build nativo/desktop foi executado: a branch desktop requer reconciliação futura.
   Isso não valida a aplicação desktop nem constitui publicação/deploy do Pages.
+
 ## Alteração das quatro listagens — `alteracao-listagem-vendas`
 
 As tabelas compartilhadas de Vendas, Quitadas, Inativas e Prejuízo apresentam
@@ -299,21 +300,25 @@ contato e retorna aos detalhes sem alterar os valores financeiros. URL direta de
 edição e validações, revisão/conflito e confirmação incerta mantêm os fluxos existentes.
 
 Verificações sintéticas desta etapa: `listas-vendas.spec.ts` (17/17); `npm run
-test:e2e` (160/160 nos viewports 1366×768 e 390×844, ambos os temas); `npm run
+test:e2e` (168/168 nos viewports 1366×768 e 390×844, ambos os temas); `npm run
 test:e2e:paginacao-fixture` (24/24, incluindo coleções 0/1/10/11/21); e `npm run
 test:e2e:local` (32/32). Para evitar o servidor alheio que ocupa 4200, os E2E demo e
 local foram executados com `PLAYWRIGHT_DEMO_UI_PORT=4310` e
 `PLAYWRIGHT_LOCAL_UI_PORT=4311`; a fixture de paginação usa a porta isolada 4301.
-Regressão integrada: `npm test -- --watch=false` (47 arquivos, 584/584); build demo
+Regressão integrada final: `npm test -- --watch=false` (48 arquivos, 596/596); E2E
+demo repetido 168/168, local 32/32 e fixture 24/24; build demo
 (`npm run build`) e build local (`npm exec ng -- build --configuration local`)
 concluídos; `npm run format:check`, `openspec validate alteracao-listagem-vendas
 --strict` e `git diff --check` aprovados.
 Os cenários automatizados incluem leitura por tema/viewport, teclado, foco, região
-de scroll e paginação; não substituem aceite visual manual. Inspeção de zoom nativo
-200% ainda não foi validada: o atalho `Control+Equal` em Chromium Playwright,
-headless e `--headed`, deixou o `devicePixelRatio` em ~1, sem confirmar zoom nativo.
-É necessária inspeção manual com controle de zoom do navegador acessível. As seções
-históricas abaixo registram contratos e capturas anteriores, não o contrato atual.
+de scroll e paginação; não substituem aceite visual manual. Em 02/12/2026, o usuário
+informou que realizou inspeção em zoom nativo de 200% nas mesmas configurações já
+documentadas para CA-077 (Chrome 157.0.8103.79, escala do Windows 125%, viewport útil
+de 506×528,65 CSS px) e que os componentes se comportaram como esperado. O agente não
+observou nem reproduziu independentemente essa inspeção. A automação Chromium
+Playwright segue sem controle de zoom nativo (`Control+Equal` manteve DPR ~1) e não
+foi usada como substituto. As seções históricas abaixo registram contratos e capturas
+anteriores, não o contrato atual.
 
 ## Apply `dashboard-relatorios` — baseline de Relatórios — 25/11/2026
 

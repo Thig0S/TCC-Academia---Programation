@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { garantirTema } from './tema';
 
 test('paginação extensa permanece contida e operável em todas as larguras', async ({
   page,
@@ -8,7 +9,7 @@ test('paginação extensa permanece contida e operável em todas as larguras', a
     await page.setViewportSize({ width: largura, height: 844 });
     for (const tema of ['dark', 'light']) {
       await page.goto('/vendas?quantidade=80');
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema);
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       const navegacao = page.getByRole('navigation', { name: 'Paginação de vendas' });
       for (const pagina of [1, 4, 8]) {
@@ -57,7 +58,7 @@ test('mede coleções de 0, 1, 10, 11 e 21 vendas nos dois temas', async ({ page
       await expect(
         page.getByRole('heading', { level: 1, name: 'Vendas', exact: true }),
       ).toBeVisible();
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema);
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await expect(page.locator('app-tabela-vendas tbody tr')).toHaveCount(
         Math.min(10, quantidade),
@@ -123,7 +124,7 @@ test('mede coleções de 0, 1, 10, 11 e 21 vendas nos dois temas', async ({ page
           page.getByRole('heading', { level: 1, name: 'Vendas', exact: true }),
         ).toBeVisible();
         await page.getByRole('link', { name: 'Visão Geral', exact: true }).click();
-        if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+        await garantirTema(page, tema);
         await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
         await expect(
           page.getByRole('heading', { level: 1, name: 'Visão Geral', exact: true }),
@@ -166,7 +167,7 @@ test('mede consultas, relatórios e texto extenso nos cinco limites responsivos'
     await page.setViewportSize({ width: largura, height: altura });
     for (const tema of ['dark', 'light']) {
       await page.goto('/vendas?quantidade=21');
-      if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+      await garantirTema(page, tema);
       await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
       await expect(
         page.getByRole('table', { name: 'Vendas em aberto' }).locator('tbody tr'),
@@ -188,7 +189,7 @@ test('mede consultas, relatórios e texto extenso nos cinco limites responsivos'
       for (let indice = 0; indice < 4; indice++) {
         await detalhesRelatorios.nth(indice).locator('summary').click();
       }
-      await expect(page.locator('main table')).toHaveCount(4);
+      await expect(page.locator('main table')).toHaveCount(5);
       larguraDocumento = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(larguraDocumento, `relatorios/${tema}/${largura}`).toBeLessThanOrEqual(largura);
       const regioes = await page
@@ -244,7 +245,7 @@ test('mede paginação normal, hover, foco, ativa e indisponível nos dois temas
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const navegacao = page.getByRole('navigation', { name: 'Paginação de vendas' });
     const botoes = navegacao.getByRole('button');
@@ -316,8 +317,7 @@ test('mede dez linhas, critérios e rodapé nos temas e viewports suportados', a
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     const tabela = page.getByRole('table', { name: 'Vendas em aberto' });
     await expect(tabela.locator('tbody tr')).toHaveCount(10);
@@ -407,8 +407,7 @@ test('percorre páginas por teclado mantendo o foco e anunciando a faixa', async
 test('registra baseline visual do piloto em Vendas e Quitadas', async ({ page }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas?quantidade=10');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
     for (const pagina of ['vendas', 'quitadas']) {
@@ -461,8 +460,7 @@ test('hierarquia de Vendas apresenta cabeçalho e critérios com controles desta
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas?quantidade=10');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
 
     const titulo = page.getByRole('heading', { level: 1, name: 'Vendas', exact: true });
@@ -514,7 +512,7 @@ test('Quitadas conserva acabamento compartilhado anterior ao piloto', async ({
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas?quantidade=0');
-    if (tema === 'light') await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await garantirTema(page, tema);
     await page.getByRole('link', { name: 'Quitadas', exact: true }).first().click();
     const tabela = page.getByRole('table', { name: 'Vendas quitadas' });
     await expect(tabela).toBeVisible();
@@ -544,8 +542,7 @@ test('mostra dez parcelas e blocos de cliente/venda em ambos os temas e viewport
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await page.getByRole('link', { name: 'Quitadas', exact: true }).first().click();
     const busca = page.locator('#busca-vendas-quitadas');
@@ -645,8 +642,7 @@ test('mantém parcelas excedentes em região rolável interna e operável por te
 }, testInfo) => {
   for (const tema of ['dark', 'light']) {
     await page.goto('/vendas');
-    if (tema === 'light')
-      await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+    await garantirTema(page, tema);
     await expect(page.locator('app-root')).toHaveAttribute('data-tema', tema);
     await page.getByRole('link', { name: 'Quitadas', exact: true }).first().click();
     await page.locator('#busca-vendas-quitadas').fill('Cliente Fixture Detalhe Onze');
