@@ -47,25 +47,6 @@
     <span id="erro-selecao-mes" class="sr-only">Seleção de mês e ano válida.</span>
   }
 </section>
-<section class="mb-5" aria-label="Exportação de relatório">
-  <button
-    type="button"
-    class="rounded-lg border-[1px] border-control-border bg-surface px-4 py-2 text-sm font-semibold text-text transition-none hover:bg-surface-muted focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-2"
-    aria-describedby="indisponibilidade-exportacao"
-    (click)="informarIndisponibilidadeExportacao()"
-  >
-    Exportar relatório
-  </button>
-  <p id="indisponibilidade-exportacao" class="mt-2 mb-0 text-text-muted">
-    Exportação não disponível no protótipo.
-  </p>
-  @if (exportacaoInformada()) {
-    <p role="status" class="mt-2 mb-0">
-      A exportação de relatórios não está disponível no protótipo.
-    </p>
-  }
-</section>
-
 <section class="mb-4" aria-labelledby="periodo-relatorio">
   <h2 id="periodo-relatorio" class="mb-1 text-xl font-semibold">Movimentação do mês</h2>
   @if (relatorio) {

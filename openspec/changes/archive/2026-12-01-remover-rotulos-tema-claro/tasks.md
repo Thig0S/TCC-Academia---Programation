@@ -15,7 +15,7 @@
 
 ## 4. Verificação integrada
 
-- [ ] 4.1 Executar formatação, testes aplicáveis, build e E2E de navegação/tema nos viewports desktop e móvel; buscar rótulos e avisos ambientais visíveis e registrar resultados reais.
+- [x] 4.1 Executar formatação, testes aplicáveis, build e E2E de navegação/tema nos viewports desktop e móvel; buscar rótulos e avisos ambientais visíveis e registrar resultados reais.
 
 ## Workflow follow-up
 

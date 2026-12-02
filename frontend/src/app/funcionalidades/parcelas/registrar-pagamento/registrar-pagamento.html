@@ -1,16 +1,7 @@
 <app-modal titulo="Pagar parcela" [restaurarFoco]="restaurarFoco()" (fechado)="fechar()">
-  @if (modo === 'demonstrativo') {
-    <p class="mb-3 text-text-muted">
-      Pagamento demonstrativo de {{ nomeCliente() }}. Use somente dados sintéticos; as alterações
-      são descartadas ao recarregar a aplicação.
-    </p>
-  } @else {
-    <p class="mb-3 text-text-muted">
-      Baixa local persistida de {{ nomeCliente() }}. Confira a venda, a parcela e os dados do
-      recebimento antes de enviar à fonte local. Esta interface não certifica autorização ou
-      homologação para operação com dados reais.
-    </p>
-  }
+  <p class="mb-3 text-text-muted">
+    Confira a venda, a parcela e os dados do recebimento antes de confirmar.
+  </p>
   <dl
     class="mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-border bg-surface-muted p-3"
   >
@@ -118,7 +109,6 @@
         {{ recarregando() ? 'Recarregando venda…' : 'Recarregar venda e revisar' }}
       </button>
     }
-    <app-aviso-avaliacao [localConfirmacao]="true" />
     <div class="flex flex-wrap gap-3">
       <button
         type="submit"

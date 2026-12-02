@@ -1,11 +1,8 @@
 import { expect, test, Page } from '@playwright/test';
+import { garantirTema } from './tema';
 
 async function selecionarTema(page: Page, tema: 'dark' | 'light') {
-  const raiz = page.locator('app-root');
-  if ((await raiz.getAttribute('data-tema')) !== tema) {
-    await page.getByRole('button', { name: /Tema (escuro|claro)/ }).click();
-  }
-  await expect(raiz).toHaveAttribute('data-tema', tema);
+  await garantirTema(page, tema);
 }
 
 async function marcarComoPrejuizo(page: Page, cliente: string, id: string) {

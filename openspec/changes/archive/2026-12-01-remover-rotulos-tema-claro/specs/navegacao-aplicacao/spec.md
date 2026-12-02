@@ -4,7 +4,7 @@
 
 ### Requirement: Navegação principal e contexto de Vendas
 
-A aplicação SHALL oferecer navegação com ícones decorativos e rótulos Visão Geral, Vendas, Relatórios e Configurações, indicando visualmente o módulo ativo. Quitadas e detalhes de venda SHALL pertencer a Vendas, sem quinto módulo, Clientes ou Parcelas independentes. O perfil Administrador SHALL ser identificado como estático, sem sugerir autenticação.
+A aplicação SHALL oferecer navegação com ícones decorativos e rótulos Visão Geral, Vendas, Relatórios e Configurações, indicando visualmente o módulo ativo. Quitadas e detalhes de venda SHALL pertencer a Vendas, sem quinto módulo, Clientes ou Parcelas independentes. A identidade SHALL manter o rótulo Administrador sem informar estado de autenticação.
 
 #### Scenario: Percorrer os módulos
 - **WHEN** a pessoa acionar cada item da navegação principal
@@ -16,7 +16,7 @@ A aplicação SHALL oferecer navegação com ícones decorativos e rótulos Vis�
 - **WHEN** a pessoa acessar Quitadas pela opção interna de Vendas
 - **THEN** o título SHALL identificar Vendas quitadas e o módulo Vendas SHALL permanecer visualmente ativo
 - **AND** Quitadas SHALL ser indicada como página atual, com retorno disponível para Vendas
-- **AND** o perfil estático e o atalho de Configurações SHALL não oferecer login ou gestão de conta
+- **AND** o perfil e o atalho de Configurações SHALL não oferecer login ou gestão de conta
 
 #### Scenario: Orientar contexto e retorno no detalhe
 - **WHEN** a pessoa abrir detalhes de uma venda aberta, quitada ou inexistente
@@ -41,23 +41,19 @@ Visão Geral e Relatórios SHALL apresentar consultas financeiras reais da sess�
 - **AND** Configurações e o controle de temas SHALL permanecer acessíveis, sem avisos de ambiente
 - **AND** abrir um fluxo ou navegar SHALL não confirmar operações automaticamente
 
-## ADDED Requirements
+### Requirement: Configurações explicativa
 
-### Requirement: Configurações sem avisos ambientais
+Configurações SHALL oferecer o controle acessível de tema, sem explicações ou avisos que classifiquem o produto ou a sessão como protótipo, demonstração, avaliação ou simulação, nem avisos sobre dados artificiais, persistência, recarga ou uso local. Modos, fontes de dados, persistência e regras SHALL permanecer tecnicamente inalterados.
 
-Configurações SHALL apresentar o título e o controle de tema acessível, sem avisos que classifiquem o produto ou a sessão como protótipo, demonstração, avaliação ou simulação, nem avisos sobre dados artificiais, persistência, recarga ou uso local. Os fatos técnicos dos modos SHALL permanecer inalterados internamente.
+#### Scenario: Reconhecer os limites em Configurações
+- **WHEN** a pessoa acessar Configurações pela navegação ou atalho, em qualquer modo
+- **THEN** SHALL encontrar o controle acessível de tema
+- **AND** SHALL não encontrar avisos ou explicações ambientais nem controles fictícios de operações indisponíveis
 
-#### Scenario: Acessar Configurações em qualquer modo
-- **WHEN** a pessoa acessar Configurações pela navegação em qualquer modo
-- **THEN** SHALL encontrar o controle acessível para alternar tema
-- **AND** SHALL não encontrar avisos de avaliação, demonstração, simulação ou limitações ambientais
-
-#### Scenario: Recarregar o modo local
+#### Scenario: Conferir orientação após recarga local
 - **WHEN** a pessoa reabrir o modo local e consultar Configurações
 - **THEN** a persistência de negócios, referência e comportamento de conferência SHALL permanecer tecnicamente inalterados
-- **AND** Configurações SHALL não exibir aviso ambiental nem controle fictício de operações indisponíveis
-
-## MODIFIED Requirements
+- **AND** Configurações SHALL não exibir avisos ambientais nem controles fictícios de operações indisponíveis
 
 ### Requirement: Orientação por teclado e adaptação da estrutura
 

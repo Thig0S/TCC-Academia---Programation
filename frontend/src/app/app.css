@@ -3,10 +3,6 @@
   background: var(--app-canvas);
   color: var(--app-text);
 }
-.barra-superior {
-  background: var(--app-surface);
-  min-height: 3.5rem;
-}
 .area-principal {
   color: var(--app-text);
 }

@@ -15,7 +15,7 @@ export function prepararEdicaoCliente(
       return {
         tipo: 'inexistencia',
         codigo: 'venda-inexistente',
-        mensagem: 'Venda demonstrativa não encontrada.',
+        mensagem: 'Venda não encontrada.',
       };
     }
     const cliente = prepararCliente({
@@ -109,7 +109,7 @@ export function prepararCadastro(
       : [];
     return {
       tipo: 'sucesso',
-      mensagem: 'Venda demonstrativa preparada.',
+      mensagem: 'Venda preparada.',
       valor: {
         id,
         statusAdministrativo: 'Ativo',
@@ -127,7 +127,7 @@ export function prepararCadastro(
       : {
           tipo: 'falha',
           codigo: 'falha-preparacao',
-          mensagem: 'Não foi possível preparar a venda demonstrativa.',
+          mensagem: 'Não foi possível preparar a venda.',
         };
   }
 }

@@ -922,23 +922,13 @@ describe('Relatórios integrados à fonte mensal', () => {
     expect(document.activeElement).toBe(aplicar);
   });
 
-  it('preserva exportação indisponível e mantém os painéis após mudança de mês', async () => {
+  it('não apresenta seção de exportação e mantém os painéis de relatório', async () => {
     const harness = await RouterTestingHarness.create('/relatorios');
     await harness.fixture.whenStable();
     const pagina = harness.routeNativeElement!;
-    const exportar = pagina.querySelector<HTMLButtonElement>(
-      'button[aria-describedby="indisponibilidade-exportacao"]',
-    )!;
-    expect(exportar.textContent).toContain('Exportar relatório');
-    expect(pagina.querySelector('#indisponibilidade-exportacao')?.textContent).toContain(
-      'Exportação não disponível no protótipo.',
-    );
+    expect(pagina.querySelector('[aria-label="Exportação de relatório"]')).toBeNull();
+    expect(texto(pagina)).not.toContain('Exportar relatório');
     expect(pagina.querySelectorAll('a[download]')).toHaveLength(0);
-    exportar.click();
-    harness.detectChanges();
-    expect(pagina.querySelector('[role="status"]')?.textContent).toContain(
-      'A exportação de relatórios não está disponível no protótipo.',
-    );
     expect(pagina.querySelectorAll('details')).toHaveLength(5);
   });
 
