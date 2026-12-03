@@ -184,7 +184,7 @@
             </p>
           }
           <div
-            class="max-w-full overflow-x-auto"
+            class="max-w-full overflow-x-auto flex justify-center"
             role="region"
             aria-label="Gráfico de barras diário de recebimentos"
             aria-describedby="grafico-recebimentos-descricao"
@@ -221,9 +221,6 @@
                   }
                 }
                 <text x="410" y="216" text-anchor="middle">Dia do mês</text>
-                <text transform="translate(14 100) rotate(-90)" text-anchor="middle">
-                  Valor (BRL)
-                </text>
               </g>
               <g aria-hidden="true" class="fill-brand">
                 @for (item of relatorio.recebimentosDiarios; track item.data; let indice = $index) {

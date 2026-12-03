@@ -95,6 +95,8 @@ não requer canal nem muda por causa do protocolo.
 
 Associar filhos a Windows Job Object kill-on-close com criação suspensa, associação
 e retomada; handle não herdável. Falha de associação impede execução útil do filho.
+No Windows, combinar `CREATE_SUSPENDED` com `CREATE_NO_WINDOW` para o backend console,
+sem alterar pipes ou handshake; nunca criar console separado nem destacar o processo.
 Fechamento normal envia shutdown privado, aguarda até 10s e, se necessário, termina
 somente a árvore própria. EOF solicita StopApplication no modo desktop. Prontidão
 tem prazo proposto de 30s, sem retry comercial. Falhas de spawn, saída abrupta do
@@ -107,6 +109,20 @@ conferência de comandos sem resposta, sem alegar memória durável do rascunho.
 Alternativas: apenas `Child.kill` em callback não cobre morte abrupta do pai;
 `/health` não comprova identidade; depender do launcher PowerShell manteria requisito
 de desenvolvimento e não substituiria supervisão do aplicativo.
+
+Enquanto a consulta inicial da Visão Geral está pendente, a tela apresenta skeleton
+no mesmo arranjo de quatro indicadores e três resumos, com estado de status acessível,
+sem valores/falsos vazios e removido quando a consulta resolve; redução de movimento
+segue a regra global do frontend.
+
+Nos Relatórios, manter o gráfico SVG diário de `recebimentosDiarios` dentro do painel
+expansível “Recebimentos no mês”, conforme RF-060/CA-099. O pedido posterior para
+realocá-lo ao resumo foi revertido (FON-060); não duplicar o gráfico nem alterar a série.
+
+Na barra lateral, acrescentar “Cadastrar Venda” entre Visão Geral e Vendas, usando o
+`routerLink` para a rota já existente `/vendas/nova` e um ícone inline de adição. A
+implementação reutiliza a navegação comum e não altera o formulário nem os providers
+demo/local/desktop.
 
 ### 4. Base isolada e recuperação existente
 
@@ -140,6 +156,18 @@ semântica e checksum. Sem assinatura/updater. Instalação não migra base, exi
 fechado na manutenção e preserva dados/backups ao remover binários. Build Windows
 usa ferramentas de desenvolvimento; destino não. Alvo de evidência: Windows 11 x64
 suportado, com build exata registrada. Não prometer Windows 10/ARM.
+
+Para atender o requisito de aplicativo fechado sem terminar processos do usuário,
+o app mantém um mutex nomeado na sessão Windows desde antes de criar a janela. Hooks
+NSIS `PREINSTALL` e `PREUNINSTALL` consultam o mutex e abortam com orientação quando
+o app o mantém; erros de consulta falham fechados. Se o mutex não existir, consultam
+Restart Manager para detectar o executável em execução de versões antigas. Um callback
+GUI do instalador faz essa pré-checagem antes da página de reinstalação (que pode chamar
+o desinstalador anterior); `PREINSTALL` e `PREUNINSTALL` repetem a checagem na etapa
+final. As consultas não adquirem nem alteram o mutex e nunca encerram processos. O lock
+não é mecanismo de segurança contra a mesma conta; a base e backups ficam no diretório
+de dados externo à instalação. Rebuild/auditoria NSIS e testes de update/uninstall com
+app aberto/fechado e persistência de IDs/revisão continuam obrigatórios.
 
 O asset `logoTCC.png` fornecido é mantido como fonte local em `frontend/public/imgs/`.
 Um derivado quadrado RGBA, centralizado e sem recorte serve como favicon PNG em todas

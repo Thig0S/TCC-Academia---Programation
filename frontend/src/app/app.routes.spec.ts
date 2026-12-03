@@ -15,6 +15,7 @@ describe('Rotas da demonstração', () => {
 
   for (const [url, titulo] of [
     ['/visao-geral', 'Visão Geral'],
+    ['/vendas/nova', 'Nova venda'],
     ['/vendas', 'Vendas'],
     ['/vendas/quitadas', 'Vendas quitadas'],
     ['/relatorios', 'Relatórios'],

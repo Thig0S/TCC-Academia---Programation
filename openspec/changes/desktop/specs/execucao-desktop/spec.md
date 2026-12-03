@@ -95,6 +95,19 @@ automáticos. Nenhum encerramento SHALL prometer rollback de comandos enviados.
 - **THEN** SHALL invalidar a sessão nativa e comunicar indisponibilidade sem simular sucesso
 - **AND** SHALL orientar conferência de operações enviadas sem resposta, sem reenviá-las
 
+### Requirement: Backend supervisionado sem janela de console
+
+No Windows, o piloto SHALL iniciar o processo backend console sem exibir janela de
+terminal, mantendo-o filho do supervisor com stdin/stdout/stderr privados, Job Object,
+handshake de prontidão e encerramento existentes. A ausência da janela não SHALL
+desconectar nem liberar o backend da supervisão.
+
+#### Scenario: Iniciar backend oculto e manter sessão
+- **WHEN** abrir o piloto Windows e o backend iniciar
+- **THEN** SHALL não exibir janela de console e SHALL validar prontidão/sessão pelo canal privado
+- **AND** SHALL permitir que a API continue conectada e supervisionada até o encerramento do piloto
+- **AND** SHALL encerrar somente o backend próprio no shutdown ou queda do pai conforme as regras atuais
+
 ### Requirement: Saída consciente durante confirmação
 
 Durante envio comercial pendente, fechar SHALL oferecer confirmação acessível de

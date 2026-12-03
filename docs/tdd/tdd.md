@@ -630,6 +630,156 @@ Para 5.3, a automação desta sessão não conseguiu enviar Alt+F4 ao HWND inter
 
 **Verificação realizada em 01/12/2026:** fonte preservada em RGBA 1448×1086; favicon gerado em RGBA 512×512 com canvas transparente e conteúdo sem recorte; `npm run icons` pelo Tauri CLI 2.13.0 regenerou `icon.ico`; Release Tauri compilou e `Icon.ExtractAssociatedIcon` retornou recurso 32×32 do executável. `npm run verify:desktop-compositions` passou para demo, local e desktop e confirmou o favicon local nos três outputs, sem Tauri nos bundles web/local. Isso não substitui teste de instalador/VM limpa da Change. Rastreabilidade: FON-055 → RF-DESK-063/CA-103 → DEC-052 → tarefa 1.4 da Change `desktop`.
 
+## DEC-053 — Bloqueio de manutenção do aplicativo em execução (02/12/2026)
+
+### Origem e escopo
+
+Decisão técnica para atender PRD/RF-DESK-061/CA-101 e Change `desktop`, tarefa 6.2.
+O instalador e desinstalador NSIS devem recusar manutenção enquanto o piloto estiver
+aberto, sem tentar fechar o aplicativo nem interromper operações. O banco e os backups
+ficam fora do diretório de instalação em `%LOCALAPPDATA%`.
+
+### Decisão
+
+O executável mantém o mutex nomeado `Local\\VendasEmAbertoPilotoMaintenance` desde
+antes da criação da janela até o término do event loop. Os hooks NSIS `PREINSTALL` e
+`PREUNINSTALL` tentam abrir o mutex com `OpenMutexW`; se ele existir, exibem instrução
+para fechar o piloto e abortam a manutenção. Se não existir, uma consulta Restart
+Manager registra o executável instalado e detecta processos de versões anteriores,
+que ainda não criavam o mutex. O instalador faz essa pré-checagem também no callback
+GUI de inicialização, antes da página de reinstalação que pode executar o desinstalador
+anterior, e repete a verificação no `PREINSTALL` para reduzir a janela de corrida.
+`PREUNINSTALL` também usa Restart Manager para não herdar o comportamento do template
+que pode oferecer encerrar o processo.
+Processo detectado ou falha na consulta bloqueia a manutenção; nenhum dos caminhos
+encerra o processo. O handle do mutex consultado e a sessão Restart Manager são
+fechados; não há hook pós-etapa. O app falha fechado se não conseguir criar seu mutex.
+
+O mutex coordena somente aplicativo e a checagem de manutenção na sessão Windows local;
+não é controle contra malware ou outro processo da mesma conta. A pasta de dados/backups
+permanece independente dos binários e não deve ser removida pelos hooks.
+
+### Verificação e estado
+
+Em 02/12, `cargo test --locked --target x86_64-pc-windows-msvc -- --test-threads=1`
+passou com 38 testes, 0 falhas e 1 fixture ignorada; inclui exclusão/liberação do
+mutex, correspondência do nome entre app/hooks e verificações estáticas NSIS. O build
+Release/NSIS e a auditoria inicial do script passaram; foi então identificado que a
+página de reinstalação do template pode chamar o desinstalador antigo antes do hook
+`PREINSTALL`. A pré-checagem GUI via Restart Manager foi adicionada para fechar essa
+lacuna. Após uma falha intermitente em um teste da suíte, a repetição sequencial passou:
+38 testes, 0 falhas e 1 fixture ignorada. O build NSIS atualizado e a auditoria estática
+passaram; foram confirmados 361 recursos da API, 223 do Importador e WebView2 offline.
+Candidato inicial desta rodada: SHA-256 `25096A64E670021495A4D45A50F301A767726E1DEDE37AD29EFF4A4F0A055701`,
+345.101.013 bytes, `NotSigned` (substituído após o relato abaixo). Instalação e
+comportamento dos hooks em runtime ainda precisam ser verificados na VM descartável.
+Instalação/atualização/desinstalação com o app aberto e fechado, preservação dos dados
+e falhas de manutenção continuam pendentes para a rodada de testes desktop em máquina
+descartável. Rastreabilidade: RF-DESK-061/CA-101 → DEC-053 → tarefas 6.1–6.3 da Change
+`desktop`.
+
+Em 02/12, o usuário relatou bloqueio de uma atualização antes das páginas do setup,
+mesmo com o piloto fechado; abrir o instalador normalmente ou como administrador teve
+o mesmo resultado. A mensagem genérica pode vir de erro inesperado em `OpenMutexW` ou
+de falha em qualquer etapa do Restart Manager, não sendo evidência de processo ativo.
+O hook agora informa a etapa e o código Win32 disponível, mantendo o comportamento
+fail-closed; o candidato atualizado precisa ser exercitado antes de concluir CA-101.
+
+Em resposta ao relato, o hook foi alterado para distinguir erro Win32 de `OpenMutexW`,
+início/registro/consulta do Restart Manager e preservar o bloqueio em todos esses casos.
+Ao usuário, `OpenMutexW` exibiu erro 80; como o código esperado quando o mutex não existe
+é 2, a inspeção identificou que `GetLastError` era consultado em uma chamada `System::Call`
+separada, sujeita a capturar estado alterado pelo próprio plugin. A chamada agora usa a
+opção `?e` do NSIS System Plugin para capturar o erro imediatamente após `OpenMutexW`.
+O teste estático direcionado passou e o build NSIS foi regenerado. Novo candidato:
+SHA-256 `BF476D676C78688078C8ADD5E3986BC53B7E4FF180A1DDD174365C4EC3A82EFE`,
+345.111.296 bytes, `NotSigned`. A cópia na Área de Trabalho foi conferida pelo hash.
+Ainda falta repetir a atualização em ambiente descartável; só então será possível
+confirmar se a captura corrigiu o bloqueio e concluir CA-101.
+
+## DEC-054 — Backend desktop sem janela de console (02/12/2026)
+
+### Decisão
+
+O backend .NET continua sendo processo filho supervisionado pelo Tauri, mas deve ser
+criado no Windows com `CREATE_NO_WINDOW` combinado a `CREATE_SUSPENDED`. A associação
+ao Job Object ocorre antes de retomar a thread inicial, como já exige DEC-051. Manter
+stdin/stdout/stderr redirecionados e o protocolo nonce/ready/shutdown sem alterações;
+não usar shell, detach, `CREATE_NEW_CONSOLE` nem esconder falhas de startup da interface.
+
+### Verificação
+
+Testar Windows x64 que a criação não solicita console e que handshake, sessão HTTP,
+pipes e encerramento normal/forçado continuam funcionais. **Atualização 02/12/2026:**
+implementado em `job.rs` combinando `CREATE_NO_WINDOW`/`CREATE_SUSPENDED`;
+`cargo test --locked --target x86_64-pc-windows-msvc` passou com 39 aprovados e 1
+fixture ignorada. O teste de console executou PowerShell filho, capturou a saída
+redirecionada e confirmou ausência de console; a suíte cobre também handshake, sessão,
+pipes e encerramento. Build NSIS gerado (345.112.460 bytes; SHA-256
+`28B07B4E66D19B3E08E5356E4A2DAD6DDE3CB108F3470A0664E074B18D4893C5`) e copiado para
+a Área de Trabalho com hash conferido. Instalação/runtime do pacote continuam
+pendentes. Rastreabilidade: FON-058 → RF-DESK-064/CA-109 → tarefa 2.7 da Change
+`desktop`.
+
+## DEC-055 — Skeleton inicial da Visão Geral (02/12/2026)
+
+### Decisão
+
+Reutilizar os estados assíncronos atuais de `VisaoGeral`. Durante `inicial`/`carregando`,
+substituir a mensagem simples por uma composição placeholder no mesmo grid dos quatro
+indicadores e dos três painéis. Manter cabeçalho e referência civil; placeholders não
+contêm valores ou afirmações de vazio. O container mantém `role=status`, `aria-live` e
+`aria-busy`; texto sr-only anuncia carregamento, placeholders decorativos ficam
+`aria-hidden`. A regra global `prefers-reduced-motion` já remove animações. Sucesso,
+vazio e erro permanecem estados distintos, e as composições não ganham dependência Tauri.
+
+### Verificação
+
+Teste Angular com consulta pendente cobre estrutura, acessibilidade e ausência de dados
+fictícios; depois da resposta o skeleton some e os valores reais aparecem.
+**Atualização 02/12/2026:** teste direcionado passou (5), suíte Angular passou (613),
+`npm run verify:desktop-compositions` passou para demo/local/desktop e o build NSIS
+Release concluiu. A inspeção visual/runtime instalado permanece pendente.
+Rastreabilidade: FON-058 → RF-DESK-065/CA-110 → tarefa 5.5 da Change `desktop`.
+
+## DEC-056 — Gráfico de recebimentos visível no resumo mensal (02/12/2026)
+
+### Decisão
+
+O pedido inicial de exibir o gráfico diário no resumo foi revertido pelo usuário em
+02/12/2026 (FON-060). A visualização permanece dentro do painel expansível
+“Recebimentos no mês”, junto da tabela diária e da tabela detalhada; o resumo superior
+mantém o total, sem duplicar a série. Não alterar os dados, cálculos, seleção de dia ou
+acessibilidade do gráfico já existente. O atalho lateral de cadastro de venda,
+especificado em DEC-057, continua no escopo.
+
+### Verificação
+
+Após a reversão, `relatorios.spec.ts` confirmou que o gráfico único permanece dentro
+de `details`, com tabela diária e detalhada preservadas, períodos civis e mês vazio.
+Testes focados de Relatórios/navegação: 43 aprovados; suíte Angular: 615 aprovados;
+verificador das composições demo/local/desktop passou. Rastreabilidade: FON-053/060 →
+RF-060/CA-099; RF-060 permanece no PRD, sem tarefa nova de reposicionamento nesta
+Change.
+
+## DEC-057 — Atalho de cadastro na navegação principal (02/12/2026)
+
+### Decisão
+
+Incluir “Cadastrar Venda” na sequência de `modulos` de `BarraNavegacao`, imediatamente
+depois de Visão Geral e antes de Vendas. Reutilizar a rota existente `/vendas/nova` e
+o componente `CadastrarVenda`; usar ícone SVG de adição relacionado a cadastro, oculto
+para leitores de tela porque o texto do link já fornece o nome acessível. O
+`routerLinkActive` existente deve identificar a página atual. Não alterar formulário,
+validação, API nem regras financeiras.
+
+### Verificação
+
+`app.spec.ts` verificou ordem Visão Geral → Cadastrar Venda → Vendas, href `/vendas/nova`,
+navegação, formulário e `aria-current`; `app.routes.spec.ts` verifica a rota direta e o
+título. Suíte Angular: 615 aprovados; verificador de composições demo/local/desktop
+passou. Rastreabilidade: FON-059 → RF-061/CA-111 → tarefa 5.7 da Change `desktop`.
+
 ## DEC-046 — Conversão assistida e validação privada com carteira real (30/11/2026)
 
 ### Estado e origem

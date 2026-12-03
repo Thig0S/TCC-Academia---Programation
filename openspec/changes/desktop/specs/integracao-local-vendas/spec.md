@@ -119,3 +119,33 @@ e zoom nativo 200%, sem depender apenas de cor.
 #### Scenario: Percorrer erro e saída por teclado
 - **WHEN** operar inicialização, erro, formulários, conferência e confirmação de saída nos dois temas e zoom ampliado
 - **THEN** SHALL manter textos, ações e foco acessíveis, permitindo rolagem quando necessária
+
+### Requirement: Skeleton da consulta inicial de Visão Geral
+
+Enquanto a primeira consulta da Visão Geral estiver pendente, a composição desktop
+SHALL apresentar um skeleton com a estrutura da página: metadados de referência/mês,
+quatro indicadores financeiros e três resumos. Os placeholders SHALL ser decorativos,
+sem valores, registros ou mensagens de vazio inventados; o estado SHALL anunciar
+carregamento acessível e não animar quando movimento reduzido estiver ativo.
+
+#### Scenario: Carregamento inicial pendente
+- **WHEN** a aplicação abrir e a consulta de Visão Geral ainda não tiver respondido
+- **THEN** SHALL mostrar os quatro cartões de indicadores e os três painéis com placeholders
+- **AND** SHALL anunciar carregamento sem expor valores ou declarar coleções vazias
+
+#### Scenario: Consulta inicial resolve
+- **WHEN** a consulta retornar dados ou falha
+- **THEN** SHALL remover o skeleton e exibir dados reais, vazio após sucesso vazio, ou estado de erro
+- **AND** SHALL não manter skeleton sob conteúdo concluído nem converter erro em vazio
+
+### Requirement: Atalho lateral para cadastrar venda
+
+A navegação principal SHALL apresentar o link “Cadastrar Venda” entre “Visão Geral” e
+“Vendas”, com símbolo de adição relacionado a cadastro, texto nomeado e estado da rota
+atual acessível. O link SHALL navegar à rota existente `/vendas/nova` em demo/local/
+desktop sem alterar o formulário ou contratos de venda.
+
+#### Scenario: Abrir formulário pelo atalho lateral
+- **WHEN** selecionar “Cadastrar Venda” na navegação principal
+- **THEN** SHALL navegar para `/vendas/nova` e renderizar o formulário de nova venda
+- **AND** SHALL indicar a rota como página atual sem duplicar a rota ou criar outro formulário

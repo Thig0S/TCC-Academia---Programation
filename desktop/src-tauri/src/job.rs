@@ -16,7 +16,7 @@ mod windows_job {
         SetInformationJobObject, TerminateJobObject,
     };
     use windows::Win32::System::Threading::{
-        CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
+        CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
     };
 
     pub struct JobObject(OwnedHandle);
@@ -64,7 +64,7 @@ mod windows_job {
     pub fn spawn_suspenso_no_job(comando: &mut Command) -> io::Result<(Child, JobObject)> {
         let job = JobObject::criar()?;
         use std::os::windows::process::CommandExt;
-        comando.creation_flags(CREATE_SUSPENDED.0);
+        comando.creation_flags(CREATE_SUSPENDED.0 | CREATE_NO_WINDOW.0);
         let mut filho = comando.spawn().map_err(|_| erro_job())?;
 
         if job.associar(&filho).is_err() {
@@ -252,6 +252,37 @@ mod tests {
                 .contains("worker")
         );
         let _ = fs::remove_file(temporario);
+    }
+
+    #[test]
+    fn processo_supervisionado_inicia_sem_console_visivel() {
+        let verificacao = concat!(
+            "Add-Type -Name Native -Namespace ConsoleProbe -MemberDefinition ",
+            "'[System.Runtime.InteropServices.DllImport(\"kernel32.dll\")] ",
+            "public static extern System.IntPtr GetConsoleWindow();'; ",
+            "if ([ConsoleProbe.Native]::GetConsoleWindow() -eq [System.IntPtr]::Zero) ",
+            "{ 'NO_CONSOLE' } else { 'HAS_CONSOLE' }"
+        );
+        let mut comando = Command::new("powershell.exe");
+        comando
+            .args(["-NoProfile", "-NonInteractive", "-Command", verificacao])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        let (filho, job) = spawn_suspenso_no_job(&mut comando)
+            .expect("iniciar PowerShell de verificação no Job Object");
+        let resultado = filho
+            .wait_with_output()
+            .expect("aguardar processo filho supervisionado");
+        drop(job);
+
+        assert!(resultado.status.success());
+        assert!(
+            String::from_utf8_lossy(&resultado.stdout).contains("NO_CONSOLE"),
+            "o filho deve continuar funcional sem abrir console: {}",
+            String::from_utf8_lossy(&resultado.stderr)
+        );
     }
 
     #[test]

@@ -22,11 +22,14 @@ qualquer liberação operacional para a ótica.
 - Gerar instalador privado por usuário, WebView2 offline, versão/checksum e
   procedimento de recuperação, preservando dados na reinstalação/desinstalação.
 - Manter demonstração web e stack local de desenvolvimento independentes.
+- Adicionar atalho lateral “Cadastrar Venda” para a rota de cadastro já existente.
 - Fora: operação/dados reais, importação pelo piloto, cloud, contas, updater,
   certificado comercial, outras plataformas e novas regras financeiras.
 
-Escopo confirmado no Harness. Somente planejamento nesta solicitação: nenhum código,
-instalador, teste de execução, archive ou PR de entrega será produzido nesta etapa.
+Escopo original confirmado no Harness como planejamento; posteriormente, o usuário
+autorizou apply para a Change `desktop`. O progresso comprovado está em `tasks.md`;
+instalação/runtime completo ainda pendente mantém a Change aberta, sem archive ou PR
+de entrega antecipado.
 
 ## Capabilities
 
@@ -49,8 +52,11 @@ orquestra backup/recuperação existentes, não cria um segundo mecanismo SQLite
 
 ## Impact
 
-Planejamento: `docs/prd/vendas-em-aberto.md` (FON-052/053, RF-DESK-056–062, RNF-013–015,
-CA-095–102) → `docs/tdd/tdd.md` (DEC-051, DESK-01–05) → esta Change.
+Planejamento original: `docs/prd/vendas-em-aberto.md` (FON-052/053, RF-DESK-056–062,
+RNF-013–015, CA-095–102) → `docs/tdd/tdd.md` (DEC-051, DESK-01–05). Addendum
+FON-059/RF-061/CA-111 e DEC-057 amplia a navegação desta Change. O pedido de mover o
+gráfico dos recebimentos foi revogado em FON-060; sua posição original em RF-060 é
+mantida.
 Implementação futura: `desktop/`, configuração/composição/transporte Angular,
 controle de ciclo de vida opt-in na API, scripts de publicação e runbook/evidências.
 Novas dependências Tauri/Rust/Windows serão fixadas e verificadas no apply;

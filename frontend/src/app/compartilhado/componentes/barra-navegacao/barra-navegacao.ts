@@ -11,6 +11,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 export class BarraNavegacao {
   protected readonly modulos = [
     { rota: '/visao-geral', nome: 'Visão Geral', icone: 'M3 11 12 3 21 11 M5 10v11h5v-7h4v7h5V10' },
+    { rota: '/vendas/nova', nome: 'Cadastrar Venda', icone: 'M12 5v14 M5 12h14' },
     { rota: '/vendas', nome: 'Vendas', icone: 'M2 3h3l3 12h11l3-9H6 M9 20h.01 M18 20h.01' },
     { rota: '/relatorios', nome: 'Relatórios', icone: 'M4 3v18h17 M9 17V9 M14 17V5 M19 17v-5' },
     {

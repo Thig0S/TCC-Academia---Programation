@@ -38,6 +38,9 @@ desta pasta; não alteram a baseline web nem a do backend existente.
   no grafo ativo do alvo Windows; permanecem no lockfile por dependências de outras
   plataformas. A resolução/build e os metadados de licença não equivalem a uma
   aprovação geral de licenças transitivas nem eliminam esses avisos de manutenção.
-- Baselines observadas e preservadas: Angular 22.2.6, Node 24.21.0 / npm 11.19.0
-  (requisito declarado Node `>=24.15.0 <25.0.0`) e .NET SDK 10.0.404. Os pacotes
-  desktop têm manifesto/lockfile próprios; os arquivos existentes não foram alterados.
+- Baselines observadas: Angular 22.2.6, Node 24.21.0 / npm 11.19.0 (requisito
+  declarado Node `>=24.15.0 <25.0.0`) e .NET SDK 10.0.404. Os pacotes desktop
+  mantêm manifesto/lockfile próprios. Para publicar API e Importador como `win-x64`
+  com `RestoreLockedMode=true`, os lockfiles dos projetos .NET receberam somente os
+  targets `net10.0/win-x64`; versões/resoluções existentes do target `net10.0` não
+  foram alteradas. O publish autocontido dos dois projetos passou depois da inclusão.

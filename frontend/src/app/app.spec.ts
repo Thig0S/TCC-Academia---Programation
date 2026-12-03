@@ -48,7 +48,32 @@ describe('Estrutura navegável', () => {
     expect(pagina.querySelector('.perfil')?.textContent).toContain('Administrador');
     expect(pagina.textContent?.toLowerCase()).not.toMatch(/protótipo|demonstração|avaliação/);
     expect(pagina.querySelectorAll('form, input').length).toBe(0);
-    expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(4);
+    expect(pagina.querySelectorAll('nav svg[aria-hidden="true"]').length).toBe(5);
+  });
+
+  it('exibe Cadastrar Venda entre Visão Geral e Vendas e abre o formulário pela navegação', async () => {
+    const { fixture, pagina } = await renderizar();
+    const linksPrincipais = [
+      ...pagina.querySelectorAll<HTMLAnchorElement>('app-barra-navegacao nav > div > a'),
+    ];
+
+    expect(linksPrincipais.map((link) => link.textContent?.trim())).toEqual([
+      'Visão Geral',
+      'Cadastrar Venda',
+      'Vendas',
+      'Relatórios',
+      'Configurações',
+    ]);
+    expect(linksPrincipais[1].getAttribute('href')).toBe('/vendas/nova');
+    linksPrincipais[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe('/vendas/nova');
+    expect(pagina.querySelector('h1')?.textContent).toBe('Nova venda');
+    expect(
+      pagina.querySelector('app-barra-navegacao [aria-current="page"]')?.textContent?.trim(),
+    ).toBe('Cadastrar Venda');
   });
 
   it('marca somente Quitadas como página atual e mantém Vendas visualmente ativo', async () => {

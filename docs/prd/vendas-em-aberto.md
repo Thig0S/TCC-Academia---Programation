@@ -48,11 +48,17 @@ simulação, dados artificiais e descarte; avisos de erro, validação e proteç
 confirmação financeira incerta não são parte desse rótulo e permanecem.
 ## Gráfico junto aos recebimentos mensais nos Relatórios — 02/12/2026
 
-**Fonte FON-053:** solicitação explícita do usuário. O gráfico diário já existente
-aparece separado da seção expansível “Recebimentos no mês”, deixando essa seção sem
-uma visualização da distribuição dos valores. Reposicionar o gráfico diário existente
-para dentro dessa seção, junto do total e da tabela detalhada, sem criar nova série,
-agregação financeira ou segundo gráfico.
+**Fonte FON-053:** solicitação explícita anterior do usuário para contextualizar o
+gráfico diário com “Recebimentos no mês”. O gráfico passou a ficar na expansão da
+seção, mas a visualização só aparece após expandi-la.
+
+**Fonte FON-059:** solicitação explícita do usuário em 02/12/2026 para adicionar à barra
+lateral um link “Cadastrar Venda” entre “Visão Geral” e “Vendas”. Na mesma mensagem foi
+solicitado exibir o gráfico no resumo; essa parte foi posteriormente revertida conforme
+FON-060, mantendo-se apenas o atalho de cadastro.
+
+**Fonte FON-060:** orientação posterior explícita do usuário em 02/12/2026: reverter a
+realocação do gráfico diário para o resumo e manter a alteração da barra lateral.
 
 **RF-060 — Gráfico contextual de recebimentos mensais:** a seção expansível
 “Recebimentos no mês” SHALL apresentar, quando aberta, o gráfico de barras por dia
@@ -65,6 +71,11 @@ novos cálculos. Mês sem recebimentos deve manter o estado vazio e escala legí
 divisão por zero; mês selecionado/atualização de dados deve continuar refletido no
 gráfico.
 
+**RF-061 — Acesso lateral ao cadastro:** a barra de navegação principal SHALL incluir
+“Cadastrar Venda” entre “Visão Geral” e “Vendas”, com ícone de cadastro e link direto
+para a rota existente de criação `/vendas/nova`. O item SHALL indicar a rota atual
+acessivelmente e funcionar em builds demo, local e desktop sem nova regra de negócio.
+
 **CA-099:** abrir “Recebimentos no mês” revela total, gráfico de barras diário e tabela
 detalhada na mesma seção; recolher mantém título e total visíveis. As barras e a tabela
 representam os mesmos totais por data, cuja soma em centavos reconcilia com o total
@@ -72,6 +83,17 @@ mensal. Conferir mês vazio, mudança de mês, primeiro/último dia e fevereiro 
 dois temas, teclado/leitor de tela, viewports desktop/móvel e ausência de duplicação
 visual. Preservar dados, regras e critérios de inclusão existentes em RF-018/019/020,
 RN-026 e CA-042/043.
+
+**CA-111 (RF-061):** em demo, local e desktop, a navegação mostra “Cadastrar Venda”
+entre “Visão Geral” e “Vendas”, com ícone decorativo acessível e link `/vendas/nova`.
+Acioná-lo abre diretamente o formulário para cadastrar nova venda, mantendo o item
+identificado como página atual e preservando a rota já existente.
+
+**Verificação em 02/12/2026:** `app.spec.ts`/`app.routes.spec.ts` confirmaram ordem,
+rota, formulário e página atual do novo item. A regressão de Relatórios confirma o
+gráfico no painel expansível e sem duplicação. Suíte Angular: 615 aprovados; builds e
+verificação das composições demo/local/desktop passaram. Não foi feita inspeção visual
+manual/runtime empacotado nesta verificação.
 ## Alteração das listagens de vendas — Change `alteracao-listagem-vendas` — 01/12/2026
 
 ### 1. Identificação e resumo executivo
@@ -239,6 +261,7 @@ Node, SDK .NET, Rust ou ferramentas de desenvolvimento.
 | FON-052 | Exploração e respostas Harness nesta conversa: piloto Windows x64, Tauri 2, ponte nativa restrita, backend autocontido, banco sintético separado, instalação por usuário e WebView2 offline; distribuição privada sem assinatura, sem updater e sem operação real. Confirma planejamento, não implementação. |
 | FON-053 | Inspeção de `frontend/angular.json`, provedores em `frontend/src/configuracoes/`, `nucleo/dados/fonte-vendas-http.ts`, `sessao-http.ts`, `frontend/proxy-local-gate.cjs`, `backend/src/VendasEmAberto.Api/Program.cs`, inicializador/backup SQLite e manifestos. Demonstra separação das fontes e dependência atual do proxy de desenvolvimento; não comprova execução desktop. |
 | FON-055 | Solicitação explícita no Harness em 01/12/2026 e arquivo fornecido `logoTCC.png`: usar a imagem como ícone do aplicativo desktop e como favicon da aplicação. O arquivo foi inspecionado; sua origem visual é a fonte solicitante, sem redesenho ou inferência de identidade adicional. |
+| FON-058 | Solicitação do usuário em 02/12/2026: o processo backend abre uma janela de terminal que interrompe a conexão se fechada; também solicita skeleton na inicialização com a estrutura de Visão Geral. |
 
 Reutiliza OBJ-001–004 para consulta, cadastro, pagamento e conciliação. Acrescenta
 **OBJ-006:** validar instalação e operação técnica isolada do piloto sem ferramentas
@@ -283,6 +306,8 @@ comerciais, regras de negócio, cancelamento e validações seguem os contratos 
 | RF-DESK-061 | Preservar banco em reinstalação, atualização manual e desinstalação. Antes de abrir banco existente com host capaz de migrar, criar backup consistente verificado; oferecer procedimento offline de recuperação com ferramenta empacotada. | Falha de backup impede startup mutável; arquivo incompatível não é reparado/resetado. Restauração exige confirmação e salvaguarda conforme RF-048. CA-101. |
 | RF-DESK-062 | Distribuir instalador privado identificado por versão/checksum e roteiro sintético; informar ausência de assinatura e possível aviso do Windows, sem orientar desativar proteções. | Não publicar dados pessoais, não alegar homologação/assinatura/compatibilidade não verificadas. Web demo e stack local existentes continuam independentes. CA-102. |
 | RF-DESK-063 | Usar o asset `logoTCC.png` fornecido como ícone do aplicativo desktop Windows e imagem de favicon na barra do navegador. Derivações para formatos/tamanhos requeridos preservam a imagem e transparência, sem alterar o conteúdo exibido dentro das telas. | Os ícones precisam aparecer no build empacotado e favicon nos builds web/local/desktop; não substituir a marcação visual da aplicação nem contaminar composições web com API Tauri. CA-103. |
+| RF-DESK-064 | No desktop Windows, iniciar o backend supervisionado sem exibir uma janela de console e preservar os pipes privados de stdin/stdout/stderr, o handshake e o encerramento pelo supervisor. | Fechar ou não haver console visível não pode interromper API, conexão, shutdown ou gerenciamento de filhos; não ocultar erros da interface nem iniciar processo sem supervisão. CA-109. |
+| RF-DESK-065 | Enquanto a consulta inicial da Visão Geral estiver pendente, apresentar skeleton com a estrutura de quatro indicadores e três resumos da página, sem inventar valores ou conteúdo vazio. | O estado deve anunciar carregamento, distinguir erro/vazio/sucesso, desaparecer ao concluir a consulta e respeitar movimento reduzido; conteúdo de demonstração e contratos das telas permanecem inalterados. CA-110. |
 
 ### Dados, interface e restrições
 
@@ -336,9 +361,11 @@ conferência explícita; recarga não promete recuperar rascunho/bloqueio só em
   e regressões, então registrar versão/checksum e ausência de assinatura, manter web
   demo sem API e stack local com seu gate, sem dados reais ou alegação de aceite operacional.
 - **CA-103 (RF-DESK-063):** dado o asset fornecido `logoTCC.png`, quando construir as composições web/local/desktop e o aplicativo Tauri Windows, então a barra do navegador usa o favicon derivado da imagem e o aplicativo usa o ícone derivado correspondente; os assets ficam locais, preservam transparência/conteúdo e não alteram telas ou a separação das composições.
+- **CA-109 (RF-DESK-064):** dado o piloto Windows abrindo o backend próprio, quando iniciar ou encerrar o processo, então nenhuma janela de console é exibida; o supervisor conserva handshake, pipes privados, sessão autenticada e encerramento do filho. A verificação não pode depender de fechar terminal nem alterar a política de logs/erros.
+- **CA-110 (RF-DESK-065):** dada a consulta inicial da Visão Geral ainda pendente, quando abrir o aplicativo, então exibir o esqueleto da referência/mês, quatro cartões de indicadores e três painéis de resumo com placeholders sem valores/listas vazias fictícias; após sucesso substituir pelo conteúdo real e, após falha, exibir o estado de erro. O estado é anunciado e não anima para quem prefere movimento reduzido.
 
-Matriz: FON-052/053/055 → OBJ-006/JOR-009/010 → RF-DESK-056–063/RNF-013–015 → CA-095–103 →
-TDD/DEC-051/052 → `desktop`. JOR-001–005 e RF-037–043 são reutilizados sem relaxar seus
+Matriz: FON-052/053/055/058/059/060 → OBJ-006/JOR-009/010 → RF-DESK-056–065/RF-060–061/RNF-013–015 → CA-095–103/109–111 →
+TDD/DEC-051/052/054–057 → `desktop`. JOR-001–005 e RF-037–043 são reutilizados sem relaxar seus
 contratos; o proxy de desenvolvimento continua restrito à stack web local.
 
 ### Validação, riscos, hipóteses e entregas
@@ -393,8 +420,8 @@ direcionada, e a API compilou com zero avisos/erros.
 | CA-098 | Em 01/12/2026, smoke no Release Tauri/WebView2 do host com SQLite temporário validou cadastro, edição, status, baixa/correção, busca e relatório; consulta IPC leu ID, centavos e revisão após reinícios/restauração. Perda de resposta após commit persistiu uma única baixa; concorrência com revisão antiga mostrou conflito sem reenvio. Paginação com múltiplos resultados e matriz financeira completa permanecem pendentes. |
 | CA-099 | Smoke nativo Release com `LOCALAPPDATA` isolado validou vazio, persistência após reload/reinício, revisão e recuperação de backup em dados sintéticos. Matriz limpa, reinstalação/desinstalação e integridade do diretório persistente real continuam pendentes. |
 | CA-100 | Job Object e instância única cobertos em teste; no host, segunda abertura durante uso manteve um app/API e não criou backup adicional, e encerramento abrupto do pai matou a API sem órfão. Entrada nativa de teclado/diálogo durante escrita pendente não foi validada por limitação do controle interativo nesta sessão; matriz instalada pendente. |
-| CA-101 | No sandbox nativo, backup enquanto a API estava ativa foi recusado (código 3); com app fechado, backup e restauração da CLI retornaram sucesso e preservaram ID, valores/revisão/recebimentos, com salvaguarda. Atualização/reinstalação/desinstalação pelo instalador e cenário de schema futuro nesse ciclo permanecem pendentes. |
-| CA-102 | Candidato NSIS gerado, identificado como versão 0.1.0, SHA-256 `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`, sem assinatura. Usuário relata instalação e uso offline do setup, atalho, abertura e persistência em PC sem ferramentas de programação; SO/WebView2 e verificação independente do hash no destino não informados. Inventário de conteúdo e outras evidências de distribuição continuam pendentes. |
+| CA-101 | No sandbox nativo, backup enquanto a API estava ativa foi recusado (código 3); com app fechado, backup e restauração da CLI retornaram sucesso e preservaram ID, valores/revisão/recebimentos, com salvaguarda. Em 02/12, o usuário relatou que uma atualização iniciada com o app fechado foi bloqueada pelo preflight antes das páginas, com a mensagem genérica de falha de verificação; abrir normalmente ou como administrador produziu o mesmo resultado. Não comprova que o piloto estava aberto nem identifica qual consulta falhou. Atualização/reinstalação/desinstalação pelo instalador e cenário de schema futuro nesse ciclo permanecem pendentes. |
+| CA-102 | Candidato NSIS com captura imediata do erro de `OpenMutexW` gerado em 02/12/2026, versão 0.1.0, SHA-256 `BF476D676C78688078C8ADD5E3986BC53B7E4FF180A1DDD174365C4EC3A82EFE`, sem assinatura; a cópia na Área de Trabalho foi verificada. O relato anterior de instalação/uso offline refere-se a candidato distinto e não verifica este hash. SO/WebView2 e execução deste candidato não informados. Inventário de conteúdo e outras evidências de distribuição continuam pendentes. |
 | CA-103 | Favicon e ícone derivados da imagem, builds e recurso do executável verificados; evidência detalhada em `desktop/BUILD.md`. |
 
 Os testes Playwright usam Chromium e não substituem a inspeção visual/acessível do

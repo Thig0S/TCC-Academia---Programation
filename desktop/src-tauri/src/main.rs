@@ -4,6 +4,7 @@ pub mod backup;
 pub mod dados;
 pub mod ipc;
 pub mod job;
+pub mod maintenance_lock;
 pub mod supervisor;
 
 use std::sync::{
@@ -59,6 +60,8 @@ async fn encaminhar_operacao(
 }
 
 fn main() {
+    let _maintenance_lock = maintenance_lock::MaintenanceLock::adquirir()
+        .expect("não foi possível obter o mutex exclusivo do piloto desktop");
     let foco_pendente = Arc::new(AtomicBool::new(false));
     let foco_plugin = Arc::clone(&foco_pendente);
     tauri::Builder::default()
@@ -191,5 +194,31 @@ mod tests {
                 "plugin genérico não permitido: {plugin}"
             );
         }
+    }
+
+    #[test]
+    fn instalador_nsis_bloqueia_manutencao_sem_apagar_dados() {
+        let configuracao: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json"))
+                .expect("configuração Tauri JSON válida");
+        assert_eq!(
+            configuracao["bundle"]["windows"]["nsis"]["installerHooks"],
+            "./windows/hooks.nsh"
+        );
+
+        let hooks = include_str!("../windows/hooks.nsh");
+        assert!(hooks.contains("NSIS_HOOK_PREINSTALL"));
+        assert!(hooks.contains("NSIS_HOOK_PREUNINSTALL"));
+        assert!(hooks.contains("OpenMutexW"));
+        assert!(hooks.contains("MUI_CUSTOMFUNCTION_GUIINIT"));
+        assert!(hooks.contains("RestartManager_RegisterFile"));
+        assert!(hooks.contains("RSTRTMGR::RmGetList"));
+        assert!(hooks.contains("erro Win32 $1 ao consultar o mutex"));
+        assert!(hooks.contains("código $5"));
+        assert!(hooks.contains("p .r0 ?e"));
+        assert!(hooks.contains("Abort"));
+        assert!(!hooks.to_lowercase().contains("terminateprocess"));
+        assert!(!hooks.contains("RestartManager_Shutdown"));
+        assert!(!hooks.contains("RemoveDirectory"));
     }
 }

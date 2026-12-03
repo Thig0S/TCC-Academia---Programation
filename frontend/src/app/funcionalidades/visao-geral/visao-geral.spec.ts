@@ -170,7 +170,7 @@ describe('Visão Geral integrada à fonte', () => {
     expect(conteudo).toContain('R$ 125,00');
   });
 
-  it('anuncia carregamento sem apresentar indicadores ou listas vazias antes da resposta', async () => {
+  it('mostra skeleton da Visão Geral acessível sem apresentar dados antes da resposta', async () => {
     const resposta = new Subject<VisaoGeralLeitura>();
     fonte = criarFonte(() => resposta);
     const harness = await RouterTestingHarness.create('/visao-geral');
@@ -179,12 +179,19 @@ describe('Visão Geral integrada à fonte', () => {
     expect(pagina.querySelector('[role="status"]')?.textContent).toContain(
       'Carregando Visão Geral',
     );
+    const skeleton = pagina.querySelector<HTMLElement>('[data-testid="visao-geral-skeleton"]');
+    expect(skeleton?.getAttribute('aria-hidden')).toBe('true');
+    expect(skeleton?.querySelectorAll('article')).toHaveLength(4);
+    expect(skeleton?.querySelectorAll('ul')).toHaveLength(3);
+    expect(skeleton?.querySelectorAll('ul li')).toHaveLength(9);
     expect(pagina.querySelector('[aria-label="Indicadores financeiros globais"]')).toBeNull();
     expect(pagina.textContent).not.toContain('Nenhuma venda cadastrada nesta sessão.');
+    expect(pagina.textContent).not.toContain('R$');
     expect(fonte.consultarVisaoGeral).toHaveBeenCalledTimes(1);
 
     resposta.next(painelLiteral());
     await harness.fixture.whenStable();
+    expect(pagina.querySelector('[data-testid="visao-geral-skeleton"]')).toBeNull();
     expect(
       pagina.querySelector('[aria-label="Indicadores financeiros globais"] article'),
     ).not.toBeNull();

@@ -7,15 +7,17 @@ registre a mensagem em vez de contorná-la.
 
 ## Candidato
 
-- Arquivo: `Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe`
+- Arquivo: `Vendas em Aberto Piloto Desktop_0.1.0_x64-setup-console-skeleton-20261202.exe`
 - Origem no checkout que gerou o pacote:
   `desktop/target/release/bundle/nsis/`
-- Tamanho esperado: 345.125.268 bytes (329,14 MiB).
+- Tamanho esperado: 345.112.460 bytes (329,12 MiB).
 - SHA-256 esperado:
-  `2FFD92D4AE67DB47B5C893A4486193C656A1D42B0C1F4B00B158CADCF99F23C1`
+  `28B07B4E66D19B3E08E5356E4A2DAD6DDE3CB108F3470A0664E074B18D4893C5`
 - Produto/versão: Vendas em Aberto Piloto Desktop 0.1.0, Windows x64.
-- Este candidato foi compilado com NSIS por usuário e WebView2 `offlineInstaller`.
-  A configuração/build não comprovam que a instalação funciona.
+- Este candidato foi compilado com NSIS por usuário, hooks de manutenção e WebView2
+  `offlineInstaller`. A configuração/build não comprovam que a instalação funciona.
+- A proteção inclui mutex para versões atuais e Restart Manager como fallback para
+  detectar uma versão instalada antiga que ainda não mantém mutex.
 
 Copie o arquivo completo para a máquina de teste por um meio disponível. Para
 verificar a cópia em PowerShell:
@@ -69,8 +71,42 @@ nomes de usuário, dados pessoais ou o instalador.
    presente. Não repita o cadastro se houver resultado incerto: primeiro consulte a
    venda persistida.
 6. Anote duração aproximada, resultado, mensagens e limitações. Não desinstale ainda;
-   preservaremos a instalação para o ciclo separado de manutenção/desinstalação da
-   tarefa 6.2.
+    preservaremos a instalação para o ciclo separado de manutenção/desinstalação da
+    tarefa 6.2.
+
+## Ciclo de atualização e desinstalação — tarefa 6.2
+
+Execute esta etapa somente depois de concluir o fluxo básico acima, em perfil/VM de
+teste sem dados reais. Use exatamente o candidato NSIS da seção “Candidato”, com
+checksum verificado. O setup histórico anterior aos hooks não comprova bloqueio do
+aplicativo aberto.
+
+1. Com o aplicativo aberto e a venda sintética visível, tente executar o setup do
+   candidato atualizado. O instalador deve informar que o app precisa ser fechado e
+   abortar sem fechar o app nem alterar atalhos, binários ou dados. Registre a mensagem.
+2. Ainda com o app aberto, tente a desinstalação pelo fluxo de Aplicativos instalados
+   do Windows. Deve haver a mesma recusa; não force encerramento e não apague arquivos
+   manualmente. Se o setup não oferecer esse bloqueio, pare e registre a falha.
+3. Feche o app normalmente. Anote o ID sintético, revisão, valores e contagem de
+   recebimentos consultados na interface; confira que `vendas.sqlite` e os backups
+   permanecem na pasta de dados do perfil de teste.
+4. Rode o setup atualizado para reinstalar/atualizar. Abra pelo atalho e confirme que
+   o mesmo ID/revisão/valores continuam presentes. A primeira abertura existente deve
+   fazer a salvaguarda normal antes da preparação da API; não deve semear nem migrar
+   durante a instalação.
+5. Feche normalmente e desinstale. Confirme que binários/atalhos foram removidos,
+   enquanto a pasta privada de dados e backups permanece. Reinstale o mesmo candidato,
+   abra e confira novamente a venda e a revisão persistidas.
+6. Se for verificar schema futuro, use cópia descartável e ferramenta isolada; nunca
+   altere o banco persistente do perfil nem simule schema futuro sobre dados reais.
+   A abertura incompatível deve falhar sem migrar, truncar ou apagar o arquivo.
+
+Em qualquer falha de lock, preservação ou reabertura, pare sem repetir comandos
+comerciais. Registre somente estado sintético, mensagens e checksum; nunca envie banco,
+perfil, nome de usuário, caminho pessoal ou dados identificáveis. Esses passos ainda
+não foram executados e não são substituídos por unitários ou browser. Para recuperação
+offline pelo Importador instalado, consulte também [`RECUPERACAO.md`](RECUPERACAO.md);
+execute somente em cópias sintéticas, com o app/API parados, e preserve os backups.
 
 ## Evidência a retornar
 

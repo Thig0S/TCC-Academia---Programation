@@ -14,6 +14,11 @@ Os diretórios completos de saída ficam em `desktop/publish/api/` e
 `desktop/publish/importador/`. A configuração Tauri copia cada diretório sem achatar
 sua estrutura para `$RESOURCE/backend/api/` e `$RESOURCE/backend/importador/`.
 Os publishes são ignorados pelo Git e podem ser recriados pelo script.
+Os lockfiles dos projetos .NET incluem o target `net10.0/win-x64`; sem ele, o SDK
+10.0.404 recusa `RestoreLockedMode=true` com NU1004 ao publicar o RID autocontido.
+O target foi registrado por `dotnet restore <projeto> --runtime win-x64 --force-evaluate`
+para API e Importador, preservando as versões resolvidas; em seguida, o script acima
+publicou ambos com restauração bloqueada.
 O asset original de identidade fornecido fica em `frontend/public/imgs/logoTCC.png`.
 `frontend/public/favicon.png` é uma derivação quadrada transparente, centralizada e
 sem recorte; o index referencia esse PNG em demo, local e desktop. `npm run icons`
@@ -314,6 +319,114 @@ Na tarefa 5.3, `App` intercepta o evento nativo de fechamento somente quando `Co
 A orientação permanente do piloto agora informa que, após fechamento durante envio sem resposta, deve-se conferir vendas/pagamentos persistidos antes de tentar novamente; rascunhos e bloqueios em memória não são recuperados. Verificações automatizadas: Angular 599 testes/50 arquivos aprovados, incluindo comando `NEVER` para simular envio pendente, prevenção do fechamento, cancelamento via evento `cancel`, foco restaurado, permanência em `enviando` e saída confirmada sem segunda chamada comercial; Rust 35 testes aprovados/1 ignorado; `npm run verify:desktop-compositions` confirmou API Tauri ausente em demo/local e presente somente no desktop. `npm run tauri -- build --no-bundle` compilou Release, e o executável abriu em WebView2 com aviso e aviso de reabertura, usando `LOCALAPPDATA` temporário.
 
 **Validação nativa restante da 5.3:** ainda não foi simulada no WebView2 uma saída por teclado durante operação pendente nem confirmado o fechamento pelo diálogo com chamada comercial real bloqueada. O teste Angular verifica evento e fluxo, mas não substitui essa interação nativa; manter 5.3 aberta até validar os dois caminhos no runtime sem dados reais. A base usada no smoke de startup permaneceu sob `C:\Users\Thiago\AppData\Local\Temp\opencode\desktop-close-smoke-690c4d50817046f1a4c625a4f6c1de90`; a pasta persistente real não foi usada.
+
+## Implementação do bloqueio de manutenção — 02/12/2026
+
+Para atender DEC-053/CA-101, o app agora adquire o mutex nomeado
+`Local\VendasEmAbertoPilotoMaintenance` antes de criar a janela e mantém o handle
+durante o event loop. Os hooks NSIS `PREINSTALL` e `PREUNINSTALL` usam `OpenMutexW`
+para detectar o mutex aberto: setup/atualização/desinstalação devem ser recusados com
+orientação para fechar o app, sem encerrar processos. Erros de consulta diferentes de
+mutex inexistente também abortam por segurança. Os dados continuam sob o diretório
+privado em `%LOCALAPPDATA%`, fora do diretório de binários.
+
+Os testes Rust passaram em 02/12: 38 aprovados, 0 falhas e 1 fixture ignorada; incluem
+exclusão/liberação do mutex, correspondência do nome app/hook e verificações estáticas
+da configuração NSIS. Isso não executa o aplicativo nem substitui a interação com o
+setup. A instalação e os caminhos de manutenção continuam pendentes para os testes
+desktop em ambiente descartável.
+
+O roteiro `desktop/TESTE-MAQUINA-LIMPA.md` agora descreve o ciclo aberto/fechado de
+setup, atualização, desinstalação e reabertura com dados sintéticos. As etapas são
+planejadas e ainda não foram executadas.
+
+### Candidato NSIS atualizado — 02/12/2026
+
+#### Candidato inicial da rodada (substituído)
+
+O primeiro link Release falhou porque a pasta extraída do cache `aws-lc-sys 0.47.0`
+estava sem os objetos NASM que existem no `.crate` já cacheado. Os arquivos foram
+restaurados da mesma versão e o build foi repetido com `AWS_LC_SYS_PREBUILT_NASM=1`;
+então `npm --prefix desktop run tauri -- build --bundles nsis` concluiu, gerando o
+executável Release e o setup.
+
+- Arquivo: `desktop/target/release/bundle/nsis/Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe`.
+- Tamanho: 345.101.013 bytes (329,11 MiB).
+- SHA-256: `25096A64E670021495A4D45A50F301A767726E1DEDE37AD29EFF4A4F0A055701`.
+- Assinatura: `NotSigned`, conforme decisão do piloto.
+- Auditoria estática de `desktop/target/release/nsis/x64/installer.nsi`: inclui
+  `windows/hooks.nsh`, declara chamadas aos hooks preinstall/preuninstall, contém 361
+  entradas da API e 223 do Importador e referencia o instalador offline WebView2.
+- Auditoria de expansão NSIS em cópia temporária do diretório gerado: omitidas apenas
+  as instruções de plugin `nsis_tauri_utils` que `/PPO` não executa, a expansão mostrou
+  `PilotoPreflightBeforeReinstallPage` chamado ao final de `.onGUIInit`, antes das
+  páginas; confirmou ainda os blocos `OpenMutexW`/Restart Manager nos hooks. A
+  compilação NSIS normal do candidato passou sem essa substituição.
+- O arquivo anterior, SHA-256 `B7DD72141297CC356BB7380F3A1F79C8B85AA38622E26A6B1354A01F976197A1`,
+  foi substituído após a auditoria detectar que o template podia chamar o desinstalador
+  anterior antes de `PREINSTALL`. A versão atual também faz preflight no callback GUI
+  antes da página de reinstalação e usa Restart Manager como fallback para instalações
+  antigas sem mutex; repete a checagem em `PREINSTALL`/`PREUNINSTALL`.
+
+Build e inspeção estática não comprovam execução dos hooks. A instalação, bloqueio com
+app aberto, atualização/desinstalação e preservação dos dados permanecem pendentes;
+o usuário posteriormente relatou que o preflight de uma atualização abortou antes das
+páginas mesmo com o app fechado, sem distinguir abertura normal de elevada.
+
+#### Candidato com diagnóstico do preflight — 02/12/2026
+
+Para a próxima tentativa, os hooks mantêm o bloqueio fail-closed e mostram qual etapa
+falhou: `OpenMutexW` informa o código Win32; as falhas de início, registro ou consulta
+do Restart Manager são identificadas separadamente, com o código de retorno disponível.
+O teste Rust estático direcionado passou (1 aprovado); `openspec validate desktop
+--strict` passou; o bundle Angular desktop e `npm --prefix desktop run tauri -- build
+--bundles nsis` foram concluídos.
+
+- Tamanho: 345.128.205 bytes (329,14 MiB).
+- SHA-256: `0836B6FE8E453C5DA563FCC4941EBF8EF9F461F6C6695793FEA001C6DA68A0D9`.
+- Assinatura: `NotSigned`.
+- A cópia em `%USERPROFILE%\Desktop` foi verificada com o mesmo SHA-256.
+
+Ainda não foi repetida a atualização em runtime; a mensagem detalhada/código e a
+causa do bloqueio permanecem pendentes. Não ignorar o alerta nem contornar a proteção.
+
+#### Candidato com captura imediata do erro do mutex — 02/12/2026
+
+O usuário informou que o preflight exibiu erro Win32 80 ao consultar o mutex, antes
+das páginas, mesmo com o app fechado. Como o retorno esperado de `OpenMutexW` quando
+o objeto não existe é erro 2, a consulta separada a `GetLastError` era suspeita: o
+System Plugin pode alterar o último erro entre chamadas. O hook agora usa a opção
+`?e` para capturar o código imediatamente no retorno da chamada, sem alterar o
+comportamento fail-closed. A compilação Rust incluiu o teste estático direcionado
+(1 aprovado) e o bundle NSIS foi regenerado com sucesso.
+
+- Tamanho: 345.111.296 bytes (329,12 MiB).
+- SHA-256: `BF476D676C78688078C8ADD5E3986BC53B7E4FF180A1DDD174365C4EC3A82EFE`.
+- Assinatura: `NotSigned`; cópia em Área de Trabalho conferida pelo mesmo hash.
+- A atualização por este candidato ainda não foi executada. A eficácia da correção
+  e o ciclo de manutenção continuam pendentes; não contorne o bloqueio.
+
+#### Candidato com backend sem console e skeleton — 02/12/2026
+
+Após as alterações de RF-DESK-064/065, `npm --prefix desktop run tauri -- build
+--bundles nsis` passou em Windows x64 com Rust 1.100.1 e
+`AWS_LC_SYS_PREBUILT_NASM=1`. O build Angular de produção desktop e o executável Tauri
+Release foram regenerados antes do bundle. O candidato é:
+
+- `desktop/target/release/bundle/nsis/Vendas em Aberto Piloto Desktop_0.1.0_x64-setup.exe`
+- Tamanho: 345.112.460 bytes (329,12 MiB).
+- SHA-256: `28B07B4E66D19B3E08E5356E4A2DAD6DDE3CB108F3470A0664E074B18D4893C5`.
+- Assinatura Authenticode: `NotSigned`, conforme previsto para o piloto.
+- Cópia para teste: `%USERPROFILE%\Desktop\Vendas em Aberto Piloto Desktop_0.1.0_x64-setup-console-skeleton-20261202.exe`; hash e tamanho da cópia foram conferidos após a cópia.
+
+As verificações automatizadas associadas passaram: suíte Rust Windows x64 (39
+aprovados, 1 fixture ignorada), suíte Angular (613 aprovados), teste direcionado da
+Visão Geral (5 aprovados), `npm run verify:desktop-compositions`, `cargo fmt --check`,
+`openspec validate desktop --strict` e `git diff --check`. O teste de Job Object
+confirmou que um processo filho permanece funcional sem console visível e com I/O
+redirecionado. Isso não equivale a testar o instalador: instalação, abertura do
+candidato, skeleton no WebView2 empacotado e ciclo de manutenção ainda precisam de
+validação runtime conforme `TESTE-MAQUINA-LIMPA.md`.
 
 ## Evidências nativas complementares — 01/12/2026
 
